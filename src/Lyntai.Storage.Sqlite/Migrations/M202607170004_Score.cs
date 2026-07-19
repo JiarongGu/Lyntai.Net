@@ -3,6 +3,7 @@ using FluentMigrator;
 namespace Lyntai.Storage.Sqlite.Migrations;
 
 [Migration(202607170004)]
+[Tags(nameof(StorageFeature.Score), StorageFeatures.AllTag)]
 public sealed class M202607170004_Score : Migration
 {
     public override void Up()

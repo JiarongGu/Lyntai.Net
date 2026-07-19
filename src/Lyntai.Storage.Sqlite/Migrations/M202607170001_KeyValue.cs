@@ -5,6 +5,7 @@ namespace Lyntai.Storage.Sqlite.Migrations;
 // All Lyntai tables carry the lyntai_ prefix: the storage package may be pointed at a consumer's
 // existing database and must never collide with its tables.
 [Migration(202607170001)]
+[Tags(nameof(StorageFeature.KeyValue), StorageFeatures.AllTag)]
 public sealed class M202607170001_KeyValue : Migration
 {
     public override void Up()

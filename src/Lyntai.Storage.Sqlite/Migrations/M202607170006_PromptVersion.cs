@@ -3,6 +3,7 @@ using FluentMigrator;
 namespace Lyntai.Storage.Sqlite.Migrations;
 
 [Migration(202607170006)]
+[Tags(nameof(StorageFeature.PromptVersion), StorageFeatures.AllTag)]
 public sealed class M202607170006_PromptVersion : Migration
 {
     public override void Up()
