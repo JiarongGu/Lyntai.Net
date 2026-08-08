@@ -13,6 +13,7 @@ public class InMemoryMemoryGraphStoreTests
     [Fact] public Task Dedup() => MemoryGraphStoreContract.Upserting_identical_content_refreshes_rather_than_duplicating(New(), "k2");
     [Fact] public Task Engine_isolation() => MemoryGraphStoreContract.Engines_are_isolated_from_one_another(New(), "k3");
     [Fact] public Task Cutoff_excludes() => MemoryGraphStoreContract.The_candidate_cutoff_excludes_stale_associative_nodes(New(), "k4");
+    [Fact] public Task Cutoff_keeps_fresh() => MemoryGraphStoreContract.The_candidate_cutoff_keeps_fresh_associative_nodes(New(), "k4b");
     [Fact] public Task Cutoff_spares_exact() => MemoryGraphStoreContract.The_candidate_cutoff_never_excludes_authoritative_nodes(New(), "k5");
     [Fact] public Task Touch() => MemoryGraphStoreContract.Touch_records_reinforcement(New(), "k6");
     [Fact] public Task Neighbours() => MemoryGraphStoreContract.Linked_nodes_are_reachable_as_neighbours(New(), "k7");
