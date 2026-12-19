@@ -34,11 +34,12 @@ public class UnsetStabilityTests
     private static Task<long> Write(IMemoryGraphStore store, string content, double stability, double advance, string scope = "s") =>
         store.UpsertAsync(new GraphNodeWrite(Engine, Task, scope, content, content, MemoryGrade.Associative, stability, advance, null));
 
-    [Theory]
-    [MemberData(nameof(Backends))]
-    public async Task An_unset_entry_recalls_as_one_at_the_initial_stability(string backend)
+    // SQLite alone: the in-memory store held the NaN before D412, and the curve read a NaN as it reads an unset zero, so a recall there
+    // could not tell the two apart; that store's half is the contract's fact on what it stores.
+    [Fact]
+    public async Task An_unset_entry_recalls_as_one_at_the_initial_stability()
     {
-        var (store, db) = Open(backend);
+        var (store, db) = Open("sqlite");
         using var _ = db;
         var policy = new DsrRetrievability();
         await Write(store, "the reference fact about the harbour", policy.InitialStability, 1);

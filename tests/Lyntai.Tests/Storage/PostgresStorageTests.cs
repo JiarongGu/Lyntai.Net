@@ -107,6 +107,29 @@ public sealed class PostgresStorageTests(PostgresFixture pg)
         Assert.Equal(1, salience);
     }
 
+    /// <summary><b>A <c>NaN</c> stability already in a row reads as unset to the prune</b>, as it does in process: Postgres sorts a
+    /// <c>NaN</c> above every number, so <c>NaN &gt; 0</c> holds there and would divide the age by it, and <c>NaN &gt; @cut</c> would
+    /// remove the entry at once. Only a row the heal migration did not reach holds one (D412, D413).</summary>
+    [SkippableFact]
+    public async Task A_stored_NaN_stability_prunes_as_unset_not_at_once()
+    {
+        Skip.IfNot(pg.Available, pg.InitError ?? "Postgres/Docker unavailable");
+        var store = new PostgresMemoryGraphStore(pg.Factory);
+        var key = Uid();
+        var engine = $"e-{key}";
+        var id = await store.UpsertAsync(new GraphNodeWrite(engine, key, "s", "h", "a NaN put in by hand",
+            MemoryGrade.Associative, 20, 1, null));
+        await store.UpsertAsync(new GraphNodeWrite(engine, key, "filler", "f", "filler", MemoryGrade.Associative, 20, 10, null));
+        using (var conn = pg.Factory.Open())
+            await Dapper.SqlMapper.ExecuteAsync(conn, "UPDATE lyntai_memory_node SET stability = 'NaN'::float8 WHERE id = @id", new { id });
+
+        Assert.Equal(0, await store.PruneAsync(engine, key, "s", 1e-3, null));      // no initial stability: unjudged
+        Assert.Equal(0, await store.PruneAsync(engine, key, "s", 1, 20, null));     // 10 / 20 is under 1
+        Assert.NotNull(await store.GetAsync(engine, id));
+
+        Assert.Equal(1, await store.PruneAsync(engine, key, "s", 0.25, 20, null));  // and over 0.25
+    }
+
     /// <summary><b>A conditional delete never waits on a write in flight</b>, so it is never in a deadlock with one: an entry another
     /// transaction holds (an edge insert's key check, here) is kept at once, and removed once that write is done (D410).</summary>
     [SkippableFact]
