@@ -24,7 +24,8 @@ public sealed record DsrOptions
     /// <summary>Half-life of a brand-new entry, in the engine's units. <b>Unmeasured.</b>
     /// <para><b>Must be a FINITE positive number.</b> <see cref="DsrRetrievability.Reinforce"/> substitutes
     /// it for a non-positive stored stability, and zero or a negative value there makes the reinforced
-    /// stability <c>NaN</c> — which, written back to a store, is PERMANENT.</para></summary>
+    /// stability <c>NaN</c>, so a reinforcement would never take: a shipped store keeps the stored stability for a non-finite
+    /// touch (<c>docs/DECISIONS.md</c> D412).</para></summary>
     /// <exception cref="ArgumentOutOfRangeException">Set to zero, a negative value, or a non-finite value
     /// (<c>NaN</c>, <c>+Infinity</c>, or <c>-Infinity</c>).</exception>
     public double InitialStability
@@ -58,7 +59,8 @@ public sealed record DsrOptions
     /// ASSOCIATIVE entry become permanently retrievable while still labelled associative. <b>Unmeasured.</b>
     /// <para><b>Must be a FINITE positive number — the one option here whose bad values reach PERSISTED
     /// state</b>, since <see cref="DsrRetrievability.Reinforce"/>'s result is written back. <c>NaN</c> passes
-    /// the clamp and its floor (<c>.agents/knowledge/pitfalls.md</c>, "a clamp is not a finiteness guard") and stores a stability that neither ranks nor prunes; a non-positive
+    /// the clamp and its floor (<c>.agents/knowledge/pitfalls.md</c>, "a clamp is not a finiteness guard"), so no reinforcement
+    /// takes: a shipped store keeps the stored stability for a non-finite one (<c>docs/DECISIONS.md</c> D412); a non-positive
     /// ceiling would shorten every memory, breaking <see cref="IMemoryRetrievabilityPolicy.Reinforce"/>'s
     /// never-shorter guarantee; <c>+Infinity</c> removes the ceiling — write <see cref="double.MaxValue"/> to
     /// mean that. An entry already stored above the ceiling is FROZEN, never cut.</para></summary>

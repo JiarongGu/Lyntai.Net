@@ -922,8 +922,8 @@ public class DsrRetrievabilityTests : RetrievabilityPolicyContractFacts
     [Fact]
     public void A_zero_stability_entry_reinforces_from_InitialStability_not_from_zero()
     {
-        // Reinforcing a zero stability multiplicatively yields 0 * (1 + increase) = 0, and a zero written
-        // back to the store is permanent. EffectiveStability already substitutes InitialStability for a
+        // Reinforcing a zero stability multiplicatively yields 0 * (1 + increase) = 0, so the entry would stay unset
+        // however often it is recalled. EffectiveStability already substitutes InitialStability for a
         // non-positive stored stability; Reinforce must do the same.
         var policy = new DsrRetrievability();
         var zero = new MemoryDecayState(Age: 5, RecallCount: 0, Stability: 0);

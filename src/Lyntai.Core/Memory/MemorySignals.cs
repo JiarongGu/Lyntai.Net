@@ -152,9 +152,9 @@ public readonly record struct MemorySignals
     /// finiteness check has to come FIRST</b>, because <see cref="Math.Clamp(double,double,double)"/>
     /// PROPAGATES <see cref="double.NaN"/> per IEEE 754: a clamp is not a finiteness guard, and the
     /// difference is not cosmetic here. Difficulty scales a stability increase that
-    /// <see cref="Lyntai.Memory.Engines.GraphMemoryEngine"/> writes straight back to the store, so a <c>NaN</c> would be persisted
-    /// PERMANENTLY — and a <c>NaN</c> stability compares false against every threshold, so the entry then
-    /// neither ranks, prunes, nor reports as broken.</para>
+    /// <see cref="Lyntai.Memory.Engines.GraphMemoryEngine"/> writes straight back to the store, so a <c>NaN</c> would make every
+    /// reinforcement a <c>NaN</c> stability, which a shipped store keeps the stored one over (<c>docs/DECISIONS.md</c> D412): the
+    /// entry would silently stop learning.</para>
     /// <para>Read today by each graph store's <c>UpsertAsync</c>, which materializes it into the promoted
     /// <c>difficulty</c> column exactly the way <see cref="Salience"/> already materializes into
     /// <c>salience</c> — <see cref="Lyntai.Memory.Forgetting.DsrRetrievability.Reinforce"/> itself no longer

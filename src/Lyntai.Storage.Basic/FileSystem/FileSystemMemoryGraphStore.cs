@@ -22,7 +22,8 @@ namespace Lyntai.Storage.FileSystem;
 /// </summary>
 internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateTimeOffset>? clock = null,
     int compactionFloor = 4096) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
-    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore
+    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
+    IUnsetPruningMemoryGraphStore
 {
     private const string StateDirectory = "state";
 
@@ -773,13 +774,17 @@ internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateT
     }
 
     public Task<int> PruneAsync(string engine, string taskKey, string? scope, double? maxAgeOverStability,
-        TimeSpan? olderThan, CancellationToken ct = default)
+        TimeSpan? olderThan, CancellationToken ct = default) =>
+        PruneAsync(engine, taskKey, scope, maxAgeOverStability, double.NaN, olderThan, ct);
+
+    public Task<int> PruneAsync(string engine, string taskKey, string? scope, double? maxAgeOverStability,
+        double initialStability, TimeSpan? olderThan, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         lock (_lock)
         {
             Load();
-            return Task.FromResult(Remove(_graph.PruneIds(engine, taskKey, scope, maxAgeOverStability, olderThan)));
+            return Task.FromResult(Remove(_graph.PruneIds(engine, taskKey, scope, maxAgeOverStability, initialStability, olderThan)));
         }
     }
 

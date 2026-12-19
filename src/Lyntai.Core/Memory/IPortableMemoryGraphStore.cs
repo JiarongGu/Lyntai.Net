@@ -82,7 +82,8 @@ public sealed record GraphLink(long From, long To, string Kind, double Weight,
 /// <param name="Grade">Associative or authoritative; never <see cref="MemoryGrade.Inherit"/>.</param>
 /// <param name="CreatedAt">When it was first stored, wherever that was.</param>
 /// <param name="RecallCount">How many times it has been recalled.</param>
-/// <param name="Stability">Its half-life, in the engine's units.</param>
+/// <param name="Stability">Its half-life, in the engine's units; a non-finite one is imported unset, as a write stores one
+/// (<c>docs/DECISIONS.md</c> D412).</param>
 /// <param name="Difficulty">Its live difficulty; a non-finite one is imported as the neutral 5 (<c>docs/DECISIONS.md</c> D408).</param>
 /// <param name="Signals">Its retention signals; the store derives its promoted salience from them.</param>
 /// <param name="ProvenanceRetrievability">Which retrievability policy computed its stability and difficulty.</param>

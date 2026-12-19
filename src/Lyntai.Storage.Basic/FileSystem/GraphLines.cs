@@ -41,8 +41,9 @@ internal sealed record BatchLine(IReadOnlyList<(GraphLine Line, string Raw)> Lin
 /// One JSON object per line for the graph store's journals. Each record line ASSIGNS the full state of one
 /// record, so a journal is replayed by keeping the last line per record. Doubles round-trip exactly; a
 /// non-finite one is written as the string <c>"NaN"</c>, <c>"Infinity"</c> or <c>"-Infinity"</c>, so what is
-/// persisted is exactly what the in-memory graph held — except a non-finite signal, which a load drops, and a non-finite edge weight
-/// or difficulty, which a load reads as none, as every store does on a write (<c>docs/DECISIONS.md</c> D403, D408).
+/// persisted is exactly what the in-memory graph held — except a non-finite signal, which a load drops, a non-finite edge weight
+/// or difficulty, which a load reads as none, and a non-finite stability (a node's or a review's), which a load reads as unset, as
+/// every store does on a write (<c>docs/DECISIONS.md</c> D403, D408, D412).
 /// </summary>
 internal static class GraphLines
 {
@@ -219,14 +220,15 @@ internal static class GraphLines
             if (e.TryGetProperty("review", out var review))
                 return new ReviewLine(new MemoryReview(review.GetInt64(), e.GetProperty("engine").GetString()!,
                     Long(e, "node"), Guid.Parse(e.GetProperty("batch").GetString()!), Time(e, "at"), Number(e, "preAge"),
-                    Number(e, "preStability"), MemoryGraphState.FiniteDifficulty(Number(e, "preDifficulty")), Number(e, "preStrength"),
+                    MemoryGraphState.FiniteStability(Number(e, "preStability")), MemoryGraphState.FiniteDifficulty(Number(e, "preDifficulty")), Number(e, "preStrength"),
                     Number(e, "preStrengthAge"), e.GetProperty("grade").ValueKind == JsonValueKind.Null ? null : Number(e, "grade"),
-                    Number(e, "postStability"), MemoryGraphState.FiniteDifficulty(Number(e, "postDifficulty")), Long(e, "retrievability"),
+                    MemoryGraphState.FiniteStability(Number(e, "postStability")), MemoryGraphState.FiniteDifficulty(Number(e, "postDifficulty")), Long(e, "retrievability"),
                     e.GetProperty("verified").ValueKind == JsonValueKind.Null ? null : e.GetProperty("verified").GetBoolean()));
             if (e.TryGetProperty("node", out var node))
             {
                 var provenance = e.GetProperty("provenance");
-                return new NodeLine(node.GetInt64(), new GraphNodeState((int)Long(e, "recalls"), Number(e, "stability"),
+                return new NodeLine(node.GetInt64(), new GraphNodeState((int)Long(e, "recalls"),
+                    MemoryGraphState.FiniteStability(Number(e, "stability")),
                     Number(e, "position"), Signals(e.GetProperty("signals")), Long(e, "ordinal"), Long(e, "chars"),
                     Time(e, "at"), Long(provenance, "retrievability"), Long(provenance, "salience"), MemoryGraphState.FiniteDifficulty(Number(e, "difficulty"))));
             }

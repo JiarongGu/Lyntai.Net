@@ -25,7 +25,7 @@ namespace Lyntai.Storage.Sqlite;
 /// <see cref="GraphNode"/> and every portable statement live once in <see cref="MemoryNodeRow"/> and
 /// <see cref="MemoryGraphSql"/> (<c>docs/DECISIONS.md</c> D77); the FTS5 seed and this dialect's id lists stay
 /// here.</para>
-/// <para><b>The decay curve is never evaluated here</b> — the only faintness bound is <see cref="PruneAsync"/>'s
+/// <para><b>The decay curve is never evaluated here</b> — the only faintness bound is <see cref="IMemoryGraphStore.PruneAsync"/>'s
 /// plain <c>age / stability &lt;= @cut</c>, supplied by <see cref="Lyntai.Memory.Forgetting.IMemoryRetrievabilityPolicy.CandidateCutoff"/>.
 /// And <see cref="GraphNode.Relevance"/> is <b>this backend's own rank position, normalized</b> to the
 /// contractual 0..1: <c>bm25()</c> returns an unbounded negative score, so rather than invent a
@@ -38,7 +38,8 @@ public sealed class SqliteMemoryGraphStore(
     IDbConnectionFactory factory,
     ILogger<SqliteMemoryGraphStore>? logger = null,
     Func<DateTimeOffset>? clock = null) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
-    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore
+    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
+    IUnsetPruningMemoryGraphStore
 {
     private readonly ILogger _logger = logger ?? NullLogger<SqliteMemoryGraphStore>.Instance;
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -47,12 +48,12 @@ public sealed class SqliteMemoryGraphStore(
     // per-call connection/transaction and this store itself makes no single-writer guarantee.
     private readonly ConcurrentDictionary<string, long> _reviewCounters = new(StringComparer.Ordinal);
 
-    // The MAX() guard is load-bearing: a zero stability divides by zero, SQLite evaluates that to NULL, and
-    // a NULL predicate excludes the row SILENTLY — losing a memory rather than erroring. PruneAsync's alone:
-    // seeding applies no faintness bound at all (IMemoryGraphStore.SeedAsync).
+    // The MAX() guard is load-bearing: a stability just above zero would divide to an age no curve gives it. An unset one
+    // reads as @unset, and a NULL there excludes the row from the ratio: never judged faint without the policy's value (D412).
+    // PruneAsync's alone: seeding applies no faintness bound at all (IMemoryGraphStore.SeedAsync).
     private const string AgeOverStability =
-        "(@position - n.last_recalled_position) / MAX(CAST(n.stability AS REAL), "
-        + MemoryGraphSql.MinimumStability + ")";
+        "(@position - n.last_recalled_position) / (CASE WHEN CAST(n.stability AS REAL) > 0 THEN MAX(CAST(n.stability AS REAL), "
+        + MemoryGraphSql.MinimumStability + ") ELSE @unset END)";
 
     // Bound as a PARAMETER rather than written as a literal: MemoryGrade is Inherit=0, Associative=1,
     // Authoritative=2, so a hand-written "grade = 1" silently means the OPPOSITE of what it reads like.
@@ -176,7 +177,7 @@ public sealed class SqliteMemoryGraphStore(
             gradeStated = write.GradeStated, headlineStated = write.HeadlineStated, keepMetadata = write.KeepStoredMetadata,
             validFrom = write.ValidFrom?.ToUniversalTime(), validTo = write.ValidTo?.ToUniversalTime(),
             validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck,
-            stability = write.InitialStability, ordinal = totals.Ordinal, chars = totals.Chars,
+            stability = GraphFinite.Stability(write.InitialStability), ordinal = totals.Ordinal, chars = totals.Chars,
             provenanceRetrievability = write.ProvenanceRetrievability, provenanceSalience = write.ProvenanceSalience,
         }, transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
         return (id, revision, held is null);
@@ -624,7 +625,8 @@ public sealed class SqliteMemoryGraphStore(
         IDbTransaction? tx = null) =>
         conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.Touch, touches.Select(t => new
             {
-                t.Id, t.Stability, Difficulty = GraphFinite.Difficulty(t.Difficulty), t.ProvenanceRetrievability, engine,
+                t.Id, Stability = GraphFinite.Touched(t.Stability), Difficulty = GraphFinite.Difficulty(t.Difficulty),
+                t.ProvenanceRetrievability, engine,
                 position = totals.Position, ordinal = totals.Ordinal, chars = totals.Chars,
                 encodedAt = totals.EncodedAt,
             }),
@@ -731,16 +733,22 @@ public sealed class SqliteMemoryGraphStore(
             }, transaction: tx, cancellationToken: ct));
 
     /// <inheritdoc />
-    public async Task<int> PruneAsync(string engine, string taskKey, string? scope,
-        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default)
+    public Task<int> PruneAsync(string engine, string taskKey, string? scope,
+        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default) =>
+        PruneAsync(engine, taskKey, scope, maxAgeOverStability, double.NaN, olderThan, ct);
+
+    /// <inheritdoc />
+    public async Task<int> PruneAsync(string engine, string taskKey, string? scope, double? maxAgeOverStability,
+        double initialStability, TimeSpan? olderThan, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         var cut = maxAgeOverStability;
+        var unset = GraphFinite.Unset(initialStability);
         var createdBefore = olderThan is null ? (DateTimeOffset?)null : _clock() - olderThan.Value;
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var position = (await TotalsAsync(conn, engine, ct).ConfigureAwait(false)).Position;
         return await conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.Prune(AgeOverStability),
-            new { engine, taskKey, scope, cut, createdBefore, position, authoritative = Authoritative },
+            new { engine, taskKey, scope, cut, unset, createdBefore, position, authoritative = Authoritative },
             cancellationToken: ct)).ConfigureAwait(false);
     }
 
@@ -821,8 +829,9 @@ public sealed class SqliteMemoryGraphStore(
         await conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.InsertReview,
             reviews.Select(r => new
             {
-                engine, now, r.NodeId, batchId = r.BatchId.ToString(), r.PreAge, r.PreStability,
-                PreDifficulty = GraphFinite.Difficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade, r.PostStability,
+                engine, now, r.NodeId, batchId = r.BatchId.ToString(), r.PreAge, PreStability = GraphFinite.Stability(r.PreStability),
+                PreDifficulty = GraphFinite.Difficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade,
+                PostStability = GraphFinite.Stability(r.PostStability),
                 PostDifficulty = GraphFinite.Difficulty(r.PostDifficulty),
                 r.ProvenanceRetrievability,
                 // a nullable bool must reach SQLite as 1/0/NULL — the three states are load-bearing, so
@@ -965,7 +974,7 @@ public sealed class SqliteMemoryGraphStore(
         engine, taskKey, scope = node.Scope, headline = node.Headline, content = node.Content, hash,
         grade = (int)node.Grade, metadata = CuratedMetadataJson.Serialize(node.Metadata),
         signals = MemorySignalsJson.Serialize(node.Signals), salience = MemorySignals.Salience(node.Signals),
-        createdAt = node.CreatedAt.ToUniversalTime(), recallCount = node.RecallCount, stability = node.Stability,
+        createdAt = node.CreatedAt.ToUniversalTime(), recallCount = node.RecallCount, stability = GraphFinite.Stability(node.Stability),
         difficulty = GraphFinite.Difficulty(node.Difficulty),
         position = MemoryGraphAnchor.Behind(head.Position, node.Age),
         ordinal = MemoryGraphAnchor.Behind(head.Ordinal, node.OrdinalAge),

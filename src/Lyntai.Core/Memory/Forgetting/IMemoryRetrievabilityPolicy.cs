@@ -79,7 +79,9 @@ public interface IMemoryRetrievabilityPolicy
     /// <param name="state">The entry's decay bookkeeping.</param>
     MemoryDecayState Reinforce(in MemoryDecayState state);
 
-    /// <summary>Stability for a brand-new entry, in the engine's units.</summary>
+    /// <summary>Stability for a brand-new entry, in the engine's units — and what a stored stability of zero or less, which is UNSET,
+    /// reads as: a store keeps a non-finite one that way, and the shipped curve and prune read it as this (<c>docs/DECISIONS.md</c>
+    /// D412). A policy of your own does the same.</summary>
     double InitialStability { get; }
 
     /// <summary>

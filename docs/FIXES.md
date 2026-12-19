@@ -7,6 +7,50 @@ to `.agents/knowledge/pitfalls.md`; the release-facing line goes to `CHANGELOG.m
 
 ---
 
+## 2026-12-20 — Non-finite weights, difficulties and stabilities a SQL graph store already held were read as stored
+
+**Symptom.** **D408** left a value written before its rule as it was on SQLite and Postgres: an old `NaN` edge weight still summed to a
+`NaN` strength there, and an old infinite stability or difficulty was still read, where the file store's load already read each as none.
+
+**Root cause.** The rules act at the write; nothing revisited a row written before them.
+
+**Fix.** `M202612200637_MemoryNonFiniteHeal`, on both SQL backends, rewrites each such value once by the rule a write now follows: a
+weight to 1, a difficulty to 5 (on nodes and review rows), a stability to zero, unset (on nodes and review rows). Finite values are
+untouched; ages, positions, strengths and salience are left (**D413**).
+
+**Verify.** `MemoryNonFiniteHealMigrationTests` (SQLite, the infinities it can hold) and `PgMemoryNonFiniteHealMigrationTests` (Postgres,
+`NaN` and both infinities) seed rows under the schema before it, migrate, and read every healed value and every finite one back; the
+schema snapshots are unchanged.
+
+**Introduced by.** Not a regression: the residue of the writes **D403**, **D408** and **D412** closed.
+
+## 2026-12-20 — A non-finite stability was stored as given, refused by SQLite, and an unset one was pruned at once
+
+**Symptom.** A `NaN` or infinite stability on a write, a touch or a review row was stored as given on the in-memory, file and
+Postgres stores; SQLite stored an infinite one and refused a `NaN` ("Cannot store 'NaN' values"), so a write-back whose touch carried
+one failed. The unreleased graph import did the same. And a stability
+of zero, which the curve reads as the policy's initial stability, was read by every store's prune as the divide-by-zero floor, so an
+entry the engine would recall as fresh was removed by the first prune with a floor.
+
+**Root cause.** No store checked a stability; and nothing in `IMemoryGraphStore` hands a store the policy, so its prune had no value
+to read an unset stability as but the floor.
+
+**Fix.** A touch keeps the stored stability for a non-finite one; a write, an import and a review row store it as zero, unset
+(`GraphFinite.Stability`, `MemoryGraphState.FiniteStability`; the file store reads an older journal's the same way). The prune reads
+an unset stability as the initial stability `IUnsetPruningMemoryGraphStore.PruneAsync` is handed, which all four stores implement
+and the engine's in-store prune calls; without one, an unset entry is never removed on the ratio (**D412**). Postgres's prune
+reads a stored `NaN` as unset too, which a bare `stability > 0` did not: it sorts a `NaN` above every number.
+
+**Verify.** `MemoryGraphStoreContract.A_non_finite_stability_on_a_touch_keeps_the_stored_one`,
+`A_non_finite_stability_on_a_write_an_import_or_a_review_row_is_unset` and
+`A_prune_reads_an_unset_stability_as_the_initial_stability_it_is_handed` failed on all four backends, Postgres included, and pass
+after; `UnsetStabilityTests` holds the recall (SQLite), the count and the engine's prune (in-memory and SQLite) to one reading;
+`PostgresStorageTests.A_stored_NaN_stability_prunes_as_unset_not_at_once` removed a hand-written `NaN` row at once before and
+keeps it after.
+
+**Introduced by.** Not a regression: the stores wrote a stability as given, and pruned at the floor, since the graph store shipped
+(`4199069c`, 2026-08-14).
+
 ## 2026-12-20 — The SQL stores' keyed replay of a supersession with no reason answered its predecessors `Changed`
 
 **Symptom.** A keyed `SupersedeWithAsync` with a null reason, repeated, answered each predecessor `Changed` on SQLite and Postgres and

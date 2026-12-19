@@ -8,7 +8,7 @@ namespace Lyntai.Storage.InMemory;
 /// <para>Keeps a monotone POSITION per engine, advanced by each write's
 /// <see cref="GraphNodeWrite.Advance"/>. An entry's age is how far that position has moved since it was
 /// last used — a subtraction, never a duration. Wall-clock timestamps are recorded but feed only
-/// <see cref="PruneAsync"/>'s <c>olderThan</c> and auditing.</para>
+/// <see cref="IMemoryGraphStore.PruneAsync"/>'s <c>olderThan</c> and auditing.</para>
 /// <para>Recall matches any TERM of the query, case-insensitively, using the shared
 /// <see cref="SearchTerms"/> split — so a multi-word cue finds the same entries here as on SQLite and
 /// Postgres. It orders by GRADE first — authoritative material is admitted unconditionally, and a
@@ -23,7 +23,8 @@ namespace Lyntai.Storage.InMemory;
 /// <param name="clock">Time source for the audit timestamps; null takes the system clock.</param>
 public sealed class InMemoryMemoryGraphStore(Func<DateTimeOffset>? clock = null)
     : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
-        ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore
+        ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
+    IUnsetPruningMemoryGraphStore
 {
     private readonly MemoryGraphState _graph = new(clock ?? (() => DateTimeOffset.UtcNow));
     private readonly Lock _lock = new();
@@ -259,10 +260,16 @@ public sealed class InMemoryMemoryGraphStore(Func<DateTimeOffset>? clock = null)
 
     /// <inheritdoc />
     public Task<int> PruneAsync(string engine, string taskKey, string? scope,
-        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default)
+        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default) =>
+        PruneAsync(engine, taskKey, scope, maxAgeOverStability, double.NaN, olderThan, ct);
+
+    /// <inheritdoc />
+    public Task<int> PruneAsync(string engine, string taskKey, string? scope, double? maxAgeOverStability,
+        double initialStability, TimeSpan? olderThan, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        lock (_lock) return Task.FromResult(Remove(_graph.PruneIds(engine, taskKey, scope, maxAgeOverStability, olderThan)));
+        lock (_lock)
+            return Task.FromResult(Remove(_graph.PruneIds(engine, taskKey, scope, maxAgeOverStability, initialStability, olderThan)));
     }
 
     /// <inheritdoc />

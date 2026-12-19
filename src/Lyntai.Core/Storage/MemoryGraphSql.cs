@@ -13,7 +13,7 @@ namespace Lyntai.Storage;
 /// qualifies each column with its table, which Postgres requires and SQLite accepts; aliases are unquoted,
 /// because Dapper matches a column to its property case-insensitively. What each backend still writes for
 /// itself is genuine dialect: SQLite's FTS5 seed, the id lists (<c>IN @ids</c> against <c>= ANY(@ids)</c>),
-/// the zero-stability guard (<c>MAX</c> against <c>GREATEST</c>), Postgres's <c>::jsonb</c> and
+/// the stability floor (<c>MAX</c> against <c>GREATEST</c>), Postgres's <c>::jsonb</c> and
 /// <c>COLLATE "C"</c>.</para>
 /// </summary>
 public static class MemoryGraphSql
@@ -21,8 +21,8 @@ public static class MemoryGraphSql
     /// <summary>The divide-by-zero floor under <c>age / stability</c>, as ONE number rather than one per
     /// dialect. Each backend spells the guard itself (<c>MAX</c> on SQLite, <c>GREATEST</c> on Postgres), but
     /// a floor that differed between them would make the same corpus prune differently on each.
-    /// <para>Load-bearing on SQLite specifically: a zero stability divides to NULL there, and a NULL
-    /// predicate excludes the row SILENTLY — losing a memory rather than erroring.</para></summary>
+    /// <para>It floors a stability ABOVE zero only. One at or below zero is UNSET: each backend reads it as the initial stability
+    /// its prune is handed, and without one leaves the entry out of the ratio, kept (<c>docs/DECISIONS.md</c> D412).</para></summary>
     public const string MinimumStability = "0.000001";
 
     /// <summary>The same floor as a NUMBER, for a store that compares in process — a FLOOR
@@ -122,10 +122,11 @@ public static class MemoryGraphSql
 
     /// <summary>Record reinforcement: stamp each node to where the engine already stands, advancing nothing —
     /// <see cref="IMemoryGraphStore.TouchAsync"/>. <b>An entry that states an end is not touched</b>: a read of history
-    /// does not keep it alive (the predicate is the one <see cref="Prune"/> spares).</summary>
+    /// does not keep it alive (the predicate is the one <see cref="Prune"/> spares). A null <c>@Stability</c> keeps the stored one.</summary>
     public const string Touch = """
         UPDATE lyntai_memory_node
-        SET last_recalled_position = @position, stability = @Stability, difficulty = @Difficulty,
+        SET last_recalled_position = @position, stability = COALESCE(CAST(@Stability AS DOUBLE PRECISION), stability),
+            difficulty = @Difficulty,
             provenance_retrievability = @ProvenanceRetrievability,
             recall_count = recall_count + 1,
             encoding_ordinal = @ordinal, encoding_chars = @chars, encoding_at = @encodedAt
@@ -238,7 +239,8 @@ public static class MemoryGraphSql
     /// factory sets <c>foreign_keys=ON</c> per connection.</summary>
     /// <param name="ageOverStability">The backend's own guarded <c>age / stability</c> expression, written
     /// against the node alias <c>n</c> and the <c>@position</c> parameter — the one fragment with no portable
-    /// spelling.</param>
+    /// spelling. It reads an unset stability (zero or less) as <c>@unset</c>, and a null there leaves the entry unjudged on the
+    /// ratio (D412).</param>
     public static string Prune(string ageOverStability) => $"""
         DELETE FROM lyntai_memory_node WHERE id IN (
             SELECT n.id FROM lyntai_memory_node n

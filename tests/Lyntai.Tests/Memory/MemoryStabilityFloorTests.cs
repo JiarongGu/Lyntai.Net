@@ -10,11 +10,9 @@ using Lyntai.Tests.Storage;
 namespace Lyntai.Tests.Memory;
 
 /// <summary>
-/// A stored stability of zero was read two ways: <see cref="DsrRetrievability"/> substitutes
-/// <see cref="DsrRetrievability.InitialStability"/> for it (retrievability near 0.93 at age 1), where the
-/// store's in-store prune floors it at <see cref="MemoryGraphSql.MinimumStabilityValue"/> (age over stability
-/// is huge, and the row is deleted). A BYO age policy returning <c>Encoding = 0</c> reaches it, so the engine
-/// floors what it stores and the two readings agree.
+/// A BYO age policy returning <c>Encoding = 0</c> asks for the weakest encoding, but a stored stability of zero is UNSET
+/// and reads as <see cref="DsrRetrievability.InitialStability"/> (D412). So the engine stores the floor,
+/// <see cref="MemoryGraphSql.MinimumStabilityValue"/>, and the curve and the store's prune both read that as faint.
 /// </summary>
 public class MemoryStabilityFloorTests
 {
