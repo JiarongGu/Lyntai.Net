@@ -25,7 +25,7 @@ namespace Lyntai.Storage.Sqlite;
 /// <see cref="GraphNode"/> and every portable statement live once in <see cref="MemoryNodeRow"/> and
 /// <see cref="MemoryGraphSql"/> (<c>docs/DECISIONS.md</c> D77); the FTS5 seed and this dialect's id lists stay
 /// here.</para>
-/// <para><b>The decay curve is never evaluated here</b> — the only faintness bound is <see cref="PruneAsync"/>'s
+/// <para><b>The decay curve is never evaluated here</b> — the only faintness bound is <see cref="IMemoryGraphStore.PruneAsync"/>'s
 /// plain <c>age / stability &lt;= @cut</c>, supplied by <see cref="Lyntai.Memory.Forgetting.IMemoryRetrievabilityPolicy.CandidateCutoff"/>.
 /// And <see cref="GraphNode.Relevance"/> is <b>this backend's own rank position, normalized</b> to the
 /// contractual 0..1: <c>bm25()</c> returns an unbounded negative score, so rather than invent a

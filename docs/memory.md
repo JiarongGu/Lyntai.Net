@@ -677,7 +677,9 @@ Each of these cost a real measurement to find.
   caller's knowledge; the engine will not take it from a model's key.
 - **`Stability` has exactly one meaning**: the position delta at which retrievability is `0.5`. FSRS anchors
   at 90%; adopting that convention would silently reinterpret every stored value, so a contract fact makes
-  it unshippable.
+  it unshippable. **A stored stability of zero or less is UNSET** and reads as the policy's `InitialStability` — to the
+  curve and to a prune alike — and that is what a store makes of a `NaN` or infinite one on a write, an import or a review row,
+  where a touch keeps the stored one (**D412**).
 - **Two-character CJK words produce no index terms** — below the trigram floor, which is the deliberate
   signal to fall back to a substring scan.
 - **`MemoryGrade.Inherit` on a re-remember inherits from the ENTRY, not from the engine's role.** Writing a

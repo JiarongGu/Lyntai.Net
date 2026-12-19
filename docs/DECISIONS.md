@@ -481,8 +481,10 @@ new decision overturns an old one, rewrite the old entry as a stub pointing here
 | [D409](#d409--an-entrys-revision-moves-only-on-a-real-change-on-every-graph-store-2026-12-20) | 2026-12-20 | an entry's revision moves only on a real change, on every graph store |
 | [D410](#d410--a-graph-store-deletes-conditionally-on-the-entry-as-judged-and-the-derivable-prune-uses-it-2026-12-20) | 2026-12-20 | a graph store deletes conditionally, on the entry as judged, and the derivable prune uses it |
 | [D411](#d411--a-remember-that-supersedes-is-one-change-where-the-store-can-make-it-one-2026-12-20) | 2026-12-20 | a remember that supersedes is one change where the store can make it one |
+| [D412](#d412--a-graph-store-reads-a-non-finite-stability-as-unset-and-unset-reads-as-the-policys-initial-stability-2026-12-20) | 2026-12-20 | a graph store reads a non-finite stability as unset, and unset reads as the policy's initial stab… |
+| [D413](#d413--non-finite-values-a-sql-graph-store-already-holds-are-healed-once-by-a-migration-2026-12-20) | 2026-12-20 | non-finite values a SQL graph store already holds are healed once, by a migration |
 
-**405 live decisions.** The rest are stubs — `D<n>` is a permanent identifier, so a number is never reused or renumbered (6): [D36](#d36--a-translation-between-two-verdict-taxonomies-gets-one-arm-per-member-gated-by-a-test-2026-08-05) → D136 · [D80](#d80--merged-into-d77-2026-08-16-folded-2026-08-17) → D77 · [D131](#d131--a-backends-produces-is-derived-from-its-configuration-so-a-modality-is-a-field-2026-09-14) → D133 · [D134](#d134--a-registration-names-the-backend-the-provider-suffix-is-gone-from-all-seventeen-2026-09-14) → D137 · [D145](#d145--the-microsoftextensionsai-module-is-a-bridge-not-a-provider-2026-09-15) → D146 · [D364](#d364--the-file-store-journals-a-keyed-ends-or-confirmations-receipt-first-and-a-load-drops-one-whose-effect-never-landed-2026-11-15) → D407
+**407 live decisions.** The rest are stubs — `D<n>` is a permanent identifier, so a number is never reused or renumbered (6): [D36](#d36--a-translation-between-two-verdict-taxonomies-gets-one-arm-per-member-gated-by-a-test-2026-08-05) → D136 · [D80](#d80--merged-into-d77-2026-08-16-folded-2026-08-17) → D77 · [D131](#d131--a-backends-produces-is-derived-from-its-configuration-so-a-modality-is-a-field-2026-09-14) → D133 · [D134](#d134--a-registration-names-the-backend-the-provider-suffix-is-gone-from-all-seventeen-2026-09-14) → D137 · [D145](#d145--the-microsoftextensionsai-module-is-a-bridge-not-a-provider-2026-09-15) → D146 · [D364](#d364--the-file-store-journals-a-keyed-ends-or-confirmations-receipt-first-and-a-load-drops-one-whose-effect-never-landed-2026-11-15) → D407
 
 <!-- index:end -->
 
@@ -9502,8 +9504,8 @@ a format change, so a load can finish a staged rename. Or when a keyed end needs
 
 ## D403 — a graph store reads a non-finite advance as none and drops a non-finite signal (2026-12-20)
 
-> **The "not covered" list is narrowed by D408**: an edge weight and a difficulty (a touch's, a review row's, an import's) now read
-> as none too. What stays uncovered is every stability: `InitialStability`, a touch's, a review row's and an import's.
+> **The "not covered" list is closed by D408 and D412**: an edge weight and a difficulty (a touch's, a review row's, an import's) read
+> as none (D408), and every stability as unset (D412).
 
 **Standing.** Taken by the agent fixing two readers' findings on the graph stores; the owner may reverse it. Built.
 
@@ -9607,6 +9609,9 @@ against the file, which is **D364**'s shape.
 
 ## D408 — a graph store reads a non-finite edge weight or difficulty as the value a write stating none gets (2026-12-20)
 
+> **Its "Not covered" paragraph is answered**: a non-finite stability is unset (**D412**), and a value the SQL stores already held
+> is healed by a migration (**D413**). Both rulings fired its "Re-opens".
+
 **Standing.** The steward's ruling, built by the agent fixing the graph stores; the owner may reverse it. Built. It closes two of
 the five fields **D403** left uncovered.
 
@@ -9700,3 +9705,41 @@ answers with two claims for one fact; the atomic call already existed for `Super
 rewrite since the caller read the entry, would refuse a call that answered before; **D242** holds an unkeyed call unchanged).
 
 **Re-opens** when a host needs a reason on a remember's supersession, which is then a field of `MemoryWrite`.
+
+## D412 — a graph store reads a non-finite stability as unset, and unset reads as the policy's initial stability (2026-12-20)
+
+**Standing.** The steward's ruling, built by the agent fixing the graph stores; the owner may reverse it. Built. It closes the
+stabilities **D408** left uncovered.
+
+**Decided.** A touch's non-finite `Stability` (also through a write-back) keeps the stored stability. A write's `InitialStability`,
+an import's `Stability` and a review row's `PreStability` and `PostStability` store a non-finite one as zero, UNSET, the value the
+curve already reads as the policy's `InitialStability`. Every reader of a stored stability reads an unset one that way: the curve and
+`Reinforce` substitute it, `ModulatedRetrievability` reaches the same substitution unmodulated, the engine's count and derivable prune
+read through the curve, export and import carry the zero, and the store's prune reads it as the initial stability
+`IInitialStabilityMemoryGraphStore.PruneAsync` is handed, which all four stores implement and the engine's in-store prune calls.
+`IMemoryGraphStore.PruneAsync`, handed none, never removes an unset entry on the ratio. `MemoryGraphStoreContract` holds it on all four.
+
+**Why.** No other spelling reads as the initial stability: the store's prune read zero as the divide-by-zero floor, removing a fresh
+entry at once, and nothing in `IMemoryGraphStore` hands a store the policy. Reading it engine-side instead would re-derive the store's
+criterion over a full scope read on every prune, which the in-store path exists to avoid.
+
+**Rejected.** The floor (`MemoryGraphSql.MinimumStabilityValue`): a fresh entry would fade at once. As **D403** and **D408** rejected
+them: refusing the write, and coercing to a large finite value. A new stability constant for "unset".
+
+**Re-opens** when a policy is shown to need a non-finite stability, or a stored zero to mean something other than unset.
+
+## D413 — non-finite values a SQL graph store already holds are healed once, by a migration (2026-12-20)
+
+**Standing.** The steward's ruling, built by the agent fixing the graph stores; the owner may reverse it. Built.
+
+**Decided.** `M202612200637_MemoryNonFiniteHeal`, on SQLite and Postgres, rewrites each non-finite value by the rule a write now
+follows: an edge weight to 1 and a difficulty to 5, on nodes and review rows (**D408**); a stability to zero, unset, on nodes and
+review rows (**D412**). Every finite value is left as it was. Ages, positions, strengths and salience are left: no rule says what a
+stored non-finite one becomes. The file store already heals the same fields on load.
+
+**Why.** **D408** left a value written before its rule as stored, so an old `NaN` weight still summed to a `NaN` strength on the SQL
+stores while the file store read it as none.
+
+**Rejected.** Coercing on every read: a rule in every query of two backends, paid on every recall, for rows one pass heals.
+
+**Re-opens** when a stored non-finite age or position is found, which then needs its own rule before a heal.

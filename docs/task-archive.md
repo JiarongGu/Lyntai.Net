@@ -7442,6 +7442,18 @@ is in `docs/FIXES.md` dated 2026-12-20.
 
 - Fix, tests first, the store findings: the SQLite seed, the file store's commit, metadata copies, non-finite values,
   the Postgres trigger, the totals race, the BYO factory, dead code.
+## Part 557 — graph stores: the last non-finite values (stability), and healing rows already stored (2026-12-20)
+
+✅ done 2026-12-20 — **Outcome:** The steward's two rulings on D408's "Not covered", built tests first on all four stores. A
+non-finite stability is unset: a touch keeps the stored one, and a write, an import and a review row store zero, which the curve
+reads as the policy's `InitialStability` (D412). The reader inventory found the store's prune the one reader that disagreed (zero
+read as the floor), with no member handing a store the policy, so `IInitialStabilityMemoryGraphStore` was added, additively, and
+the engine's in-store prune calls it. `M202612200637_MemoryNonFiniteHeal` heals the weights, difficulties and stabilities the SQL
+stores already held (D413); stored ages, positions, strengths and salience are left, no rule saying what one becomes. D408 and
+D403 banner-amended. Each fix: `docs/FIXES.md`, 2026-12-20.
+
+- A non-finite stability is unset and reads as the initial stability everywhere; heal what the SQL stores hold, once.
+
 ## Part 556 — graph stores: the revision rule, a conditional delete, an atomic `Supersedes` remember (2026-12-20)
 
 ✅ done 2026-12-20 — **Outcome:** The steward's three contract changes, built tests first on all four stores. SQLite and Postgres

@@ -406,6 +406,9 @@ every addition.
   under a derivable age policy deletes through it, so a write landing after the prune judged an entry that changes what it judged
   keeps it: a touch of it, a link from it that connects, a remember anywhere in the engine (which moves every other entry's ages).
   On Postgres a write still in flight on the engine keeps it too. A host's own store without it keeps the unconditional delete.
+- **A graph store's prune can read an unset stability as the policy's initial one** (**D412**). `IInitialStabilityMemoryGraphStore`
+  (`PruneAsync` with the policy's `InitialStability`) is held by all four shipped stores, and the graph engine's in-store prune calls
+  it. Through `IMemoryGraphStore.PruneAsync`, handed none, an entry whose stability is unset is never removed on the ratio.
 - **Dreaming is available as a host recipe** in `samples/Lyntai.Dreaming` (**D398**). Approve individual
   refinements and two-way associations, revise earlier summaries and select short rules for context.
   Call `DreamAsync` to group without embeddings and check claims before review, and a fold's reasons whenever it
@@ -1140,9 +1143,16 @@ every addition.
 - **A graph link or difficulty that is `NaN` or infinite reads as none** (**D408**). Through 3.5.3 such an edge weight or difficulty,
   on a link, a recall's write-back (its review rows included) or a touch, was stored on the in-memory, file and Postgres stores,
   where one `NaN` weight made every strength over the edge `NaN`; SQLite stored an infinite one and refused a `NaN`. A weight is now
-  read as 1 and a difficulty as the neutral 5, what a write stating neither gets, and an import reads both the same way. A
-  non-finite stability is still stored as given, and a `NaN` one still fails the write on SQLite. A value the SQL stores already
-  hold is read as stored.
+  read as 1 and a difficulty as the neutral 5, what a write stating neither gets, and an import reads both the same way.
+- **A graph stability that is `NaN` or infinite is unset, and an unset one is no longer pruned at once** (**D412**). Through 3.5.3
+  such a stability, on a write, a touch, an import or a review row, was stored as given on the in-memory, file and Postgres stores
+  and failed the write on SQLite; and a stored stability of zero, which the retrievability curve reads as the policy's
+  `InitialStability`, was read by every store's prune as the divide-by-zero floor, so the first prune removed it. A touch now keeps
+  the stored stability, the others store zero, and the engine's prune reads an unset stability as the policy's `InitialStability`.
+- **NaN or infinite graph values a SQLite or Postgres database already holds are healed once** (**D413**).
+  `M202612200637_MemoryNonFiniteHeal` sets each stored non-finite edge weight to 1, difficulty to 5 and stability to zero, unset, on
+  nodes and review rows, as the file store already does on load, so an old `NaN` weight no longer makes a strength `NaN`. A finite
+  value is left as it was.
 - **Disposing the container releases the SQLite file `UseSqliteStorage` opened.** Through 3.5.3 the driver's connection pool kept the
   database (and its `-wal` and `-shm` files) open after the service provider was disposed, and a migration left its connections pooled
   too, so the file could not be deleted or moved until the process cleared every pool. The pool for that one file is now cleared when
