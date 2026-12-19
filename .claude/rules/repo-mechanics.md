@@ -33,6 +33,10 @@ disagree, the general rule states the intent and this file states the mechanism.
 - **A sibling project's on-disk PATH is never acceptable anywhere.** Sibling NAMES appear on purpose only
   in the existing provenance records — design §1, the README credits, `docs/DECISIONS.md` — and nowhere
   new: not in code, tests, tooling, or a commit message.
+- **A PRIVATE project's name is acceptable nowhere, provenance records included**: there, say "a private
+  sibling app". A name the guard does not list passes it, so a new private name goes on the private list
+  the day it is first written down; one already committed cost a history rewrite (`docs/FIXES.md`,
+  2026-12-20).
 
 ## Task lifecycle — the three files, and version authorship
 

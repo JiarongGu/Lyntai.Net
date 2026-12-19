@@ -7,6 +7,34 @@ to `.agents/knowledge/pitfalls.md`; the release-facing line goes to `CHANGELOG.m
 
 ---
 
+## 2026-12-20 — Private project names, and a private-LAN address, sat in the public history; it was rewritten
+
+**Symptom.** The names of three private sibling projects and one private work project were in this public repository's history: in
+1,403 blob versions (the README's credits, the original design document, `CLAUDE.md`, `docs/DECISIONS.md`, `docs/task-archive.md`,
+`TASKS.md`, two `.agents/knowledge/` documents, a `.claude/rules/` file, `devtools/project.config.mjs`'s header comment and the release
+workflow's comment) and in four commit messages; no path and no tag message held one. A private-LAN IP literal was test data in
+`ProviderDetectTests` (eight blob versions).
+
+**Root cause.** The guard blocks only what `local/sensitive-patterns.txt` lists, and two of the names were never on it. And
+`.claude/rules/repo-mechanics.md` §Sensitive info allowed sibling NAMES in the provenance records without asking whether the sibling is
+public, so a private name written there was by the rule's own reading correct. Neither scan reads history: the staged scan sees what is
+committed next and `--tree` the checkout, so a name committed before its pattern was listed stays in every commit that carried it.
+
+**Fix.** History rewritten on 2026-12-20 with `git filter-repo`, once, on all three surfaces (blob contents, paths, commit and tag
+messages) and every hit of every private pattern, so the clones break once (`.agents/knowledge/leak-repair.md`). Each name became a
+neutral phrase ("a sibling app", "a private desktop app", "another project"); the IP became `10.0.0.5`, still private-range, so the
+test asserts what it did. Every commit got a new id: filter-repo mapped the ids the messages cite, and the commit `Map the commit ids
+the tracked files cite to the rewritten history` mapped the 235 that nine tracked files cite. The two missing names are on the private
+list now, and the rule allows a sibling's name only where the sibling is public under it.
+
+**Verify.** A history scan proven to fire on a planted blob, path, commit message and tag found every hit before and none after, and a
+second, independent scan agrees; `check-sensitive --tree` is clean on the rewritten tip, and the full `verify` matches the baseline.
+**Every clone and fork made before the rewrite holds the old history**: re-clone, or hard-reset onto the rewritten `master`, since a
+merge brings the names back; an old commit id cited outside this repository no longer resolves.
+
+**Introduced by.** Not one commit: the names were written as provenance from the first design document on, which the rule permitted.
+The pre-rewrite tip, `675f3ccf`, is not in this history.
+
 ## 2026-12-20 — Non-finite weights, difficulties and stabilities a SQL graph store already held were read as stored
 
 **Symptom.** **D408** left a value written before its rule as it was on SQLite and Postgres: an old `NaN` edge weight still summed to a
