@@ -2358,6 +2358,68 @@ public static class MemoryGraphStoreContract
         Assert.Equal(5, (await store.GetAsync("e", id))!.Difficulty, 9);
     }
 
+    /// <summary><b>A touch whose stability is not a finite number keeps the stored one</b>, on a touch and a recall's write-back
+    /// alike, while the rest of the touch lands (<c>docs/DECISIONS.md</c> D412).</summary>
+    public static async Task A_non_finite_stability_on_a_touch_keeps_the_stored_one(IMemoryGraphStore store, string key)
+    {
+        var id = await store.UpsertAsync(Write("e", key, "alpha"));
+        await store.TouchAsync("e", [new GraphTouch(id, 12, 0, 6)]);
+
+        await store.TouchAsync("e", [new GraphTouch(id, double.NaN, 0, 8)]);
+        var node = (await store.GetAsync("e", id))!;
+        Assert.Equal((12d, 8d), (node.Stability, node.Difficulty));
+
+        await store.WriteBackAsync("e", new GraphWriteBack([new GraphTouch(id, double.PositiveInfinity, 0, 7)], [], [], 0));
+        await store.TouchAsync("e", [new GraphTouch(id, double.NegativeInfinity, 0, 7)]);
+        node = (await store.GetAsync("e", id))!;
+        Assert.Equal((12d, 7d), (node.Stability, node.Difficulty));
+        Assert.Equal(4, node.RecallCount);
+    }
+
+    /// <summary><b>A write, an import or a review row whose stability is not a finite number stores it UNSET</b>, as zero: the value
+    /// the retrievability curve reads as the policy's initial stability, as it reads any stability at or below zero
+    /// (<c>docs/DECISIONS.md</c> D412) — on SQLite a <c>NaN</c> would otherwise fail the write.</summary>
+    public static async Task A_non_finite_stability_on_a_write_an_import_or_a_review_row_is_unset(IMemoryGraphStore store, string key)
+    {
+        var portable = Assert.IsAssignableFrom<IPortableMemoryGraphStore>(store);
+        List<long> ids = [];
+        foreach (var (content, stability) in new[] { ("nan", double.NaN), ("inf", double.PositiveInfinity), ("neg-inf", double.NegativeInfinity) })
+            ids.Add(await store.UpsertAsync(new GraphNodeWrite("e", key, "s", content, content, MemoryGrade.Associative, stability, 1, null)));
+        ids.Add((await portable.ImportNodesAsync("e", key, [new GraphNodeImport("s", "imported", "imported", MemoryGrade.Associative,
+            DateTimeOffset.UnixEpoch, 0, double.PositiveInfinity, 5, MemorySignals.Empty, 0, 0, null, [], 0, 0, 0, 0)])).Single().Id);
+        foreach (var id in ids)
+            Assert.Equal(0, (await store.GetAsync("e", id))!.Stability);
+
+        var reviewed = ids[0];
+        await store.WriteBackAsync("e", new GraphWriteBack([], [],
+            [new MemoryReviewWrite(reviewed, Guid.NewGuid(), 1, double.NaN, 5, 0, 0, 3, double.PositiveInfinity, 5, 0)], ReviewLogCap: 100));
+        await store.RecordReviewsAsync("e",
+            [new MemoryReviewWrite(reviewed, Guid.NewGuid(), 1, double.NegativeInfinity, 5, 0, 0, null, double.NaN, 5, 0)], cap: 100);
+        var reviews = (await store.ReviewsAsync("e")).Where(r => r.NodeId == reviewed).ToList();
+        Assert.Equal(2, reviews.Count);
+        Assert.All(reviews, r => Assert.Equal((0d, 0d), (r.PreStability, r.PostStability)));
+    }
+
+    /// <summary><b>A prune reads an unset stability as the initial stability it is handed</b>
+    /// (<see cref="IInitialStabilityMemoryGraphStore"/>), and without one never removes an unset entry on the ratio — never as the
+    /// divide-by-zero floor, which would remove a fresh entry at once (<c>docs/DECISIONS.md</c> D412). A stability above zero is
+    /// still floored (<see cref="A_stability_under_the_floor_is_floored_not_substituted"/>).</summary>
+    public static async Task A_prune_reads_an_unset_stability_as_the_initial_stability_it_is_handed(IMemoryGraphStore store, string key)
+    {
+        var pruning = Assert.IsAssignableFrom<IInitialStabilityMemoryGraphStore>(store);
+        var unset = await store.UpsertAsync(new GraphNodeWrite("e", key, "s", "unset", "unset", MemoryGrade.Associative, double.NaN, 1, null));
+        await CrowdAtOnce(store, "e", key, 10);
+        Assert.Equal(10, (await store.GetAsync("e", unset))!.Age, 9);
+
+        Assert.Equal(0, await store.PruneAsync("e", key, "s", 1e-3, null));                 // no initial stability: unjudged
+        Assert.Equal(0, await pruning.PruneAsync("e", key, "s", 1e-3, double.NaN, null));   // nor one that is not a number
+        Assert.Equal(0, await pruning.PruneAsync("e", key, "s", 1, 20, null));              // 10 / 20 is under 1
+        Assert.NotNull(await store.GetAsync("e", unset));
+
+        Assert.Equal(1, await pruning.PruneAsync("e", key, "s", 0.25, 20, null));           // and over 0.25
+        Assert.Null(await store.GetAsync("e", unset));
+    }
+
     /// <summary><b>The stored metadata is the store's own copy</b>: a caller changing the bag it wrote or imported, or one it read
     /// back, changes nothing stored. A bag read back is a read-only view on the in-process stores and a fresh copy on the SQL ones,
     /// so each is changed here where it can be; what every backend shares is that the stored bag stays as written.</summary>
