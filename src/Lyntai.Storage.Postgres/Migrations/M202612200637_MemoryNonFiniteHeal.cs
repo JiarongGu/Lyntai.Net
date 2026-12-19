@@ -15,12 +15,16 @@ public sealed class M202612200637_MemoryNonFiniteHeal : Migration
     // literals, not the records' defaults: a migration's effect is history, and must not move if a default ever does
     public override void Up() => Execute.Sql($"""
         UPDATE lyntai_memory_edge SET weight = 1 WHERE weight {NonFinite};
-        UPDATE lyntai_memory_node SET difficulty = 5 WHERE difficulty {NonFinite};
-        UPDATE lyntai_memory_node SET stability = 0 WHERE stability {NonFinite};
-        UPDATE lyntai_memory_review SET pre_difficulty = 5 WHERE pre_difficulty {NonFinite};
-        UPDATE lyntai_memory_review SET post_difficulty = 5 WHERE post_difficulty {NonFinite};
-        UPDATE lyntai_memory_review SET pre_stability = 0 WHERE pre_stability {NonFinite};
-        UPDATE lyntai_memory_review SET post_stability = 0 WHERE post_stability {NonFinite};
+        UPDATE lyntai_memory_node SET
+            difficulty = CASE WHEN difficulty {NonFinite} THEN 5 ELSE difficulty END,
+            stability = CASE WHEN stability {NonFinite} THEN 0 ELSE stability END
+        WHERE difficulty {NonFinite} OR stability {NonFinite};
+        UPDATE lyntai_memory_review SET
+            pre_difficulty = CASE WHEN pre_difficulty {NonFinite} THEN 5 ELSE pre_difficulty END,
+            post_difficulty = CASE WHEN post_difficulty {NonFinite} THEN 5 ELSE post_difficulty END,
+            pre_stability = CASE WHEN pre_stability {NonFinite} THEN 0 ELSE pre_stability END,
+            post_stability = CASE WHEN post_stability {NonFinite} THEN 0 ELSE post_stability END
+        WHERE pre_difficulty {NonFinite} OR post_difficulty {NonFinite} OR pre_stability {NonFinite} OR post_stability {NonFinite};
         """);
 
     // nothing to undo: the value healed is not recoverable, and the stores read it as healed anyway
