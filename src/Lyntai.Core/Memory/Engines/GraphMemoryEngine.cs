@@ -2146,10 +2146,8 @@ public sealed class GraphMemoryEngine(
     /// <see cref="Retrievability"/> reads.</b> With every registered
     /// <see cref="IMemoryAgePolicy"/> <see cref="MemoryAgeKind.Accumulating"/> (at most one is allowed) —
     /// including the engine's shipped default — the resolved age IS
-    /// <see cref="GraphNode.Age"/>, so the store's own cheap, SQL-side prune is what runs:
-    /// <see cref="IUnsetPruningMemoryGraphStore.PruneAsync"/>, handed the policy's initial stability so an unset one reads as the
-    /// curve reads it, where the store holds it (all four shipped stores), else <see cref="IMemoryGraphStore.PruneAsync"/>, which judges
-    /// an unset entry by that store's own reading of a stored zero (D412).</para>
+    /// <see cref="GraphNode.Age"/>, so the store's own cheap prune runs: <see cref="IUnsetPruningMemoryGraphStore.PruneAsync"/>,
+    /// reading an unset stability as the curve does, where the store holds it, else <see cref="IMemoryGraphStore.PruneAsync"/> (D412).</para>
     /// <para>With ANY <see cref="MemoryAgeKind.Derivable"/> policy registered, the accumulator can diverge
     /// from the resolved age — most sharply after a policy SWAP over pre-existing data, where the
     /// accumulator still carries residue built up under whichever policy governed each historical write,

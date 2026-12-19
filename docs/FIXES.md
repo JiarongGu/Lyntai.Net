@@ -38,12 +38,15 @@ to read an unset stability as but the floor.
 **Fix.** A touch keeps the stored stability for a non-finite one; a write, an import and a review row store it as zero, unset
 (`GraphFinite.Stability`, `MemoryGraphState.FiniteStability`; the file store reads an older journal's the same way). The prune reads
 an unset stability as the initial stability `IUnsetPruningMemoryGraphStore.PruneAsync` is handed, which all four stores implement
-and the engine's in-store prune calls; without one, an unset entry is never removed on the ratio (**D412**).
+and the engine's in-store prune calls; without one, an unset entry is never removed on the ratio (**D412**). Postgres's prune
+reads a stored `NaN` as unset too, which a bare `stability > 0` did not: it sorts a `NaN` above every number.
 
 **Verify.** `MemoryGraphStoreContract.A_non_finite_stability_on_a_touch_keeps_the_stored_one`,
 `A_non_finite_stability_on_a_write_an_import_or_a_review_row_is_unset` and
 `A_prune_reads_an_unset_stability_as_the_initial_stability_it_is_handed` failed on all four backends, Postgres included, and pass
-after; `UnsetStabilityTests` holds the recall, the count and the engine's prune to one reading on the in-memory and SQLite stores.
+after; `UnsetStabilityTests` holds the recall (SQLite), the count and the engine's prune (in-memory and SQLite) to one reading;
+`PostgresStorageTests.A_stored_NaN_stability_prunes_as_unset_not_at_once` removed a hand-written `NaN` row at once before and
+keeps it after.
 
 **Introduced by.** Not a regression: the stores wrote a stability as given, and pruned at the floor, since the graph store shipped
 (`4199069c`, 2026-08-14).

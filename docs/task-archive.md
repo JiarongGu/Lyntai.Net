@@ -7450,7 +7450,10 @@ reads as the policy's `InitialStability` (D412). The reader inventory found the 
 read as the floor), with no member handing a store the policy, so `IUnsetPruningMemoryGraphStore` was added, additively, and
 the engine's in-store prune calls it. `M202612200637_MemoryNonFiniteHeal` heals the weights, difficulties and stabilities the SQL
 stores already held (D413); stored ages, positions, strengths and salience are left, no rule saying what one becomes. D408 and
-D403 banner-amended. Each fix: `docs/FIXES.md`, 2026-12-20.
+D403 banner-amended. Each fix: `docs/FIXES.md`, 2026-12-20. Two readers' findings then closed: the interface renamed to the
+glossary's capability pattern, Postgres's prune reading a stored `NaN` as unset (it sorts above every number), the heal one
+`UPDATE` per table, D307 narrowed, a third-party store's obligations in `.agents/knowledge/extending-lyntai.md`, and a Changed
+line for a direct caller of a shipped store's plain prune.
 
 - A non-finite stability is unset and reads as the initial stability everywhere; heal what the SQL stores hold, once.
 
