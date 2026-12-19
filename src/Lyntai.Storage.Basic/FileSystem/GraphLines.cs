@@ -219,14 +219,15 @@ internal static class GraphLines
             if (e.TryGetProperty("review", out var review))
                 return new ReviewLine(new MemoryReview(review.GetInt64(), e.GetProperty("engine").GetString()!,
                     Long(e, "node"), Guid.Parse(e.GetProperty("batch").GetString()!), Time(e, "at"), Number(e, "preAge"),
-                    Number(e, "preStability"), MemoryGraphState.FiniteDifficulty(Number(e, "preDifficulty")), Number(e, "preStrength"),
+                    MemoryGraphState.FiniteStability(Number(e, "preStability")), MemoryGraphState.FiniteDifficulty(Number(e, "preDifficulty")), Number(e, "preStrength"),
                     Number(e, "preStrengthAge"), e.GetProperty("grade").ValueKind == JsonValueKind.Null ? null : Number(e, "grade"),
-                    Number(e, "postStability"), MemoryGraphState.FiniteDifficulty(Number(e, "postDifficulty")), Long(e, "retrievability"),
+                    MemoryGraphState.FiniteStability(Number(e, "postStability")), MemoryGraphState.FiniteDifficulty(Number(e, "postDifficulty")), Long(e, "retrievability"),
                     e.GetProperty("verified").ValueKind == JsonValueKind.Null ? null : e.GetProperty("verified").GetBoolean()));
             if (e.TryGetProperty("node", out var node))
             {
                 var provenance = e.GetProperty("provenance");
-                return new NodeLine(node.GetInt64(), new GraphNodeState((int)Long(e, "recalls"), Number(e, "stability"),
+                return new NodeLine(node.GetInt64(), new GraphNodeState((int)Long(e, "recalls"),
+                    MemoryGraphState.FiniteStability(Number(e, "stability")),
                     Number(e, "position"), Signals(e.GetProperty("signals")), Long(e, "ordinal"), Long(e, "chars"),
                     Time(e, "at"), Long(provenance, "retrievability"), Long(provenance, "salience"), MemoryGraphState.FiniteDifficulty(Number(e, "difficulty"))));
             }

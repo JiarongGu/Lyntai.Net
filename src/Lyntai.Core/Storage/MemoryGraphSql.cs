@@ -122,10 +122,11 @@ public static class MemoryGraphSql
 
     /// <summary>Record reinforcement: stamp each node to where the engine already stands, advancing nothing —
     /// <see cref="IMemoryGraphStore.TouchAsync"/>. <b>An entry that states an end is not touched</b>: a read of history
-    /// does not keep it alive (the predicate is the one <see cref="Prune"/> spares).</summary>
+    /// does not keep it alive (the predicate is the one <see cref="Prune"/> spares). A null <c>@Stability</c> keeps the stored one.</summary>
     public const string Touch = """
         UPDATE lyntai_memory_node
-        SET last_recalled_position = @position, stability = @Stability, difficulty = @Difficulty,
+        SET last_recalled_position = @position, stability = COALESCE(CAST(@Stability AS DOUBLE PRECISION), stability),
+            difficulty = @Difficulty,
             provenance_retrievability = @ProvenanceRetrievability,
             recall_count = recall_count + 1,
             encoding_ordinal = @ordinal, encoding_chars = @chars, encoding_at = @encodedAt
@@ -238,7 +239,8 @@ public static class MemoryGraphSql
     /// factory sets <c>foreign_keys=ON</c> per connection.</summary>
     /// <param name="ageOverStability">The backend's own guarded <c>age / stability</c> expression, written
     /// against the node alias <c>n</c> and the <c>@position</c> parameter — the one fragment with no portable
-    /// spelling.</param>
+    /// spelling. It reads an unset stability (zero or less) as <c>@unset</c>, and a null there leaves the entry unjudged on the
+    /// ratio (D412).</param>
     public static string Prune(string ageOverStability) => $"""
         DELETE FROM lyntai_memory_node WHERE id IN (
             SELECT n.id FROM lyntai_memory_node n

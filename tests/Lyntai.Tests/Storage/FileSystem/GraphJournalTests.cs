@@ -37,7 +37,8 @@ public class GraphJournalTests : IDisposable
         var back = Assert.IsType<NodeLine>(RoundTrip(GraphLines.Node(42, state)));
 
         Assert.Equal(42, back.Id);
-        Assert.Equal(state with { Signals = default }, back.State with { Signals = default });
+        // a non-finite stability a journal written before D412 may hold loads unset, as a write stores it
+        Assert.Equal(state with { Signals = default, Stability = double.IsFinite(awkward) ? awkward : 0 }, back.State with { Signals = default });
         // a non-finite signal is dropped on load, as every store drops it on a write; a finite one round-trips exactly
         if (double.IsFinite(awkward)) Assert.Equal(awkward, back.State.Signals.Get("salience"));
         else Assert.Equal(0, back.State.Signals.Count);
@@ -72,15 +73,17 @@ public class GraphJournalTests : IDisposable
         Assert.Equal(new ConfirmedLine(42, When, 9), confirmed);
     }
 
-    // a review line a journal written before the rule may hold reads its difficulties as a write does (D408)
+    // a review line a journal written before the rules may hold reads its difficulties (D408) and stabilities (D412) as a write does
     [Fact]
     public void A_non_finite_difficulty_in_a_review_line_loads_as_none()
     {
-        var review = new MemoryReview(1, "e", 42, Guid.NewGuid(), When, 1, 3, double.NaN, 0, 0, null, 3, double.PositiveInfinity, 0);
+        var review = new MemoryReview(1, "e", 42, Guid.NewGuid(), When, 1, double.NegativeInfinity, double.NaN, 0, 0, null, double.NaN,
+            double.PositiveInfinity, 0);
 
         var back = Assert.IsType<ReviewLine>(RoundTrip(GraphLines.Review(review)));
 
         Assert.Equal((5d, 5d), (back.Review.PreDifficulty, back.Review.PostDifficulty));
+        Assert.Equal((0d, 0d), (back.Review.PreStability, back.Review.PostStability));
     }
 
     [Fact]

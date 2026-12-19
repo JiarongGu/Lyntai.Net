@@ -80,6 +80,9 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
     /// <summary>A difficulty where finite, else <see cref="GraphTouch.Difficulty"/>'s default, the neutral one (D408).</summary>
     public static double FiniteDifficulty(double difficulty) => double.IsFinite(difficulty) ? difficulty : UnstatedTouch.Difficulty;
 
+    /// <summary>A written stability where finite, else UNSET: zero, which the curve reads as the policy's initial stability (D412).</summary>
+    public static double FiniteStability(double stability) => double.IsFinite(stability) ? stability : 0;
+
     private static bool SameMetadata(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a is null || a.Count == 0) ? (b is null || b.Count == 0)
         : b is not null && a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var v) && v == p.Value);
@@ -146,7 +149,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                     write.Grade, now, Own(write.Metadata),
                     ValidFrom: Utc(write.ValidFrom ?? write.ValidFromIfUnset), ValidTo: Utc(write.ValidTo),
                     Recheck: write.Recheck),
-                new GraphNodeState(0, write.InitialStability, totals.Position, Finite(write.Signals), totals.Ordinal,
+                new GraphNodeState(0, FiniteStability(write.InitialStability), totals.Position, Finite(write.Signals), totals.Ordinal,
                     totals.Chars, totals.EncodedAt, write.ProvenanceRetrievability, write.ProvenanceSalience,
                     MemorySignals.Difficulty(write.Signals)))));
         return change;
@@ -209,7 +212,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                 State = node.State with
                 {
                     LastRecalledPosition = totals.Position,
-                    Stability = touch.Stability,
+                    Stability = double.IsFinite(touch.Stability) ? touch.Stability : node.State.Stability,   // D412
                     Difficulty = FiniteDifficulty(touch.Difficulty),
                     ProvenanceRetrievability = touch.ProvenanceRetrievability,
                     RecallCount = node.State.RecallCount + 1,
@@ -283,8 +286,8 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
         var now = clock();
         var id = _nextReview;
         foreach (var r in reviews)
-            change.Reviews.Add(new MemoryReview(id++, engine, r.NodeId, r.BatchId, now, r.PreAge, r.PreStability,
-                FiniteDifficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade, r.PostStability,
+            change.Reviews.Add(new MemoryReview(id++, engine, r.NodeId, r.BatchId, now, r.PreAge, FiniteStability(r.PreStability),
+                FiniteDifficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade, FiniteStability(r.PostStability),
                 FiniteDifficulty(r.PostDifficulty), r.ProvenanceRetrievability, r.Verified));
 
         // MemoryReviewLogPacing decides from the in-process counter alone, never a per-write DELETE
@@ -602,7 +605,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                     node.CreatedAt, node.Metadata is { Count: > 0 } ? Own(node.Metadata) : null,
                     ValidFrom: Utc(node.ValidFrom), ValidTo: Utc(node.ValidTo), SupersededAt: Utc(node.SupersededAt),
                     EndedReason: node.EndedReason, Recheck: node.Recheck, ConfirmedAt: Utc(node.ConfirmedAt)),
-                new GraphNodeState(node.RecallCount, node.Stability, MemoryGraphAnchor.Behind(head.Position, node.Age),
+                new GraphNodeState(node.RecallCount, FiniteStability(node.Stability), MemoryGraphAnchor.Behind(head.Position, node.Age),
                     Finite(node.Signals), MemoryGraphAnchor.Behind(head.Ordinal, node.OrdinalAge),
                     MemoryGraphAnchor.Behind(head.Chars, node.VolumeAge), MemoryGraphAnchor.Behind(head.EncodedAt, node.ElapsedAge),
                     node.ProvenanceRetrievability, node.ProvenanceSalience, FiniteDifficulty(node.Difficulty)))));
@@ -635,8 +638,10 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
     // ---- which ids a removal takes ------------------------------------------------------------------------
 
     public IReadOnlyList<long> PruneIds(string engine, string taskKey, string? scope, double? maxAgeOverStability,
-        TimeSpan? olderThan)
+        double initialStability, TimeSpan? olderThan)
     {
+        // an unset stability reads as the initial one, and without one stays unjudged on the ratio (D412)
+        double? unset = double.IsFinite(initialStability) && initialStability > 0 ? initialStability : null;
         var position = Totals(engine).Position;
         var createdBefore = olderThan is null ? (DateTimeOffset?)null : clock() - olderThan.Value;
         return [.. InScope(engine, taskKey, scope)
@@ -644,9 +649,9 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
             .Where(n => n.Record.Grade != MemoryGrade.Authoritative)
             .Where(n => !StatesEnd(n))   // history: only a forget removes it
             .Where(n =>
-                (maxAgeOverStability is double c &&
-                 (position - n.State.LastRecalledPosition) /
-                    Math.Max(n.State.Stability, MemoryGraphSql.MinimumStabilityValue) > c) ||
+                (maxAgeOverStability is double c
+                 && (n.State.Stability > 0 ? Math.Max(n.State.Stability, MemoryGraphSql.MinimumStabilityValue) : unset) is double s
+                 && (position - n.State.LastRecalledPosition) / s > c) ||
                 (createdBefore is DateTimeOffset before && n.Record.CreatedAt < before))
             .Select(n => n.Id)];
     }

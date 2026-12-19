@@ -3801,6 +3801,8 @@ interface Lyntai.Memory.IExpandableMemory
     ExpandAsync(MemoryRef reference, Int32 hops, Nullable<Int32> charBudget, MemoryDetail detail, MemoryValidityReading validity, CancellationToken ct = default) : Task<MemoryRecall>
 interface Lyntai.Memory.IForgettableMemory
     ForgetAsync(String taskKey, String scope = null, CancellationToken ct = default) : Task
+interface Lyntai.Memory.IInitialStabilityMemoryGraphStore
+    PruneAsync(String engine, String taskKey, String scope, Nullable<Double> maxAgeOverStability, Double initialStability, Nullable<TimeSpan> olderThan, CancellationToken ct = default) : Task<Int32>
 interface Lyntai.Memory.IKeyedMemory
     ConfirmKeyedAsync(String taskKey, MemoryRef entry, MemoryCheckOutcome outcome, String operationKey, Nullable<DateTimeOffset> at = null, String note = null, String expectedRevision = null, CancellationToken ct = default) : Task<MemoryConfirmResult>
     HoldsReceipts : Boolean { get; }

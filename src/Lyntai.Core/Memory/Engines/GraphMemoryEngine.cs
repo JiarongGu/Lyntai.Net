@@ -2247,13 +2247,17 @@ public sealed class GraphMemoryEngine(
         TimeSpan? olderThan, CancellationToken ct)
     {
         double? cutoff = floorValue > 0 ? _policy.CandidateCutoff(floorValue) : null;
+        // an unset stability reads as the policy's initial one where the store can be told it (D412)
+        Task<int> Prune() => store is IInitialStabilityMemoryGraphStore initial
+            ? initial.PruneAsync(Name, taskKey, scope, cutoff, _policy.InitialStability, olderThan, ct)
+            : store.PruneAsync(Name, taskKey, scope, cutoff, olderThan, ct);
         if (!_vectors.Wired)
-            return await store.PruneAsync(Name, taskKey, scope, cutoff, olderThan, ct).ConfigureAwait(false);
+            return await Prune().ConfigureAwait(false);
 
         var before = await store.SeedAsync(Name, taskKey, scope, query: null, limit: int.MaxValue, ct)
             .ConfigureAwait(false);
 
-        var count = await store.PruneAsync(Name, taskKey, scope, cutoff, olderThan, ct).ConfigureAwait(false);
+        var count = await Prune().ConfigureAwait(false);
         if (count == 0) return 0;
 
         var surviving = await store.SeedAsync(Name, taskKey, scope, query: null, limit: int.MaxValue, ct)
@@ -2562,9 +2566,9 @@ public sealed class GraphMemoryEngine(
 
     /// <summary>The stability a write stores: the policy's initial one scaled by the tick's encoding, never
     /// below <see cref="MemoryGraphSql.MinimumStabilityValue"/>. A BYO age policy returning
-    /// <c>Encoding = 0</c> would otherwise store 0, which the retrievability curve reads as
-    /// <see cref="IMemoryRetrievabilityPolicy.InitialStability"/> and the store's prune reads as the floor, so
-    /// the two disagreed on whether the entry could be recalled.</summary>
+    /// <c>Encoding = 0</c> would otherwise store 0, which is UNSET and reads as
+    /// <see cref="IMemoryRetrievabilityPolicy.InitialStability"/> (<c>docs/DECISIONS.md</c> D412) — the
+    /// opposite of the weakest encoding it asked for.</summary>
     private double StoredStability(double encoding) =>
         Math.Max(_policy.InitialStability * Ordinary(encoding), MemoryGraphSql.MinimumStabilityValue);
 

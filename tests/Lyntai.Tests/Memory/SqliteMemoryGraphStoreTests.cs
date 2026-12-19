@@ -70,17 +70,20 @@ public class SqliteMemoryGraphStoreTests : IDisposable
 
     /// <summary>A batch of touches is one unit: a touch failing partway leaves none of the batch — the touches
     /// before it as well as the one that failed. Each touched row was its own autocommit statement, so the
-    /// first one survived. A NaN stability binds as NULL, which the NOT NULL column refuses AFTER the earlier
-    /// rows have been updated.</summary>
+    /// first one survived. A trigger refusing the second row's update is the failure injected, AFTER the earlier
+    /// rows have been updated: no value a touch carries fails any more (a non-finite one is read as none, D408/D412).</summary>
     [Fact]
     public async Task A_batch_of_touches_that_fails_partway_applies_none_of_them()
     {
         var store = New();
         var a = await store.UpsertAsync(new GraphNodeWrite("e", "tb", "s", "a", "alpha", MemoryGrade.Associative, 7, 1, null));
         var b = await store.UpsertAsync(new GraphNodeWrite("e", "tb", "s", "b", "beta", MemoryGrade.Associative, 7, 1, null));
+        await using (var conn = await _db.Factory.OpenAsync())
+            await conn.ExecuteAsync($"CREATE TRIGGER test_refuse_touch BEFORE UPDATE OF recall_count ON lyntai_memory_node "
+                + $"WHEN new.id = {b} BEGIN SELECT RAISE(ABORT, 'refused'); END");
 
         await Assert.ThrowsAnyAsync<Exception>(() => store.TouchAsync("e",
-            [new GraphTouch(a, 10.5), new GraphTouch(b, double.NaN)]));
+            [new GraphTouch(a, 10.5), new GraphTouch(b, 10.5)]));
 
         var node = await store.GetAsync("e", a);
         Assert.NotNull(node);

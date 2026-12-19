@@ -30,7 +30,8 @@ public sealed class PostgresMemoryGraphStore(
     IDbConnectionFactory factory,
     ILogger<PostgresMemoryGraphStore>? logger = null,
     Func<DateTimeOffset>? clock = null) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
-    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore
+    ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
+    IInitialStabilityMemoryGraphStore
 {
     private readonly ILogger _logger = logger ?? NullLogger<PostgresMemoryGraphStore>.Instance;
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -38,12 +39,12 @@ public sealed class PostgresMemoryGraphStore(
     // cap). Concurrent: this store makes no single-writer guarantee across calls.
     private readonly ConcurrentDictionary<string, long> _reviewCounters = new(StringComparer.Ordinal);
 
-    // GREATEST guards a zero stability: dividing by zero raises here rather than yielding NULL as it does
-    // on SQLite, but the guard is what keeps both backends agreeing instead of one erroring. PruneAsync's
-    // alone: seeding applies no faintness bound at all (IMemoryGraphStore.SeedAsync).
+    // GREATEST floors a stability above zero, as SQLite's MAX does; an unset one reads as @unset, and a NULL there leaves the
+    // row out of the ratio (D412) — dividing by a zero would raise here. PruneAsync's alone: seeding applies no faintness
+    // bound at all (IMemoryGraphStore.SeedAsync).
     private const string AgeOverStability =
-        "(@position - n.last_recalled_position) / GREATEST(n.stability, "
-        + MemoryGraphSql.MinimumStability + ")";
+        "(@position - n.last_recalled_position) / (CASE WHEN n.stability > 0 THEN GREATEST(n.stability, "
+        + MemoryGraphSql.MinimumStability + ") ELSE CAST(@unset AS DOUBLE PRECISION) END)";
 
     // Bound as a parameter, never a literal: MemoryGrade is Inherit=0, Associative=1, Authoritative=2, so
     // a hand-written "grade = 1" silently means the OPPOSITE of what it reads like.
@@ -143,7 +144,7 @@ public sealed class PostgresMemoryGraphStore(
             gradeStated = write.GradeStated, headlineStated = write.HeadlineStated, keepMetadata = write.KeepStoredMetadata,
             validFrom = write.ValidFrom?.ToUniversalTime(), validTo = write.ValidTo?.ToUniversalTime(),
             validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck,
-            stability = write.InitialStability, ordinal = totals.Ordinal, chars = totals.Chars,
+            stability = GraphFinite.Stability(write.InitialStability), ordinal = totals.Ordinal, chars = totals.Chars,
             provenanceRetrievability = write.ProvenanceRetrievability, provenanceSalience = write.ProvenanceSalience,
         }, transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
     }
@@ -523,7 +524,8 @@ public sealed class PostgresMemoryGraphStore(
         // BETWEEN nodes changes — see the note above LinkManyAsync.
         conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.Touch, touches.OrderBy(t => t.Id).Select(t => new
             {
-                t.Id, t.Stability, Difficulty = GraphFinite.Difficulty(t.Difficulty), t.ProvenanceRetrievability, engine,
+                t.Id, Stability = GraphFinite.Touched(t.Stability), Difficulty = GraphFinite.Difficulty(t.Difficulty),
+                t.ProvenanceRetrievability, engine,
                 position = totals.Position, ordinal = totals.Ordinal, chars = totals.Chars,
                 encodedAt = totals.EncodedAt,
             }),
@@ -607,16 +609,22 @@ public sealed class PostgresMemoryGraphStore(
             }, transaction: tx, cancellationToken: ct));
 
     /// <inheritdoc />
-    public async Task<int> PruneAsync(string engine, string taskKey, string? scope,
-        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default)
+    public Task<int> PruneAsync(string engine, string taskKey, string? scope,
+        double? maxAgeOverStability, TimeSpan? olderThan, CancellationToken ct = default) =>
+        PruneAsync(engine, taskKey, scope, maxAgeOverStability, double.NaN, olderThan, ct);
+
+    /// <inheritdoc />
+    public async Task<int> PruneAsync(string engine, string taskKey, string? scope, double? maxAgeOverStability,
+        double initialStability, TimeSpan? olderThan, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         var cut = maxAgeOverStability;
+        var unset = GraphFinite.Unset(initialStability);
         var createdBefore = olderThan is null ? (DateTimeOffset?)null : _clock() - olderThan.Value;
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var position = (await TotalsAsync(conn, engine, ct).ConfigureAwait(false)).Position;
         return await conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.Prune(AgeOverStability),
-            new { engine, taskKey, scope, cut, createdBefore, position, authoritative = Authoritative },
+            new { engine, taskKey, scope, cut, unset, createdBefore, position, authoritative = Authoritative },
             cancellationToken: ct)).ConfigureAwait(false);
     }
 
@@ -711,8 +719,9 @@ public sealed class PostgresMemoryGraphStore(
         await conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.InsertReview,
             reviews.Select(r => new
             {
-                engine, now, r.NodeId, batchId = r.BatchId.ToString(), r.PreAge, r.PreStability,
-                PreDifficulty = GraphFinite.Difficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade, r.PostStability,
+                engine, now, r.NodeId, batchId = r.BatchId.ToString(), r.PreAge, PreStability = GraphFinite.Stability(r.PreStability),
+                PreDifficulty = GraphFinite.Difficulty(r.PreDifficulty), r.PreStrength, r.PreStrengthAge, r.ReviewGrade,
+                PostStability = GraphFinite.Stability(r.PostStability),
                 PostDifficulty = GraphFinite.Difficulty(r.PostDifficulty),
                 r.ProvenanceRetrievability, r.Verified,
             }),
@@ -931,7 +940,7 @@ public sealed class PostgresMemoryGraphStore(
         engine, taskKey, scope = node.Scope, headline = node.Headline, content = node.Content, hash,
         grade = (int)node.Grade, metadata = CuratedMetadataJson.Serialize(node.Metadata),
         signals = MemorySignalsJson.Serialize(node.Signals), salience = MemorySignals.Salience(node.Signals),
-        createdAt = node.CreatedAt.ToUniversalTime(), recallCount = node.RecallCount, stability = node.Stability,
+        createdAt = node.CreatedAt.ToUniversalTime(), recallCount = node.RecallCount, stability = GraphFinite.Stability(node.Stability),
         difficulty = GraphFinite.Difficulty(node.Difficulty),
         position = MemoryGraphAnchor.Behind(head.Position, node.Age),
         ordinal = MemoryGraphAnchor.Behind(head.Ordinal, node.OrdinalAge),

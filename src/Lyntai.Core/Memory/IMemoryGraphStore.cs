@@ -14,7 +14,9 @@ namespace Lyntai.Memory;
 /// <see cref="IMemoryGraphStore.PruneAsync"/>'s <c>olderThan</c> and for auditing — decay does not read
 /// it.</param>
 /// <param name="RecallCount">How many times recalled.</param>
-/// <param name="Stability">Half-life, in the engine's units (see <see cref="Lyntai.Memory.Interference.IMemoryAgePolicy"/>).</param>
+/// <param name="Stability">Half-life, in the engine's units (see <see cref="Lyntai.Memory.Interference.IMemoryAgePolicy"/>); zero
+/// or less is unset, read as the policy's
+/// <see cref="Lyntai.Memory.Forgetting.IMemoryRetrievabilityPolicy.InitialStability"/>.</param>
 /// <param name="Age">How far the engine's position has moved since this entry was last used — a plain
 /// subtraction the store computes; the policy turns it into a probability. This is the store's single
 /// <c>Advance</c>-driven view, and what a policy needing the exact write-time judgment
@@ -208,7 +210,9 @@ public sealed record GraphWriteBack(
 /// <param name="Headline">The one-line form; the engine derives it when the caller authored none.</param>
 /// <param name="Content">The full text.</param>
 /// <param name="Grade">Associative or authoritative.</param>
-/// <param name="InitialStability">Half-life for a new entry, from the policy.</param>
+/// <param name="InitialStability">Half-life for a new entry, from the policy. A store stores a non-finite one UNSET, as zero, which
+/// the curve reads as the policy's own <see cref="Lyntai.Memory.Forgetting.IMemoryRetrievabilityPolicy.InitialStability"/>
+/// (<c>docs/DECISIONS.md</c> D412).</param>
 /// <param name="Advance">How far this write moves the engine's position, from its
 /// <see cref="Lyntai.Memory.Interference.IMemoryAgePolicy"/>. Everything already stored ages by exactly this much.</param>
 /// <param name="Metadata">App-owned extra data, or null.</param>
@@ -294,7 +298,8 @@ public sealed record GraphNodeWrite(
 /// is the first field besides <see cref="Stability"/> a shipped policy uses it for
 /// (<see cref="Lyntai.Memory.Forgetting.DsrRetrievability"/>).</para></summary>
 /// <param name="Id">The node.</param>
-/// <param name="Stability">Its new half-life, from the policy.</param>
+/// <param name="Stability">Its new half-life, from the policy. A store keeps the stored one for a non-finite one
+/// (<c>docs/DECISIONS.md</c> D412).</param>
 /// <param name="ProvenanceRetrievability">The policy that computed <paramref name="Stability"/> and
 /// <paramref name="Difficulty"/> this time — the SAME policy's own
 /// <see cref="Lyntai.Memory.Forgetting.IMemoryRetrievabilityPolicy.Provenance"/> that produced them, cast to
@@ -360,7 +365,8 @@ public sealed record GraphNeighbour(GraphNode Node, long From, string Kind, doub
 /// query) even though each row is still one independent <c>(state, grade, outcome)</c> observation on its
 /// own.</param>
 /// <param name="PreAge">The entry's age immediately before this reinforcement.</param>
-/// <param name="PreStability">Its stability immediately before this reinforcement.</param>
+/// <param name="PreStability">Its stability immediately before this reinforcement; a store records a non-finite one unset, as zero,
+/// as it stores a write's (<c>docs/DECISIONS.md</c> D412).</param>
 /// <param name="PreDifficulty">Its difficulty immediately before this reinforcement.</param>
 /// <param name="PreStrength">Its connection strength immediately before this reinforcement.</param>
 /// <param name="PreStrengthAge">How stale that connection strength was immediately before this
@@ -374,7 +380,8 @@ public sealed record GraphNeighbour(GraphNode Node, long From, string Kind, doub
 /// <see cref="MemoryWrite.Grade"/>, <see cref="GraphNode.Grade"/> and <see cref="MemoryItem.Grade"/> carry
 /// <see cref="MemoryGrade"/> in this same namespace, and one identifier meaning two unrelated things is the
 /// shape <b>D66</b> records costing real data.</para></param>
-/// <param name="PostStability">Its stability immediately after this reinforcement.</param>
+/// <param name="PostStability">Its stability immediately after this reinforcement; a non-finite one is recorded as
+/// <paramref name="PreStability"/>'s is.</param>
 /// <param name="PostDifficulty">Its difficulty immediately after this reinforcement.</param>
 /// <param name="ProvenanceRetrievability">The policy that computed this reinforcement — the same value
 /// <see cref="GraphTouch.ProvenanceRetrievability"/> carries for the SAME touch, so a fitter can segment a
@@ -637,7 +644,9 @@ public interface IMemoryGraphStore
     /// <param name="engine">The owning engine's name.</param>
     /// <param name="taskKey">Consumer/purpose scope.</param>
     /// <param name="scope">Variant scope, or null for every scope of the task.</param>
-    /// <param name="maxAgeOverStability">Remove past this ratio, or null to ignore it.</param>
+    /// <param name="maxAgeOverStability">Remove past this ratio, or null to ignore it. An entry whose stability is unset (zero or
+    /// less) is never removed on it here, since the store does not know the policy's initial stability it reads as;
+    /// <see cref="IInitialStabilityMemoryGraphStore"/> is handed it (<c>docs/DECISIONS.md</c> D412).</param>
     /// <param name="olderThan">Remove entries created longer ago than this in REAL time, or null to ignore
     /// it — the one calendar concern left in the model.</param>
     /// <param name="ct">Cancellation.</param>
