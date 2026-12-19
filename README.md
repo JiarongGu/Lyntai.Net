@@ -213,12 +213,6 @@ Issues and pull requests are welcome. The working conventions are
 [`docs/GATES.md`](https://github.com/JiarongGu/Lyntai/blob/master/docs/GATES.md):
 `node devtools/dev.mjs verify` is the "am I done?" check every change passes.
 
-## Credits
-
-Extracted from the good parts of four sibling projects and mastra: the storage/scoring/trace patterns of
-**a private sibling app**, the provider abstraction of **another private sibling app**, the verdict-classification + memory of **Sonora**,
-mastra's **composable domain storage**, and odysseus's **streaming-aware fallback**.
-
 ## License
 
 [MIT](https://github.com/JiarongGu/Lyntai/blob/master/LICENSE) © Jiarong Gu — the same `MIT` SPDX expression

@@ -31,7 +31,7 @@ disagree, the general rule states the intent and this file states the mechanism.
   missing, and a committed leak is a history rewrite, not an edit.
 - Real private tokens go in the gitignored `local/sensitive-patterns.txt`, one JavaScript regex per line.
 - **A sibling project's on-disk PATH is never acceptable anywhere.** Sibling NAMES appear on purpose only
-  in the existing provenance records — design §1, the README credits, `docs/DECISIONS.md` — and nowhere
+  in the existing provenance records — design §1 and `docs/DECISIONS.md` — and nowhere
   new: not in code, tests, tooling, or a commit message.
 - **A PRIVATE project's name is acceptable nowhere, provenance records included**: there, say "a private
   sibling app". A name the guard does not list passes it, so a new private name goes on the private list

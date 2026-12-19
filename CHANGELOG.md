@@ -400,6 +400,8 @@ every addition.
 - **The agent-session reference has its own document, and the Dreaming how-to lives with its sample.**
   `docs/agent-sessions.md` holds what `docs/guide.md` said about `IAgentSession` (the guide keeps a paragraph and a
   link under the same heading), and `samples/Lyntai.Dreaming/README.md` holds the recipe `docs/memory.md` carried.
+- **The packaged README has no Credits section.** Lyntai no longer resembles the projects it was first drawn
+  from; where it came from stays in the original design document.
 - **The file graph store's journals are schema 2** (**D407**). A journal this release creates or compacts says so, and one 3.5.3
   wrote is raised before an end's or a confirmation's line joins it, so 3.5.3 refuses the journal with an `InvalidDataException`
   rather than misreading it. Every journal 3.5.3 wrote still loads.
