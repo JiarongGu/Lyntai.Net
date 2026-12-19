@@ -43,7 +43,7 @@ public sealed class MemoryNonFiniteHealMigrationTests : IDisposable
             const string review = """
                 INSERT INTO lyntai_memory_review (engine, node_id, batch_id, created_at, pre_age, pre_stability, pre_difficulty,
                     pre_strength, pre_strength_age, grade, post_stability, post_difficulty)
-                VALUES ('e', @node, 'b', '2026-01-01T00:00:00Z', 1, @pre, @preDifficulty, 0, 0, 3, @post, @postDifficulty)
+                VALUES ('e', @node, '00000000-0000-0000-0000-000000000001', '2026-01-01T00:00:00Z', 1, @pre, @preDifficulty, 0, 0, 3, @post, @postDifficulty)
                 """;
             conn.Execute(review, new { node = healed, pre = double.NegativeInfinity, preDifficulty = double.PositiveInfinity,
                 post = double.PositiveInfinity, postDifficulty = double.NegativeInfinity });

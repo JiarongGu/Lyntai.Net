@@ -59,7 +59,7 @@ public sealed class PgMemoryNonFiniteHealMigrationTests(PostgresFixture pg)
                 const string review = """
                     INSERT INTO lyntai_memory_review (engine, node_id, batch_id, created_at, pre_age, pre_stability, pre_difficulty,
                         pre_strength, pre_strength_age, grade, post_stability, post_difficulty)
-                    VALUES ('e', @node, 'b', now(), 1, @pre, @preDifficulty, 0, 0, 3, @post, @postDifficulty)
+                    VALUES ('e', @node, '00000000-0000-0000-0000-000000000001', now(), 1, @pre, @preDifficulty, 0, 0, 3, @post, @postDifficulty)
                     """;
                 for (var i = 0; i < bad.Length; i++)
                     await conn.ExecuteAsync(review, new { node = nodes[i], pre = bad[i], preDifficulty = bad[(i + 1) % bad.Length],
