@@ -30,7 +30,7 @@ public class GraphJournalTests : IDisposable
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
-    public void A_node_state_round_trips_exactly_and_drops_only_a_non_finite_signal(double awkward)
+    public void A_node_state_round_trips_exactly_save_a_non_finite_signal_dropped_and_stability_unset(double awkward)
     {
         var state = new GraphNodeState(3, awkward, 12.5, MemorySignals.Empty.With("salience", awkward), 7, 900, When, 1, 2, 5);
 

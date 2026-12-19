@@ -24,7 +24,7 @@ namespace Lyntai.Storage.InMemory;
 public sealed class InMemoryMemoryGraphStore(Func<DateTimeOffset>? clock = null)
     : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
         ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IInitialStabilityMemoryGraphStore
+    IUnsetPruningMemoryGraphStore
 {
     private readonly MemoryGraphState _graph = new(clock ?? (() => DateTimeOffset.UtcNow));
     private readonly Lock _lock = new();

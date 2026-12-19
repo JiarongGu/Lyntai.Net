@@ -23,7 +23,7 @@ namespace Lyntai.Storage.FileSystem;
 internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateTimeOffset>? clock = null,
     int compactionFloor = 4096) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
     ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IInitialStabilityMemoryGraphStore
+    IUnsetPruningMemoryGraphStore
 {
     private const string StateDirectory = "state";
 

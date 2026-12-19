@@ -400,7 +400,15 @@ to index. Layered on `ITemporalMemoryGraphStore`, each extending the one before 
 `ITypedLinkMemoryGraphStore`'s `LinksAmongAsync`), then `ISupersedingMemoryGraphStore` (`SupersedeWithAsync`).
 Each is opted into by implementing it, its contract is the XML doc on the interface, and the relational
 backends share `GraphReceiptSql` and `GraphSupersedeSql` (`src/Shared/Relational/`) for the keyed and
-superseding halves.
+superseding halves. Two more stand alone, prune halves. `IConditionalDeleteMemoryGraphStore` (**D410**): `DeleteIfUnchangedAsync`.
+You owe: the read and the delete in ONE transaction or under the store's lock, and a delete only while the entry reads as
+`Unchanged` says it was judged. Skip it and the engine's derivable prune deletes unconditionally, losing a write that lands
+between its judgement and the delete. `IUnsetPruningMemoryGraphStore` (**D412**): a `PruneAsync` handed the policy's initial
+stability. You owe: a stability above zero read as the plain `PruneAsync` reads it, and an UNSET one (zero or less) as the
+value handed, so the prune never removes what the curve keeps. Skip it and the engine's in-store prune calls the plain
+`PruneAsync`, so an unset entry is judged by however your store reads a stored zero; a store dividing by the floor removes it
+on the first prune. The shipped stores also store a non-finite stability as unset, a non-finite weight as 1 and difficulty as
+5 (**D408**), and `MemoryGraphStoreContract` holds those facts on whatever store runs it.
 
 **`ICuratedMemoryStore` has one OPTIONAL interface too, `IRevisionedCuratedMemoryStore`**: an `UpdateAsync`
 overload that writes only while the entry is at the caller's `expectedRevision`. Implement it and you owe three

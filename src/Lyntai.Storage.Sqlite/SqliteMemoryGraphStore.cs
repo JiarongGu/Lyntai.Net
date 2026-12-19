@@ -39,7 +39,7 @@ public sealed class SqliteMemoryGraphStore(
     ILogger<SqliteMemoryGraphStore>? logger = null,
     Func<DateTimeOffset>? clock = null) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
     ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IInitialStabilityMemoryGraphStore
+    IUnsetPruningMemoryGraphStore
 {
     private readonly ILogger _logger = logger ?? NullLogger<SqliteMemoryGraphStore>.Instance;
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);

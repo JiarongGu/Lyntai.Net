@@ -23,7 +23,7 @@ internal static class GraphFinite
     public static double? Touched(double stability) => double.IsFinite(stability) ? stability : null;
 
     /// <summary>The initial stability a prune reads an unset entry as, where it is a finite number above zero, else null, which leaves
-    /// one unjudged on the ratio (<see cref="IInitialStabilityMemoryGraphStore"/>).</summary>
+    /// one unjudged on the ratio (<see cref="IUnsetPruningMemoryGraphStore"/>).</summary>
     public static double? Unset(double? initialStability) =>
         initialStability is double s && double.IsFinite(s) && s > 0 ? s : null;
 }

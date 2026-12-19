@@ -2401,12 +2401,12 @@ public static class MemoryGraphStoreContract
     }
 
     /// <summary><b>A prune reads an unset stability as the initial stability it is handed</b>
-    /// (<see cref="IInitialStabilityMemoryGraphStore"/>), and without one never removes an unset entry on the ratio — never as the
+    /// (<see cref="IUnsetPruningMemoryGraphStore"/>), and without one never removes an unset entry on the ratio — never as the
     /// divide-by-zero floor, which would remove a fresh entry at once (<c>docs/DECISIONS.md</c> D412). A stability above zero is
     /// still floored (<see cref="A_stability_under_the_floor_is_floored_not_substituted"/>).</summary>
     public static async Task A_prune_reads_an_unset_stability_as_the_initial_stability_it_is_handed(IMemoryGraphStore store, string key)
     {
-        var pruning = Assert.IsAssignableFrom<IInitialStabilityMemoryGraphStore>(store);
+        var pruning = Assert.IsAssignableFrom<IUnsetPruningMemoryGraphStore>(store);
         var unset = await store.UpsertAsync(new GraphNodeWrite("e", key, "s", "unset", "unset", MemoryGrade.Associative, double.NaN, 1, null));
         await CrowdAtOnce(store, "e", key, 10);
         Assert.Equal(10, (await store.GetAsync("e", unset))!.Age, 9);

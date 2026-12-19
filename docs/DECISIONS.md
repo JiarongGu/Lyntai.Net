@@ -8233,6 +8233,10 @@ recall and its write-back is already a silent skip).
 
 ## D307 — the engine stores no stability below the prune's floor (2026-11-09)
 
+> **Narrowed by D412**, which its Re-opens fired: a store now writes a stability of zero itself, for a non-finite one, and a stored
+> zero is UNSET, which the store's prune reads as the policy's `InitialStability` as the curve does, never as the floor. What holds is
+> the engine's floor on what it writes: `Encoding = 0` stores the floor, the weakest encoding it asked for, not unset.
+
 **Standing.** A ruling on the second row of the streaming, rate-limit, tracing and memory-policy review's open list (`docs/task-archive.md` Part 504), recorded in `docs/task-archive.md` Part 515, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built.
 
 **Decided.** `GraphMemoryEngine` stores the larger of `InitialStability × Encoding` and `MemoryGraphSql.MinimumStabilityValue`. A BYO age policy returning `Encoding = 0` now stores the floor, which `DsrRetrievability` reads as unretrievable and the store's prune reads the same, so `CandidateCutoff`'s superset claim has one answer. `DsrRetrievability` is unchanged: a stored 0 or less still reads as `InitialStability`, which only a store written outside the engine can hold.
@@ -9716,12 +9720,15 @@ an import's `Stability` and a review row's `PreStability` and `PostStability` st
 curve already reads as the policy's `InitialStability`. Every reader of a stored stability reads an unset one that way: the curve and
 `Reinforce` substitute it, `ModulatedRetrievability` reaches the same substitution unmodulated, the engine's count and derivable prune
 read through the curve, export and import carry the zero, and the store's prune reads it as the initial stability
-`IInitialStabilityMemoryGraphStore.PruneAsync` is handed, which all four stores implement and the engine's in-store prune calls.
+`IUnsetPruningMemoryGraphStore.PruneAsync` is handed, which all four stores implement and the engine's in-store prune calls.
 `IMemoryGraphStore.PruneAsync`, handed none, never removes an unset entry on the ratio. `MemoryGraphStoreContract` holds it on all four.
 
 **Why.** No other spelling reads as the initial stability: the store's prune read zero as the divide-by-zero floor, removing a fresh
 entry at once, and nothing in `IMemoryGraphStore` hands a store the policy. Reading it engine-side instead would re-derive the store's
-criterion over a full scope read on every prune, which the in-store path exists to avoid.
+criterion over a full scope read on every prune, which the in-store path exists to avoid. The plain `PruneAsync` leaves an unset
+entry unjudged rather than reading it at the floor because `CandidateCutoff` promises a superset: a store's prune never removes
+what the curve keeps, and the floor would. **D288**'s rejection of a zero does not reach this: it refused to EXPORT a non-finite
+number as zero, which would change what the entry is, where here zero is the curve's own unset, which it already read that way.
 
 **Rejected.** The floor (`MemoryGraphSql.MinimumStabilityValue`): a fresh entry would fade at once. As **D403** and **D408** rejected
 them: refusing the write, and coercing to a large finite value. A new stability constant for "unset".

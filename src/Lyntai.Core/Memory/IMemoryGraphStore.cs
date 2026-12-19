@@ -644,9 +644,9 @@ public interface IMemoryGraphStore
     /// <param name="engine">The owning engine's name.</param>
     /// <param name="taskKey">Consumer/purpose scope.</param>
     /// <param name="scope">Variant scope, or null for every scope of the task.</param>
-    /// <param name="maxAgeOverStability">Remove past this ratio, or null to ignore it. An entry whose stability is unset (zero or
-    /// less) is never removed on it here, since the store does not know the policy's initial stability it reads as;
-    /// <see cref="IInitialStabilityMemoryGraphStore"/> is handed it (<c>docs/DECISIONS.md</c> D412).</param>
+    /// <param name="maxAgeOverStability">Remove past this ratio, or null to ignore it. The shipped stores never remove an entry whose
+    /// stability is unset (zero or less) on it here, since this member is not handed the initial stability it reads as;
+    /// <see cref="IUnsetPruningMemoryGraphStore"/> is (<c>docs/DECISIONS.md</c> D412).</param>
     /// <param name="olderThan">Remove entries created longer ago than this in REAL time, or null to ignore
     /// it — the one calendar concern left in the model.</param>
     /// <param name="ct">Cancellation.</param>

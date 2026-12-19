@@ -13,7 +13,7 @@ namespace Lyntai.Storage;
 /// qualifies each column with its table, which Postgres requires and SQLite accepts; aliases are unquoted,
 /// because Dapper matches a column to its property case-insensitively. What each backend still writes for
 /// itself is genuine dialect: SQLite's FTS5 seed, the id lists (<c>IN @ids</c> against <c>= ANY(@ids)</c>),
-/// the zero-stability guard (<c>MAX</c> against <c>GREATEST</c>), Postgres's <c>::jsonb</c> and
+/// the stability floor (<c>MAX</c> against <c>GREATEST</c>), Postgres's <c>::jsonb</c> and
 /// <c>COLLATE "C"</c>.</para>
 /// </summary>
 public static class MemoryGraphSql
@@ -21,8 +21,8 @@ public static class MemoryGraphSql
     /// <summary>The divide-by-zero floor under <c>age / stability</c>, as ONE number rather than one per
     /// dialect. Each backend spells the guard itself (<c>MAX</c> on SQLite, <c>GREATEST</c> on Postgres), but
     /// a floor that differed between them would make the same corpus prune differently on each.
-    /// <para>Load-bearing on SQLite specifically: a zero stability divides to NULL there, and a NULL
-    /// predicate excludes the row SILENTLY — losing a memory rather than erroring.</para></summary>
+    /// <para>It floors a stability ABOVE zero only. One at or below zero is UNSET: each backend reads it as the initial stability
+    /// its prune is handed, and without one leaves the entry out of the ratio, kept (<c>docs/DECISIONS.md</c> D412).</para></summary>
     public const string MinimumStability = "0.000001";
 
     /// <summary>The same floor as a NUMBER, for a store that compares in process — a FLOOR

@@ -26,8 +26,9 @@ schema snapshots are unchanged.
 
 ## 2026-12-20 — A non-finite stability was stored as given, refused by SQLite, and an unset one was pruned at once
 
-**Symptom.** A `NaN` or infinite stability on a write, a touch, an import or a review row was stored as given on the in-memory, file
-and Postgres stores and refused by SQLite ("Cannot store 'NaN' values"), so a write-back whose touch carried one failed. And a stability
+**Symptom.** A `NaN` or infinite stability on a write, a touch or a review row was stored as given on the in-memory, file and
+Postgres stores; SQLite stored an infinite one and refused a `NaN` ("Cannot store 'NaN' values"), so a write-back whose touch carried
+one failed. The unreleased graph import did the same. And a stability
 of zero, which the curve reads as the policy's initial stability, was read by every store's prune as the divide-by-zero floor, so an
 entry the engine would recall as fresh was removed by the first prune with a floor.
 
@@ -36,7 +37,7 @@ to read an unset stability as but the floor.
 
 **Fix.** A touch keeps the stored stability for a non-finite one; a write, an import and a review row store it as zero, unset
 (`GraphFinite.Stability`, `MemoryGraphState.FiniteStability`; the file store reads an older journal's the same way). The prune reads
-an unset stability as the initial stability `IInitialStabilityMemoryGraphStore.PruneAsync` is handed, which all four stores implement
+an unset stability as the initial stability `IUnsetPruningMemoryGraphStore.PruneAsync` is handed, which all four stores implement
 and the engine's in-store prune calls; without one, an unset entry is never removed on the ratio (**D412**).
 
 **Verify.** `MemoryGraphStoreContract.A_non_finite_stability_on_a_touch_keeps_the_stored_one`,

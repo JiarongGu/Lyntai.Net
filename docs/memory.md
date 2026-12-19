@@ -678,7 +678,8 @@ Each of these cost a real measurement to find.
 - **`Stability` has exactly one meaning**: the position delta at which retrievability is `0.5`. FSRS anchors
   at 90%; adopting that convention would silently reinterpret every stored value, so a contract fact makes
   it unshippable. **A stored stability of zero or less is UNSET** and reads as the policy's `InitialStability` — to the
-  curve and to a prune alike — and that is what a store makes of a `NaN` or infinite one on a write, an import or a review row,
+  curve and to the engine's prune alike; a store's plain `IMemoryGraphStore.PruneAsync`, handed no policy, never removes it on the
+  ratio — and that is what a store makes of a `NaN` or infinite one on a write, an import or a review row,
   where a touch keeps the stored one (**D412**).
 - **Two-character CJK words produce no index terms** — below the trigram floor, which is the deliberate
   signal to fall back to a substring scan.

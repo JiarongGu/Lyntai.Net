@@ -2146,8 +2146,10 @@ public sealed class GraphMemoryEngine(
     /// <see cref="Retrievability"/> reads.</b> With every registered
     /// <see cref="IMemoryAgePolicy"/> <see cref="MemoryAgeKind.Accumulating"/> (at most one is allowed) —
     /// including the engine's shipped default — the resolved age IS
-    /// <see cref="GraphNode.Age"/>, so the store's own cheap, SQL-side
-    /// <see cref="IMemoryGraphStore.PruneAsync"/> stays EXACT and is what runs.</para>
+    /// <see cref="GraphNode.Age"/>, so the store's own cheap, SQL-side prune is what runs:
+    /// <see cref="IUnsetPruningMemoryGraphStore.PruneAsync"/>, handed the policy's initial stability so an unset one reads as the
+    /// curve reads it, where the store holds it (all four shipped stores), else <see cref="IMemoryGraphStore.PruneAsync"/>, which judges
+    /// an unset entry by that store's own reading of a stored zero (D412).</para>
     /// <para>With ANY <see cref="MemoryAgeKind.Derivable"/> policy registered, the accumulator can diverge
     /// from the resolved age — most sharply after a policy SWAP over pre-existing data, where the
     /// accumulator still carries residue built up under whichever policy governed each historical write,
@@ -2248,7 +2250,7 @@ public sealed class GraphMemoryEngine(
     {
         double? cutoff = floorValue > 0 ? _policy.CandidateCutoff(floorValue) : null;
         // an unset stability reads as the policy's initial one where the store can be told it (D412)
-        Task<int> Prune() => store is IInitialStabilityMemoryGraphStore initial
+        Task<int> Prune() => store is IUnsetPruningMemoryGraphStore initial
             ? initial.PruneAsync(Name, taskKey, scope, cutoff, _policy.InitialStability, olderThan, ct)
             : store.PruneAsync(Name, taskKey, scope, cutoff, olderThan, ct);
         if (!_vectors.Wired)
