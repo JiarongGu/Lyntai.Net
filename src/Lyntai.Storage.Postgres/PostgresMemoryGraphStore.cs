@@ -40,10 +40,11 @@ public sealed class PostgresMemoryGraphStore(
     private readonly ConcurrentDictionary<string, long> _reviewCounters = new(StringComparer.Ordinal);
 
     // GREATEST floors a stability above zero, as SQLite's MAX does; an unset one reads as @unset, and a NULL there leaves the
-    // row out of the ratio (D412) — dividing by a zero would raise here. PruneAsync's alone: seeding applies no faintness
-    // bound at all (IMemoryGraphStore.SeedAsync).
+    // row out of the ratio (D412) — dividing by a zero would raise here. A NaN is unset too: Postgres sorts it above every
+    // number, so "> 0" alone would hold for it. PruneAsync's alone: seeding applies no faintness bound at all
+    // (IMemoryGraphStore.SeedAsync).
     private const string AgeOverStability =
-        "(@position - n.last_recalled_position) / (CASE WHEN n.stability > 0 THEN GREATEST(n.stability, "
+        "(@position - n.last_recalled_position) / (CASE WHEN n.stability > 0 AND n.stability <> 'NaN'::float8 THEN GREATEST(n.stability, "
         + MemoryGraphSql.MinimumStability + ") ELSE CAST(@unset AS DOUBLE PRECISION) END)";
 
     // Bound as a parameter, never a literal: MemoryGrade is Inherit=0, Associative=1, Authoritative=2, so
