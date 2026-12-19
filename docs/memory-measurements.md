@@ -5529,7 +5529,7 @@ column is a storage change this work did not make (`corpus-vector-blob-before-af
 `int.MaxValue` is 6× slower than `MemoryEvictionPolicy.Manual` because each write sorts the scope to evict (`corpus-cap-evict-before-after`, below, is the change that removes it) — and
 `PostgresMemoryGraphStore` had the same per-edge commits as the SQLite store (`corpus-pg-graph-commit-before-after`, below, is the change).
 
-### The Postgres graph store commits a batch once: a linked write falls from about 54 to 18 ms and a write-back from about 137 to 33 ms (`PostgresGraphWriteSweep`, before and after `PostgresMemoryGraphStore`'s batch transaction, 2026-10-28) <!-- result: id=corpus-pg-graph-commit-before-after arm="`PostgresMemoryGraphStore` over a pgvector/pgvector:pg16 container, 3,000 and 6,000 stored entries, the store as of `1c66f11d` against the store running each batch in one transaction — `dotnet run -c Release --project bench/Lyntai.Benchmarks -- --pg-graph-write` with `LYNTAI_LIVE_POSTGRES` set" metric=latency n="three runs per arm, each the p50 of 200 timed calls after 20 warm-up; two sizes per run" value="linked write (5 symmetric edges) p50 45-93 ms before and 17-44 ms after, the median of the six cells 54 to 18 ms; write-back (10 touches, 10 edges) p50 84-205 ms before and 30-62 ms after, the median of the six cells 137 to 33 ms" ships=yes status=CURRENT -->
+### The Postgres graph store commits a batch once: a linked write falls from about 54 to 18 ms and a write-back from about 137 to 33 ms (`PostgresGraphWriteSweep`, before and after `PostgresMemoryGraphStore`'s batch transaction, 2026-10-28) <!-- result: id=corpus-pg-graph-commit-before-after arm="`PostgresMemoryGraphStore` over a pgvector/pgvector:pg16 container, 3,000 and 6,000 stored entries, the store as of `57343378` against the store running each batch in one transaction — `dotnet run -c Release --project bench/Lyntai.Benchmarks -- --pg-graph-write` with `LYNTAI_LIVE_POSTGRES` set" metric=latency n="three runs per arm, each the p50 of 200 timed calls after 20 warm-up; two sizes per run" value="linked write (5 symmetric edges) p50 45-93 ms before and 17-44 ms after, the median of the six cells 54 to 18 ms; write-back (10 touches, 10 edges) p50 84-205 ms before and 30-62 ms after, the median of the six cells 137 to 33 ms" ships=yes status=CURRENT -->
 
 The Postgres half of the commit fix, which `corpus-cost-before-after` measured on SQLite. **Store level, not engine level**:
 it times the two calls the engine makes, over entries already stored, with no embedder and no corpus. The container is
@@ -5540,7 +5540,7 @@ before-runs read 92.5, 54.7 and 46.5 ms for the linked write at 3,000 entries, a
 (44.3 and 62.0 ms) sit well above its other five, a stall of the container rather than a size effect. No growth with the store shows between 3,000 and 6,000 entries in either arm, inside that spread.
 Nothing here measures recall quality, which the change does not touch.
 
-### The binary vector column: the SQLite vector store's recall p50 falls 3.7× and every hit rate is unchanged (`memory-corpus --arms semantic,semantic-sqlite`, before and after `M202610281422_VectorBlob`, 2026-10-28) <!-- result: id=corpus-vector-blob-before-after arm="`semantic-sqlite` (SQLite vector store, `minilm`) against the in-memory store, the same corpus and questions, the store as of `7b53d039` against the store reading `vector_blob` — `node devtools/dev.mjs memory-corpus --arms semantic,semantic-sqlite`" metric=latency n="one run per cell, 795 recalls over 11,163 chunks; the in-memory arm moved 22 to 29 ms between the two runs, which is the machine's spread" value="recall p50 1,256 to 339 ms, p95 1,924 to 811 ms; hit@1/5/10, MRR, P@10 and R@10 identical to the digit on all six question kinds and equal to the in-memory store's; ingest 48 to 63 s; bytes on disk 64.8 to 88.6 MiB" ships=yes status=CURRENT -->
+### The binary vector column: the SQLite vector store's recall p50 falls 3.7× and every hit rate is unchanged (`memory-corpus --arms semantic,semantic-sqlite`, before and after `M202610281422_VectorBlob`, 2026-10-28) <!-- result: id=corpus-vector-blob-before-after arm="`semantic-sqlite` (SQLite vector store, `minilm`) against the in-memory store, the same corpus and questions, the store as of `fdb39bf2` against the store reading `vector_blob` — `node devtools/dev.mjs memory-corpus --arms semantic,semantic-sqlite`" metric=latency n="one run per cell, 795 recalls over 11,163 chunks; the in-memory arm moved 22 to 29 ms between the two runs, which is the machine's spread" value="recall p50 1,256 to 339 ms, p95 1,924 to 811 ms; hit@1/5/10, MRR, P@10 and R@10 identical to the digit on all six question kinds and equal to the in-memory store's; ingest 48 to 63 s; bytes on disk 64.8 to 88.6 MiB" ships=yes status=CURRENT -->
 
 Tier: **minilm**, as above, served by this run's own `llama-server` (all-MiniLM-L6-v2 Q8_0, 384 dimensions, 4 slots, CPU). **The
 corpus is not the one `corpus-cost-before-after` ran on**: the same three record shapes read from Daoris at `ed059a0f7aaa`
@@ -5555,7 +5555,7 @@ still written, so that an older build reading a newer database scores what it di
 the blob AFTER the text and the payload in the row, so a read of the blob walks past the text's overflow pages. That is
 the likely remaining cost and it was not measured: dropping the text would test it, and is a storage break.
 
-### The count cap stops sorting the scope: `CountCap(int.MaxValue)` ingests in the time of `Manual` (`memory-corpus --model-free --arms lexical,lexical-default-cap,lexical-cap-max`, before and after `MemoryEviction.CapEvictSql`, 2026-10-28) <!-- result: id=corpus-cap-evict-before-after arm="the keyword store (`SqliteMemoryStore`) at `Manual`, the default 500 cap and `CountCap(int.MaxValue)`, the same 11,163 chunks, the statement as of `54e6430e` against the statement counting the scope and deleting only its excess — `node devtools/dev.mjs memory-corpus --model-free --arms lexical,lexical-default-cap,lexical-cap-max`" metric=latency n="one run per cell, 11,163 writes each; the uncapped control moved 69 to 114 s between the two runs, which is the machine's load, so read each cap against its own run's control" value="ingest at CountCap(int.MaxValue) 596 to 111 s against Manual 69 to 114 s in the same runs; the statement alone at 11,000 rows 61.1 to 1.2 ms, at 500 rows 1.03 to 0.35 ms; hit@10 on all six question kinds identical in every arm before and after; the 500 cap 198 to 203 s, not changed beyond the spread" ships=yes status=CURRENT -->
+### The count cap stops sorting the scope: `CountCap(int.MaxValue)` ingests in the time of `Manual` (`memory-corpus --model-free --arms lexical,lexical-default-cap,lexical-cap-max`, before and after `MemoryEviction.CapEvictSql`, 2026-10-28) <!-- result: id=corpus-cap-evict-before-after arm="the keyword store (`SqliteMemoryStore`) at `Manual`, the default 500 cap and `CountCap(int.MaxValue)`, the same 11,163 chunks, the statement as of `ca5beb05` against the statement counting the scope and deleting only its excess — `node devtools/dev.mjs memory-corpus --model-free --arms lexical,lexical-default-cap,lexical-cap-max`" metric=latency n="one run per cell, 11,163 writes each; the uncapped control moved 69 to 114 s between the two runs, which is the machine's load, so read each cap against its own run's control" value="ingest at CountCap(int.MaxValue) 596 to 111 s against Manual 69 to 114 s in the same runs; the statement alone at 11,000 rows 61.1 to 1.2 ms, at 500 rows 1.03 to 0.35 ms; hit@10 on all six question kinds identical in every arm before and after; the 500 cap 198 to 203 s, not changed beyond the spread" ships=yes status=CURRENT -->
 
 Tier: **none** (`--model-free`). **The corpus is not the one `corpus-cost-before-after` ran on**: the same three record shapes read from
 Daoris at `ed059a0f7aaa` make 11,163 chunks, as `corpus-vector-blob-before-after` did, so compare the two columns below with
@@ -5752,7 +5752,7 @@ whether either list is worth its tokens to a model, which MC2's tool will have t
 ### Dreaming over past incidents (2026-12-17)
 
 `node devtools/dev.mjs memory-corpus --dream`, D398. No log of real host lookups was found. These are proxy
-questions from the latest 48 qualifying records of `docs/FIXES.md` at `e801d107`. Hold out each symptom
+questions from the latest 48 qualifying records of `docs/FIXES.md` at `55943bb3`. Hold out each symptom
 (`QuestionBuilder`, seed 1). Store the first chunk of each root cause as a raw event and of each fix as a curated note
 (`RecordChunker`, 800 characters). No titles, questions, verification or answer labels go to the model. The field tags
 and adjacency of paired passages do give it clues. One shared corpus, no independent relevance adjudication.
@@ -5788,14 +5788,14 @@ proposals reviewable, with no evidence of a recall gain. Evaluate on the host's 
 
 **Strong model comparison.** Set `LYNTAI_LIVE_CHAT_MODEL=gpt-6.3-astra` and run
 `node devtools/dev.mjs memory-corpus --dream --dream-provider codex-cli --fixes <file>` with
-`e801d107:docs/FIXES.md` as the file. Both controls matched the saved 7B control on all three measures
+`55943bb3:docs/FIXES.md` as the file. Both controls matched the saved 7B control on all three measures
 for every symptom. The same SQLite copies, scoring, retrieval budgets and checks above apply. Both dreams
 covered all 96 unchanged passages in eight windows of 12. The named client used only Lyntai's Codex CLI
 provider (CLI 0.177.4, read-only). Each attempt named the requested model. The CLI reports token usage
 including its own overhead, without a separate served-model identifier. It carries the schema in the
 prompt and does not forward the requested temperature or output cap. Times cover proposal generation.
 
-**Codex with the original prompt and projection.** <!-- result: id=dream-astra-fixes-n48 arm="Dreaming, codex-cli/gpt-6.3-astra on SQLite with numbered passages, original projection at 3f6b90e7" metric=evidence-hit@k n="48 paired symptoms, two walks each way" value="39/48 to 30/48 by step three, 9 lost and 0 gained, exact p=0.0039" ships=no status=CURRENT -->
+**Codex with the original prompt and projection.** <!-- result: id=dream-astra-fixes-n48 arm="Dreaming, codex-cli/gpt-6.3-astra on SQLite with numbered passages, original projection at 7b1085d2" metric=evidence-hit@k n="48 paired symptoms, two walks each way" value="39/48 to 30/48 by step three, 9 lost and 0 gained, exact p=0.0039" ships=no status=CURRENT -->
 All eight calls returned readable answers in 156.5 s (120,574 input and 4,596 output tokens).
 The copy took 21 rules and 19 topics, no merges or rejections. Sixteen topics cited just the cause and
 fix of one incident. On three of the nine lost walks a seed cited the right incident but the ten slots
@@ -5978,7 +5978,7 @@ scoring, the comparison without links and the paired interval calculation as abo
 **Original evidence.** <!-- result: id=dream-separate-floor-locomo-n300 arm="SQLite, original lookup with separate refinements and links" metric=evidence-hit@k n="270 answerable questions across three generations" value="411/810 to 411/810 on lookup, 237/810 to 237/810 on the first walk page, no displaced originals" ships=no status=CURRENT -->
 Ordered originals matched across all four arms for all 900 trials on both pages. Temporal lookup
 gave 144/210 and single-hop lookup 174/333 throughout. The 90 adversarial cases have no positive
-evidence. The table compares the earlier run at `1b14aed7` with this run. Count losses within
+evidence. The table compares the earlier run at `679c1423` with this run. Count losses within
 each run. The first walk page of the control moved between runs, so compare against its own control.
 
 | Reading | Lookup / 810, earlier → now | Wander first / 810, earlier → now | First-page losses, earlier → now |
@@ -6182,7 +6182,7 @@ as in *Dreaming with substitution*, sharing verdicts for identical answers or se
 within question. The reader answers on wander. Reachability under either lens gives credit
 for a complete answer on one affordable path even if the reader took a different one.
 
-**Ranking check.** Replay `DreamSnapshot` from `4fc4ae1f` with the same projected text,
+**Ranking check.** Replay `DreamSnapshot` from `5ba33c8a` with the same projected text,
 including the mark. Rebuild the four partitions in a fresh SQLite file per job. The ordered
 content hashes matched on all 3600 starting pages across both lenses and both readings.
 
@@ -6377,8 +6377,8 @@ and judgment give limited evidence about another memory.
 
 ### Dreaming with independent agent readers (2026-12-18)
 
-**Protocol before generation.** Compare originals with v2 (`1b14aed7`), v4 (`f60836ea`),
-v6 (`884019d9`), v7 (`49f23ece`) and v7 starting on originals. Run each recipe with
+**Protocol before generation.** Compare originals with v2 (`679c1423`), v4 (`4cf905d1`),
+v6 (`e16b4dd0`), v7 (`9e0f2c3c`) and v7 starting on originals. Run each recipe with
 deletion off and on. Use disposable copies. Start on surviving originals in the last
 deletion arm. Keep the combined graph for subsequent openings. Use one generation per
 recipe and mode, shared between starting pages. Run lookup and wander separately.
@@ -6567,11 +6567,11 @@ tests pass.
 
 | Arm | Commit | What the switch does |
 |---|---|---|
-| R1 | `eb7944e2` | `DreamGraph.AssociationsOf` lists an entry's dreamed links with the text the dream gave them; the reading graph had dropped that text |
-| A | `b6872a63` | `Cost` = `CompactRows` (number, kind, date, text; a field every row of a window shares is stated once; no `\u` escaping) and `SelfMarked` (only folds get the separate check call; the generator sets `hunch` on what its records do not state, and that becomes the intuition) |
-| B | `d25a96c4` | `Understanding` = Cost, `LinkedRows` (a row lists the window rows already linked to it: graph links, the active generation's links, host relations through the new `DreamSourcePolicy.Related`) and `LinkUse` (a link must state its use, is refused without one, carries the use in its text; three invented examples, none drawn from the private memory or the panel) |
-| C | `6990242f` | `Increment`: windows are seeded only by sources the active generation has not read (new, changed) or deferred; neighbours fill the window and earlier dreams that fit are reopened |
-| C2 | `b63de66d` | `NearestOnly` with Increment: each new entry brings at most its three nearest read neighbours, and at most three earlier dreams sharing the seed's words are reopened. Added after C's cost |
+| R1 | `e65a2b8a` | `DreamGraph.AssociationsOf` lists an entry's dreamed links with the text the dream gave them; the reading graph had dropped that text |
+| A | `0cc0d773` | `Cost` = `CompactRows` (number, kind, date, text; a field every row of a window shares is stated once; no `\u` escaping) and `SelfMarked` (only folds get the separate check call; the generator sets `hunch` on what its records do not state, and that becomes the intuition) |
+| B | `db6be7ee` | `Understanding` = Cost, `LinkedRows` (a row lists the window rows already linked to it: graph links, the active generation's links, host relations through the new `DreamSourcePolicy.Related`) and `LinkUse` (a link must state its use, is refused without one, carries the use in its text; three invented examples, none drawn from the private memory or the panel) |
+| C | `ee69ead0` | `Increment`: windows are seeded only by sources the active generation has not read (new, changed) or deferred; neighbours fill the window and earlier dreams that fit are reopened |
+| C2 | `a93c1d67` | `NearestOnly` with Increment: each new entry brings at most its three nearest read neighbours, and at most three earlier dreams sharing the seed's words are reopened. Added after C's cost |
 
 The reader pages live in the private harness, outside the repository. R1 prints under each search hit
 `see also [m]: <link text>`, with `m` opening the other end. R2 prefixes each served summary with
@@ -6770,9 +6770,9 @@ tests pass.
 
 | Arm | Commit | What the switch does |
 |---|---|---|
-| M | `370434e3` | `Blend = DreamBlend(lens, count, lead)` gives `count` places of a page to another lens's ranking of the same query, at the head (`lead`) or after the query's own lens; an entry both hold is shown once; the query's limit and the engine's character cut stay. The reader asks lookup for `DreamBlend(wander, 1)` and wander for `DreamBlend(lookup, 1, lead)` |
-| MF | `b28aa76a` | `FoldCited` leaves out an original every source of which a refinement already on the page cites, and gives its place to the next entry of the query's own ranking read twice as deep; never an authoritative original |
-| MT | `89209dc8` | `Dated` (the host dates a source by key) orders the page by each entry's latest dated source, newest first; ties keep rank. The private page also prints a summary's source-date span, `(MM-DD..MM-DD)`. The copy's dates come from the passage text, since every note was written on one import day |
+| M | `3e434a1f` | `Blend = DreamBlend(lens, count, lead)` gives `count` places of a page to another lens's ranking of the same query, at the head (`lead`) or after the query's own lens; an entry both hold is shown once; the query's limit and the engine's character cut stay. The reader asks lookup for `DreamBlend(wander, 1)` and wander for `DreamBlend(lookup, 1, lead)` |
+| MF | `b46f02a9` | `FoldCited` leaves out an original every source of which a refinement already on the page cites, and gives its place to the next entry of the query's own ranking read twice as deep; never an authoritative original |
+| MT | `c845c814` | `Dated` (the host dates a source by key) orders the page by each entry's latest dated source, newest first; ties keep rank. The private page also prints a summary's source-date span, `(MM-DD..MM-DD)`. The copy's dates come from the passage text, since every note was written on one import day |
 
 On `originals` there is nothing to fold, so MF's pages are M's and share M's readings.
 
@@ -6916,7 +6916,7 @@ the same cut points, the same options as the earlier arms (window 200 rows, 4096
 At the base nothing has been read, so Increment seeds every window; X's NearestOnly then fills each window by a chain
 of nearest unread entries instead of by affinity to the seed. Generation: `gpt-6.3-astra` at effort high through the
 work Codex, every setting on the command line, the baseline's instruction prefix and the library's data verbatim,
-from the code at `b0572bbc` with nothing changed. Per dream the record keeps calls (dream windows, checks, intuition
+from the code at `a22eef10` with nothing changed. Per dream the record keeps calls (dream windows, checks, intuition
 reviews), Codex input, cached and output tokens over every attempt, changes by kind, rejections by reason, revisions of
 earlier dreams (`Revises`) and intuitions made, confirmed and pulled back.
 
@@ -6934,7 +6934,7 @@ memory, so a checkpoint can answer only questions whose gold passage is already 
 plus stale count every answer given, answerable or not; gold on the first page counts the answerable questions with a
 gold passage.
 
-The replay ran from the library at `b0572bbc` with nothing changed; the harness is private. The disk holding the run
+The replay ran from the library at `a22eef10` with nothing changed; the harness is private. The disk holding the run
 folder filled for a moment during the third dream (step 2): O's publication failed on the full disk and H's calls from
 its fourth call on failed before reaching Codex. Both steps were run again from the same store, replaying the
 answers Codex had already given (byte-identical prompts) and calling it for the rest; the cost below counts every Codex

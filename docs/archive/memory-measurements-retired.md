@@ -231,7 +231,7 @@ predates.** That number was `+sem+rel-only` BEFORE this shipped; the same arm, s
 below — read the table here, not the one above, for the current best mechanical arm.
 
 **Controls, read before the result** — the same three the harness has reproduced before, run twice on tree
-`7e77020`:
+`d0f7772`:
 
 | control | why it cannot move | expected | read (both runs) |
 |---|---|---|---|

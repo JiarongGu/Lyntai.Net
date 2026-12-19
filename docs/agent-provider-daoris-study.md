@@ -224,7 +224,7 @@ applicability of a measurement, and a plugin door's `Lent` part. **Not filed, wi
 ## 10. Daoris's second request: what its moves still wait on (A-LQ3 to A-LQ17)
 
 Daoris takes the layer from a pack of a named commit (§9, **D235**) and moves a door onto it only when the layer carries everything
-Daoris does on that door today, case for case. It asked, read at `master` `8aacfb8f`, for twelve needs numbered **A-LQ** (the LQ
+Daoris does on that door today, case for case. It asked, read at `master` `ad643a8d`, for twelve needs numbered **A-LQ** (the LQ
 numbers are Daoris's memory requests). Each was read against the code as it stands and put to the generic-library test with the
 asker struck; **every need taken is built**, and a need declined keeps Daoris's own transport on that door. The rulings are **D244** to
 **D249**; the rows were AG25 to AG45, each archived in `docs/task-archive.md` in the order it landed: Part 447 (AG43), Part 448 (AG25 to
@@ -412,7 +412,7 @@ busy run; reading the echo is the build left in `TASKS.md` Part 518's AG53 row.
 
 ## 12. Daoris's third request: A-LQ18 to A-LQ24, Part 481's frames and a release (**D340** to **D343**)
 
-Daoris read the layer at `master` `fa54381f` and asked for seven needs and a release. Each was read against the code and the records it names
+Daoris read the layer at `master` `482c58bd` and asked for seven needs and a release. Each was read against the code and the records it names
 in Daoris's checkout, and put to the generic-library test with the asker struck. Four were built at once and three were planned as rows;
 A-LQ18 and A-LQ21 are built since (AG49, AG51), with A-LQ24's half (AG52), and A-LQ19 (AG50) waits on records in `TASKS.md` Part 518.
 The release is prepared and stays the owner's (**D19**). The rows' captures are read from Daoris's notes and none was run:

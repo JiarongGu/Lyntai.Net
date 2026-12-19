@@ -49,7 +49,7 @@ after; `UnsetStabilityTests` holds the recall (SQLite), the count and the engine
 keeps it after.
 
 **Introduced by.** Not a regression: the stores wrote a stability as given, and pruned at the floor, since the graph store shipped
-(`4199069c`, 2026-08-14).
+(`00a1c606`, 2026-08-14).
 
 ## 2026-12-20 — The SQL stores' keyed replay of a supersession with no reason answered its predecessors `Changed`
 
@@ -66,7 +66,7 @@ replay, the file journal's `ended` line, export and import already carry a null 
 **Verify.** `MemoryGraphStoreContract.A_keyed_reasonless_supersession_repeated_answers_its_predecessors_ended` failed on SQLite and
 Postgres and passes on all four.
 
-**Introduced by.** `246e68d8` (2026-12-20), which let the reason be null; never released.
+**Introduced by.** `a7450922` (2026-12-20), which let the reason be null; never released.
 
 ## 2026-12-20 — Postgres's conditional delete could deadlock with a link, a keyed write or a supersession
 
@@ -84,7 +84,7 @@ nothing waits on anything the prune holds but its own short transaction (**D410*
 **Verify.** `PostgresStorageTests.A_conditional_delete_keeps_an_entry_a_write_in_flight_holds_without_waiting_on_it` (another
 transaction holds the entry's key) hit its ten-second guard before and returns at once with nothing deleted after.
 
-**Introduced by.** `492e9ab7` (2026-12-20); never released.
+**Introduced by.** `33a5303b` (2026-12-20); never released.
 
 ## 2026-12-20 — A remember that supersedes left the successor and its predecessors current together when its end failed <!-- keeps: the symptom, cause and fix; the refusal's message and the SQL replay are corrected -->
 
@@ -109,7 +109,7 @@ does not (**D411**).
 `MemoryGraphStoreContract.A_reasonless_unjudged_supersession_ends_as_a_remember_would` passes on all four backends; every
 existing remember and supersede test passes with its expectation unchanged.
 
-**Introduced by.** `57fbfee9` (2026-10-31), which added the atomic call (D242) beside the two steps; not a regression.
+**Introduced by.** `df3e5991` (2026-10-31), which added the atomic call (D242) beside the two steps; not a regression.
 
 ## 2026-12-20 — The derivable prune deleted an entry a write had just reinforced <!-- keeps: everything but how Postgres locks -->
 
@@ -130,7 +130,7 @@ entry it judged when the store holds it (**D410**).
 an identical re-remember) failed first and passes after; `MemoryGraphStoreContract.A_conditional_delete_keeps_an_entry_changed_since_its_judgement`
 passes on all four backends; the prune suites pass unchanged.
 
-**Introduced by.** `dec8fd71` (2026-12-20), which added the re-read and named the window it left; not a regression.
+**Introduced by.** `9f477e81` (2026-12-20), which added the re-read and named the window it left; not a regression.
 
 ## 2026-12-20 — An identical re-remember staled a review on SQLite and Postgres and on neither in-process store
 
@@ -148,7 +148,7 @@ from `xmax = 0` on Postgres (**D409**).
 **Verify.** `MemoryGraphStoreContract.A_refresh_that_changes_nothing_moves_no_revision` failed first on SQLite and Postgres and passes
 on all four; the storage and memory suites pass unchanged.
 
-**Introduced by.** `3f9acdd7` (2026-10-30), which added the revision (D241) with the two rules side by side; not a regression.
+**Introduced by.** `2c3fee41` (2026-10-30), which added the revision (D241) with the two rules side by side; not a regression.
 ## 2026-12-20 — A keyed end or confirmation whose line landed while reporting failure could leave a receipt without its effect
 
 **Symptom.** Two readers walked the file store's keyed end and confirmation after **D407**: if the line's flush threw after its
@@ -166,7 +166,7 @@ the call still fails (**D407**). `FileSystemRoot.AfterAppend` is the tests' seam
 **Verify.** `FileSystemGraphRestartTests.KeyedCall_LineLandedButReportedFailedAndCompactionRefused_TheEffectStandsSoTheReceiptNeverAnswersAlone`
 (end and confirm) failed first and passes after.
 
-**Introduced by.** `1b393eaa` (2026-12-20), the effect-first order, on this branch; it never shipped.
+**Introduced by.** `60b97695` (2026-12-20), the effect-first order, on this branch; it never shipped.
 
 ## 2026-12-20 — A compaction dropped the only record of a keyed end that stated just its ValidTo
 
@@ -182,7 +182,7 @@ and dropped the receipt.
 **Verify.** `FileSystemGraphRestartTests.A_compaction_while_a_memory_file_lags_keeps_the_line_that_catches_it_up` ("end") failed
 first and passes after; the "confirm" case passes on both.
 
-**Introduced by.** `1b393eaa` (2026-12-20), on this branch; it never shipped.
+**Introduced by.** `60b97695` (2026-12-20), on this branch; it never shipped.
 
 ## 2026-12-20 — A non-finite edge weight or difficulty was stored on three graph stores and refused by SQLite
 
@@ -203,8 +203,8 @@ absent case. A value the SQL stores already hold is read as stored (**D408**).
 backends, Postgres included, and pass after; `GraphJournalTests.A_non_finite_edge_weight_or_difficulty_in_a_journal_loads_as_none`
 and `A_non_finite_difficulty_in_a_review_line_loads_as_none` pin the load.
 
-**Introduced by.** Not a regression: the stores wrote both as given since the graph store shipped (`4199069c`, 2026-08-14) and the
-import since `5dba2c01` (2026-10-24).
+**Introduced by.** Not a regression: the stores wrote both as given since the graph store shipped (`00a1c606`, 2026-08-14) and the
+import since `ead06e16` (2026-10-24).
 
 ## 2026-12-20 — A keyed end or confirmation on the file store journaled its receipt before its effect
 
@@ -225,7 +225,7 @@ lagging file up from either line. A journal in the receipt-first shape loads as 
 (`OldJournal_AReceiptWhoseFileLandedLoadsAndAnswers`, `OldJournal_AReceiptAheadOfItsFileIsDroppedAndTheRepeatApplies`,
 `OrphanReceipt_DoesNotAnswerAfterALaterWriteReachesItsRevision`) pass on both orders.
 
-**Introduced by.** `3071c0f3` (2026-11-15), which made the keyed end and confirmation journal their receipt first (D364).
+**Introduced by.** `7d826cfc` (2026-11-15), which made the keyed end and confirmation journal their receipt first (D364).
 ## 2026-12-20 — A non-positive recall `Limit` returned nothing on one engine and everything on another
 
 **Symptom.** A code reading found that `MemoryQuery.Limit` of zero or less returned no items from the graph, lexical and semantic
@@ -245,7 +245,7 @@ and `MemoryViewTests.A_blend_s_view_cuts_a_member_view_that_ignored_a_non_positi
 pass after. The lexical and semantic guards are pinned by `A_non_positive_limit_returns_nothing_from_a_store_that_ignores_it` on each
 engine's contract class, each failing with its guard removed. The memory suite passes unchanged.
 
-**Introduced by.** `9a52ece8` (2026-08-17), the pre-3.0 review, where both engine readings first appear, and `75ea7c31` (2026-10-31,
+**Introduced by.** `e83a4c0b` (2026-08-17), the pre-3.0 review, where both engine readings first appear, and `ee2e8c6a` (2026-10-31,
 **D242**), whose view copied the blend's cut; not a regression.
 
 ## 2026-12-20 — A blend found update candidates in one member only, even one no superseding write could reach
@@ -264,7 +264,7 @@ offers candidates, interleaving their lists rank by rank in member order, at mos
 `The_blend_offers_the_candidates_of_every_member_a_superseding_write_could_reach` (only the first member's) failed first and pass
 after; the composite, candidate and write-tool suites pass unchanged.
 
-**Introduced by.** `a183bbc7` (2026-10-30), which added update candidates (D239).
+**Introduced by.** `2b2af4ae` (2026-10-30), which added update candidates (D239).
 
 ## 2026-12-20 — A policy on provenance bit 63 passed validation and always read as None
 
@@ -278,7 +278,7 @@ after; the composite, candidate and write-tool suites pass unchanged.
 **Verify.** `MemoryProvenanceTests.Bit_63_is_rejected` failed first (nothing thrown) and passes after; the provenance, salience and
 engine suites pass unchanged.
 
-**Introduced by.** `9a52ece8` (2026-08-17), which added the check.
+**Introduced by.** `e83a4c0b` (2026-08-17), which added the check.
 
 ## 2026-12-20 — An import took an end's reason without the end
 
@@ -293,7 +293,7 @@ the entry read as current under `Current` and `AsOf` while `StatesEnd`, and so r
 **Verify.** A new row of `GraphMemoryPortabilityTests.A_line_this_reader_cannot_honour_refuses_the_whole_file_and_writes_nothing`
 failed first (nothing thrown) and passes after; the portability, import and export suites pass unchanged.
 
-**Introduced by.** `3f9acdd7` (2026-10-30), which added ending with a reason and carried it in the file (D241).
+**Introduced by.** `2c3fee41` (2026-10-30), which added ending with a reason and carried it in the file (D241).
 
 ## 2026-12-20 — The scoring verifier endorsed candidates of a query-less recall
 
@@ -308,7 +308,7 @@ against; `LlmMemoryVerificationPolicy` already gives no opinion there.
 **Verify.** `ScoringVerificationPolicyTests.A_blank_query_gives_no_opinion_and_never_calls_the_backend` (empty and whitespace) failed
 first (judged) and passes after; the verification and verdict suites pass unchanged.
 
-**Introduced by.** `03b86341` (2026-09-15), which moved the policy into Core (D139).
+**Introduced by.** `f981689f` (2026-09-15), which moved the policy into Core (D139).
 
 ## 2026-12-20 — Subject linking linked one entry too many on a re-remember of an older entry
 
@@ -322,7 +322,7 @@ entry was among them; on a re-remember of an older entry it was not, so the writ
 **Verify.** `MemoryLinkingTests.Subject_linking_links_Links_others_when_the_written_entry_is_not_among_the_newest` failed first (three
 links at `Links = 2`) and passes after; the linking, subject and relink suites pass unchanged.
 
-**Introduced by.** `73dbe8fc` (2026-11-28), which made linking a set of policies (D393).
+**Introduced by.** `e2c37d77` (2026-11-28), which made linking a set of policies (D393).
 
 ## 2026-12-20 — A walk's selector could expand an entry of another task
 
@@ -338,7 +338,7 @@ no task admits any.
 **Verify.** `MemoryWalkExpansionTests.A_selector_cannot_expand_an_entry_of_another_task` failed first (the foreign entry among the
 items) and passes after; the walk, dreaming and lens suites pass unchanged.
 
-**Introduced by.** `ec557706` (2026-08-30), which added the walk; `59dc4089` (2026-11-28) gave the expansion its task and the walk did
+**Introduced by.** `1457dad6` (2026-08-30), which added the walk; `bd6128f7` (2026-11-28) gave the expansion its task and the walk did
 not pass it.
 
 ## 2026-12-20 — A stale subject id used the subject seed source's cap
@@ -354,7 +354,7 @@ back.
 **Verify.** `SeedSourceTests.A_stale_subject_id_does_not_cost_a_live_seed_the_limit_would_allow` failed first (nothing seeded at a
 limit of one) and passes after; the seed and subject suites pass unchanged.
 
-**Introduced by.** `282ad663` (2026-08-31), which added the source.
+**Introduced by.** `8d66aa0b` (2026-08-31), which added the source.
 
 ## 2026-12-20 — The semantic seed source seeded whatever entry a vector match named
 
@@ -370,7 +370,7 @@ using the cap.
 **Verify.** `SeedSourceTests.A_match_naming_an_entry_of_another_task_or_scope_is_not_seeded` failed first (the other task's entry
 seeded) and passes after; the seed, semantic and similarity suites pass unchanged.
 
-**Introduced by.** `f86325e1` (2026-08-31), which added the source.
+**Introduced by.** `f71135bc` (2026-08-31), which added the source.
 
 ## 2026-12-20 — An explicit link from an entry to itself was silently dropped
 
@@ -385,7 +385,7 @@ its entry as its own target. Every shipped store (`MemoryGraphState.PlanLink` fo
 **Verify.** `GraphMemoryBoundaryTests.Linking_an_entry_to_itself_is_refused_and_writes_no_edge` failed first (nothing thrown) and
 passes after; its `Degree` assertion held before the change too, since the store dropped the edge.
 
-**Introduced by.** `3a92276e` (2026-08-08), the 3.0 commit whose `LinkAsync` this is.
+**Introduced by.** `607f8e57` (2026-08-08), the 3.0 commit whose `LinkAsync` this is.
 
 ## 2026-12-20 — A retried import never named the successor its interrupted attempt left unnamed
 
@@ -405,7 +405,7 @@ at the head of **D213** now state.
 `PostgresStorageTests.A_retried_import_names_the_unnamed_successor_whose_instant_postgres_kept_to_the_microsecond` (an end 0.7 µs
 past a microsecond); `Importing_twice_adds_nothing_and_never_changes_what_the_target_already_holds` passes unchanged.
 
-**Introduced by.** `05f1d8be` (2026-10-25), which landed an import's end with its insert and named the successor afterwards.
+**Introduced by.** `ebc4a36e` (2026-10-25), which landed an import's end with its insert and named the successor afterwards.
 
 ## 2026-12-20 — Re-linking without an embedder removed every similarity edge and rebuilt none
 
@@ -424,7 +424,7 @@ re-link still removes `resembles` and rebuilds none, which is what a write does 
 (nothing rebuilt) and passes after, with the refusal asserted beside it; `A_vector_read_failing_during_a_relink_removes_no_edge`
 failed first (every re-linked edge gone) and passes after.
 
-**Introduced by.** `e3549dfd` (2026-11-28), which added re-linking (D395).
+**Introduced by.** `61526ad7` (2026-11-28), which added re-linking (D395).
 
 ## 2026-12-20 — A fused, filtering judge returned a short page, and `Answered` spoke of items it did not return
 
@@ -446,7 +446,7 @@ where it is returned, ahead of the reserve. `Answered` is whether a returned ite
 `Fused_and_filtering_an_endorsement_pulled_onto_the_page_is_explained_ahead_of_the_reserve` (positions 3 and 2) failed first and pass
 after; the ordering, explanation and review-log facts pass unchanged.
 
-**Introduced by.** `0bb53bba` (2026-09-04), which added `MemoryVerdictCombination.Fuse` and so a page that does not lead with its
+**Introduced by.** `6f05a1c7` (2026-09-04), which added `MemoryVerdictCombination.Fuse` and so a page that does not lead with its
 endorsements; under the partition neither fault could occur.
 
 ## 2026-12-20 — A bounded authoritative reserve took the exact facts gathered first, not the ones ranked highest
@@ -464,7 +464,7 @@ follows, in gather order, so a policy that ranks no exact fact reserves as befor
 **Verify.** `GraphMemoryRankingGoldenTests.A_bounded_reserve_takes_the_exact_facts_the_policy_ranked_highest` failed first
 (the newest, lower-ranked fact was reserved) and passes after; the reserve's other golden facts pass unchanged.
 
-**Introduced by.** `4199069c` (2026-08-14), the 3.0 commit that added the reserve.
+**Introduced by.** `00a1c606` (2026-08-14), the 3.0 commit that added the reserve.
 
 ## 2026-12-20 — The derivable prune deleted an entry promoted or ended after it read the scope
 
@@ -487,7 +487,7 @@ deleted all three entries before the change and deletes one after;
 `MemoryRemovalCompletenessTests.An_entry_written_while_the_derivable_prune_ran_keeps_its_vector` failed against the batch version and
 pass after.
 
-**Introduced by.** `4199069c` (2026-08-14), the 3.0 commit that added the engine-side prune.
+**Introduced by.** `00a1c606` (2026-08-14), the 3.0 commit that added the engine-side prune.
 
 ## 2026-12-20 — A keyed write whose declared link failed was answered by its receipt and never linked
 
@@ -507,7 +507,7 @@ resolved ids, only when stated. Keyed writes and `Links` both arrived after 3.5.
 `A_keyed_supersession_whose_declared_link_failed_writes_it_on_the_retry_and_states_its_links` failed first and pass after;
 `A_keyed_supersession_repeat_restamps_no_declared_link_the_first_call_wrote` pins the supersession path.
 
-**Introduced by.** `e2b3dc6d` (2026-11-28), which added declared links after the keyed replay of `6ee27d48` (2026-10-31, D242).
+**Introduced by.** `cdede0ad` (2026-11-28), which added declared links after the keyed replay of `b9112149` (2026-10-31, D242).
 ## 2026-12-20 — a BYO SQLite connection factory was not told what each connection must carry
 
 **Symptom.** A reading found that `UseSqliteStorage(factory)`'s doc asked only for SQLite connections, while the stores rely on two
@@ -542,7 +542,7 @@ passes over an older row the same way.
 four. `PgMemoryNodeMetaBackfillTests` stops the run before `M202611281851`, seeds a NUL row, and finishes: it failed with 22P05 and
 passes.
 
-**Introduced by.** `19fe48b9` (2026-11-28), which added the trigger.
+**Introduced by.** `56fa40af` (2026-11-28), which added the trigger.
 
 ## 2026-12-20 — a non-finite advance poisoned every age, and non-finite signals were stored three ways
 
@@ -561,8 +561,8 @@ signals on write, refresh and import, and the journal codec drops them on load.
 `A_non_finite_signal_is_dropped_and_the_rest_kept` on the in-memory and file stores; both pass on all four.
 `GraphJournalTests.A_node_state_round_trips_exactly_and_drops_only_a_non_finite_signal` now expects the signal dropped.
 
-**Introduced by.** `3a92276e` (2026-08-08) for the advance clamp, carried into the shared core by `aae8036d` (2026-09-23);
-`618d9198` (2026-09-23) for the journal's signals.
+**Introduced by.** `607f8e57` (2026-08-08) for the advance clamp, carried into the shared core by `96788c15` (2026-09-23);
+`cb897a77` (2026-09-23) for the journal's signals.
 
 ## 2026-12-20 — the in-process graph stores kept a caller's metadata dictionary by reference
 
@@ -580,7 +580,7 @@ that read-only copy, which a cast cannot change.
 **Verify.** `MemoryGraphStoreContract.Metadata_a_caller_changes_after_writing_or_reading_it_stays_as_stored` failed on the in-memory
 and file stores, passed on SQLite and Postgres, and passes on all four.
 
-**Introduced by.** The in-memory store held the caller's instance from the start; `aae8036d` (2026-09-23) carried it into the
+**Introduced by.** The in-memory store held the caller's instance from the start; `96788c15` (2026-09-23) carried it into the
 core the file store also runs (D174), where it first cost a skipped file write.
 
 ## 2026-12-20 — the file graph store's writes could land in part, on disk or in the process
@@ -605,7 +605,7 @@ file and puts a refreshed one back; `GraphJournalTests.A_batch_counts_toward_com
 The torn-receipt restart test now tears the one commit line and is renamed for it. File-store, graph, supersession, receipt
 and import suites: 814 passed.
 
-**Introduced by.** `e3c7b116` (2026-09-23), the file graph store's first commit, for the upsert and import order; `57fbfee9`
+**Introduced by.** `ae84b1e4` (2026-09-23), the file graph store's first commit, for the upsert and import order; `df3e5991`
 (2026-10-31) added the one-line supersession without a take-back.
 
 ## 2026-12-20 — SQLite's graph seed dropped the authoritative facts its query matched
@@ -624,7 +624,7 @@ facts, unmatched exact facts, associative matches) and renormalizes the gradient
 **Verify.** `MemoryGraphStoreContract.A_matching_exact_fact_survives_a_page_of_unmatched_ones` and
 `A_weakly_matching_exact_fact_is_reported_matched` failed on SQLite only and pass on all four backends.
 
-**Introduced by.** `4199069c` (2026-08-14), the 3.0 window as one commit.
+**Introduced by.** `00a1c606` (2026-08-14), the 3.0 window as one commit.
 
 ## 2026-12-19 — An incremental dream marked a window read when its call failed or ran past the limit
 
@@ -648,8 +648,8 @@ full fold clause under every level, and `Off` with deletion is refused (D399).
 `A_fold_that_deletes_its_originals_is_always_checked_for_every_fact_and_reason` and the deferral assertion
 added to `A_checker_failure_keeps_the_link_and_audits_the_failed_attempt` failed first and pass after.
 
-**Introduced by.** `1b14aed7` (2026-12-17) deferred before the call, which became a loss of coverage
-with `6990242f` (2026-12-18, `Increment`). `49f23ece` (2026-12-18) deferred verdicts by key, and `b0572bbc`
+**Introduced by.** `679c1423` (2026-12-17) deferred before the call, which became a loss of coverage
+with `ee69ead0` (2026-12-18, `Increment`). `9e0f2c3c` (2026-12-18) deferred verdicts by key, and `a22eef10`
 (2026-12-18) added the soft check without the fold clause.
 
 ## 2026-12-18 — The Dreaming reader returned a bare ANSWER on three sampled questions
@@ -665,7 +665,7 @@ including when a reader wraps it in punctuation. An invalid reply cannot earn ab
 **Verify.** The prompt and three empty-label cases in `DreamingBenchTests` failed on the extracted
 protocol. The fresh panel is recorded in `docs/memory-measurements.md` §5.
 
-**Introduced by.** `1b14aed7` (2026-12-17), the first answering-agent comparison.
+**Introduced by.** `679c1423` (2026-12-17), the first answering-agent comparison.
 
 ## 2026-12-17 — Dream summaries displaced original evidence and could omit a decision's reason
 
@@ -680,7 +680,7 @@ each proposed entry. For every fold, check the text against each original in bot
 **Verify.** The crowded index, lost reason and unsupported claim cases in `DreamingLevelsTests`
 failed first and passed after the fix. See `docs/memory-measurements.md` §5 for the paired runs.
 
-**Introduced by.** `1b14aed7` (2026-12-17) preferred refinements. The citation check already covered
+**Introduced by.** `679c1423` (2026-12-17) preferred refinements. The citation check already covered
 only references and quoted text.
 
 ## 2026-12-17 — Dreaming linked proposals in reply order and repeated single incidents as topics
@@ -700,7 +700,7 @@ links alone. Ask for a short connection across episodes and leave the details in
 `A_dream_distinguishes_two_accounts_of_one_event_from_a_connection_across_events` checks the instructions.
 The paired runs and the fixed-proposal replay are in `docs/memory-measurements.md` §5.
 
-**Introduced by.** `a847d2da` (2026-12-17), the original prompt and projection.
+**Introduced by.** `07929f15` (2026-12-17), the original prompt and projection.
 
 ---
 
@@ -719,7 +719,7 @@ without distinct witnesses and report coverage.
 **Verify.** The citation, tier, singleton, duplicate, prompt size and call limit cases in `DreamingTests`
 failed first. The custom limits case checks local numbering and whole passages after a split.
 
-**Introduced by.** `a847d2da` (2026-12-17), the first planner and benchmark.
+**Introduced by.** `07929f15` (2026-12-17), the first planner and benchmark.
 
 ---
 
@@ -738,7 +738,7 @@ across readers and processes. Each generation stands on its own inputs and undo 
 Both variants of `Writers_that_read_the_same_revision_cannot_both_publish` caught an unchecked write substituted
 for the final revision check.
 
-**Introduced by.** `a847d2da` (2026-12-17), the initial journal.
+**Introduced by.** `07929f15` (2026-12-17), the initial journal.
 
 ---
 
@@ -756,7 +756,7 @@ The journal checks view membership. Each build owns a distinct name and marks ev
 **Verify.** The default grade, import, blend and rebuilt reference cases in `DreamingTests` all failed first.
 The mixed-policy case also exercises a provenance change between proposal and approval.
 
-**Introduced by.** `a847d2da` (2026-12-17), the first Dreaming recipe.
+**Introduced by.** `07929f15` (2026-12-17), the first Dreaming recipe.
 
 ---
 
@@ -773,7 +773,7 @@ self-contained concerns to their domains, and the bench was not run after it, so
 
 **Verify.** The sweep ran to the end at `master` (exit 0, 1,164 s), its C0–C3 controls confirmed on all 504 engines it built.
 
-**Introduced by.** `a8c29f59`, which moved the field; the bench is outside every gate, so nothing ran it.
+**Introduced by.** `d39d10fa`, which moved the field; the bench is outside every gate, so nothing ran it.
 
 ---
 
@@ -833,7 +833,7 @@ before the change with the connection still open; the storage suite (1,344, Post
 
 **Verify.** Failed before the change: `A_cancelled_exchange_kills_the_child_before_it_sees_stdin_end` and `An_exchange_ended_by_its_ceiling_kills_the_child_before_it_sees_stdin_end` on Windows, and the two usage facts above on Linux; all pass after, on Windows and on Linux with `--init`, with `dotnet test` as PID 1 and with a PID 1 that never reaps. **Not fixed:** two `ProcessRunnerTests` grandchild-holding-the-pipes facts fail on Linux before and after: they assert what only Windows can promise, ruled in **D376** (`docs/task-archive.md` Part 535).
 
-**Introduced by.** `d26224e1` (2026-10-28), the live-stdin writer added for the protocol door; unreleased, so no changelog line.
+**Introduced by.** `c96b88ce` (2026-10-28), the live-stdin writer added for the protocol door; unreleased, so no changelog line.
 
 ---
 
@@ -861,7 +861,7 @@ before the change with the connection still open; the storage suite (1,344, Post
 
 **Verify.** `The_fresh_folder_is_owner_only_off_Windows` (both doors) failed on Linux in `mcr.microsoft.com/dotnet/sdk:10.0` before the change (group and other bits set) and passes after; it skips on Windows, the first test in the suite that does. With `node` in the container, `The_default_working_directory_is_a_fresh_folder_removed_when_the_read_ends` passes on Linux. **Not covered:** two `AgentUsageProcessTests` lifetime facts fail on Linux with and without the change, and are a row of their own.
 
-**Introduced by.** `8a9ebaf8` (2026-10-28), the usage read's first version.
+**Introduced by.** `36965d2f` (2026-10-28), the usage read's first version.
 
 ---
 
@@ -1346,7 +1346,7 @@ other rows are kept, and so is a `limits` that is not an array (`src/Lyntai.Prov
 `Claude_a_limit_row_it_cannot_read_is_skipped_and_the_windows_are_still_read`; the six row cases that used to read unknown moved from the strict theory into them. The shape is the
 consumer's measurement, not a run of the binary here.
 
-**Introduced by.** `7957c4ef` (2026-11-07): the object scope was read with a required id.
+**Introduced by.** `fb5ac17b` (2026-11-07): the object scope was read with a required id.
 
 ---
 
@@ -1366,7 +1366,7 @@ back on load, and a recreated hold continues from it; `Succeed` removes a hold o
 **Verify.** `AgentAccountPoolTests`: `A_removed_holds_identity_is_not_reused_…`, `A_restart_reads_the_retained_revision_back_…`, `A_hold_a_reading_lifted_keeps_its_identity_too`
 and `A_success_reported_by_a_pick_that_lost_its_lease_removes_nothing`. They were written before the change and not run against the old code.
 
-**Introduced by.** `03a17e96` (2026-10-28), AG6: the pool and its reducer.
+**Introduced by.** `df3ccea4` (2026-10-28), AG6: the pool and its reducer.
 
 ---
 
@@ -1386,7 +1386,7 @@ another kind (a number, an array), still read unknown (**D222**, **D237**).
 **Verify.** `Claude_a_row_scoped_by_an_object_keeps_its_model_and_surface_and_the_windows_stay` (a SOURCE-DERIVED capture of the measured shape) and
 `Claude_an_object_scope_this_reader_cannot_read_still_reads_unknown`; the first was written before the change but not run against the old code (which returned false for every object scope). The shape is the consumer's measurement, not a run of the binary here.
 
-**Introduced by.** `0a28653e` (2026-11-02), AG23: the limit rows were read from a capture whose scope was a string.
+**Introduced by.** `57cac173` (2026-11-02), AG23: the limit rows were read from a capture whose scope was a string.
 
 ---
 
@@ -1405,7 +1405,7 @@ committed one, answers it as a replay (`src/Shared/Relational/GraphSupersedeSql.
 **Verify.** The same fact, in 6 runs of the whole Postgres storage class, passed every time (139 of 139) after failing 2 of 3 before. No test was added:
 the contract fact already pins the behaviour and a race fact fails or passes by chance, so six runs are the evidence, not a guarantee.
 
-**Introduced by.** `57fbfee9` (2026-10-31), MC12: the keyed supersession's receipt check ran before the work and not after a lost race.
+**Introduced by.** `df3e5991` (2026-10-31), MC12: the keyed supersession's receipt check ran before the work and not after a lost race.
 
 ## 2026-10-29 — two callers renting from the SQLite pool at once could be handed one handle: `cannot start a transaction within a transaction`, or a disposed `SQLitePCL.sqlite3`
 
@@ -1454,7 +1454,7 @@ batch member of the store still outside a transaction, so a touch batch that thr
 reinforced (`RecallCount` 1, `Stability` rewritten) and paid one commit per row.
 
 **Root cause.** The public `TouchAsync` handed the batch to Dapper's `ExecuteAsync` on a connection with no transaction, and
-Dapper runs one statement per row, each autocommitting. The SQLite commit fix (`bda3c5e1`) wrapped `LinkManyAsync`,
+Dapper runs one statement per row, each autocommitting. The SQLite commit fix (`0c839403`) wrapped `LinkManyAsync`,
 `LinkAsync` and `WriteBackAsync`, whose shared private `TouchAsync` already took a transaction, and left the public member
 calling it with none.
 
@@ -1465,7 +1465,7 @@ statement, the private overload and the public surface do not move.
 stability binds as NULL, which the `NOT NULL` column refuses, after a good touch) fails on the old store with
 `RecallCount` 1 and passes on the new; `MemoryGraphStoreContract` runs unchanged against SQLite.
 
-**Introduced by.** `28024014` (2026-08-29), which batched the calls and kept the commits.
+**Introduced by.** `09f8bd28` (2026-08-29), which batched the calls and kept the commits.
 ## 2026-10-28 — two concurrent Postgres write-backs or edge batches over the same nodes deadlocked when they listed them in different orders
 
 **Symptom.** Reproduced from a reading of the commit below, not reported: two `WriteBackAsync` calls (and two `LinkManyAsync`
@@ -1473,7 +1473,7 @@ calls) over the same 40 nodes, one listing them ascending and the other descendi
 container. Both races failed on the first attempt with `40P01: deadlock detected`, and the server aborts one transaction, so
 the fail-open write-back in `GraphMemoryEngine` drops that write-back whole.
 
-**Root cause.** The transaction of `8586cd8a` holds each row lock until commit, where autocommit released it at once.
+**Root cause.** The transaction of `1050405c` holds each row lock until commit, where autocommit released it at once.
 `MemoryGraphSql.Touch` locks the `lyntai_memory_node` rows and `MemoryGraphSql.StrengthenEdge` the `lyntai_memory_edge` rows
 (and, for a new edge, its unique-index entry) in the order the batch lists them, so two batches taking the same rows in
 opposite orders each wait on the other.
@@ -1489,7 +1489,7 @@ nothing. No public type or default moves. The SQLite store is not affected (it s
 the unordered store at round 1 and pass with the fix; `A_batch_listing_a_node_or_an_edge_twice_writes_the_same_rows_as_before`
 passes on both. All 115 `PostgresStorageTests` pass, the shared graph-store contract and the two partial-batch tests included.
 
-**Introduced by.** `8586cd8a` (2026-10-28), which put each batch in a transaction.
+**Introduced by.** `1050405c` (2026-10-28), which put each batch in a transaction.
 
 ## 2026-10-28 — the Postgres graph store committed every edge and every touch on its own: a batch failing partway kept the statements that had run
 
@@ -1511,9 +1511,9 @@ that avoids a deadlock between two write-backs followed as `docs/task-archive.md
 **Verify.** `PostgresStorageTests.A_batch_of_edges_that_fails_partway_commits_none_of_them` (an edge whose kind holds U+0000,
 which the server refuses, after a good edge) and `A_write_back_whose_edge_fails_leaves_its_touches_unapplied` fail on the
 old store and pass on the new; `MemoryGraphStoreContract` runs unchanged against Postgres. The Docker-up `verify` at
-`a4f61d83` passed without the Postgres skip.
+`27ab0970` passed without the Postgres skip.
 
-**Introduced by.** `9f74880f` (2026-08-29) and `28024014` (2026-08-29), which batched the calls and kept the commits, as for
+**Introduced by.** `0361046a` (2026-08-29) and `09f8bd28` (2026-08-29), which batched the calls and kept the commits, as for
 the SQLite store.
 
 ## 2026-10-28 — the chatty-child ceiling tests spent node's cold start from a real 2 s `maxDuration`
@@ -1540,7 +1540,7 @@ message names the 2 s window.
 `Assert.True()` failure on the buffered, "No exception was thrown" on the streamed), and pass with it restored. Twenty full
 `test` runs, one after another with `LYNTAI_ALLOW_POSTGRES_SKIP=1`, are in the commit message.
 
-**Introduced by.** `f33669da` (2026-07-23) for the buffered test and `7af5fe02` (2026-07-27) for the streamed one.
+**Introduced by.** `730eb56b` (2026-07-23) for the buffered test and `4e6c79a4` (2026-07-27) for the streamed one.
 
 ## 2026-10-28 — the bridge's stream-timeout test measured the machine: a 150 ms scheduling stall read as silence
 
@@ -1564,7 +1564,7 @@ ignore their token, which a stall cannot turn into a pass or a fail.
 **Verify.** The test goes red with `"a"` for `"abcde"` when the clock is made to bound the whole stream (armed once, never
 stopped), and passes with it restored. Twenty full `test` runs, one after another, are in the commit message.
 
-**Introduced by.** `878e7f65` (2026-10-25), which added the test with real delays.
+**Introduced by.** `55c698b4` (2026-10-25), which added the test with real delays.
 
 ## 2026-10-28 — a SQLite vector search parsed every vector and payload in the collection: 1.5 s a query at 11,000
 
@@ -1592,7 +1592,7 @@ text is not a vector ranks last instead of failing the search. The buffer-reuse 
 others pin what must not move, and `VectorStoreContract` runs unchanged against both stores. Timing is in
 `docs/memory-measurements.md` §5, `corpus-cost-before-after`.
 
-**Introduced by.** `e97aeadc` (2026-07-18), the first semantic memory, which scored by sorting; `SqliteVectorStore`
+**Introduced by.** `dc3b1925` (2026-07-18), the first semantic memory, which scored by sorting; `SqliteVectorStore`
 kept the shape when it took its JSON column.
 
 ## 2026-10-28 — the SQLite graph store committed every edge and every touch on its own: a linked write cost six times an unlinked one <!-- keeps: the SQLite cause, fix and figures; only the Postgres sentence is superseded -->
@@ -1606,7 +1606,7 @@ linked write cost 57.7 ms against 8.6 ms unlinked.
 
 **Root cause.** `LinkManyAsync` and the touch statement ran one statement per edge or row on a connection with no
 transaction, and each autocommits. A write linking five neighbours symmetrically paid ten commits; a recall's
-write-back paid one per touched row and per edge. The batching of `9f74880f` and `28024014` had removed the repeated
+write-back paid one per touched row and per edge. The batching of `0361046a` and `09f8bd28` had removed the repeated
 connection opens and position reads and left the commits.
 
 **Fix.** `LinkManyAsync`, `LinkAsync` and the touches-and-edges half of `WriteBackAsync` each run in one transaction.
@@ -1619,7 +1619,7 @@ changed: the Docker daemon was down for this work, so the change could not be ru
 `docs/memory-measurements.md` §5, `corpus-cost-before-after`: the linked ingest (516 s to 210 s), the shipped graph recall
 (p50 517 ms to 268 ms), and the 3,000-entry case above.
 
-**Introduced by.** `9f74880f` (2026-08-29) and `28024014` (2026-08-29), which batched the calls and kept the commits.
+**Introduced by.** `0361046a` (2026-08-29) and `09f8bd28` (2026-08-29), which batched the calls and kept the commits.
 
 ## 2026-10-25 — a bridged backend had no provider timeout: a hung vendor held the call until the caller gave up
 
@@ -1645,7 +1645,7 @@ was built from `(req, ct)` delegates and received no `LyntaiOptions`, so nothing
 ran to its 10 s safety cancel) — plus `The_stream_timeout_is_an_INACTIVITY_clock_a_slow_but_alive_stream_finishes` and
 `The_callers_own_cancel_is_NOT_a_timeout_it_propagates`, which pin what must not change.
 
-**Introduced by.** `90877b09` (2026-09-15), D147's `AddBridgeProvider`, which shipped without a timeout.
+**Introduced by.** `07852930` (2026-09-15), D147's `AddBridgeProvider`, which shipped without a timeout.
 
 ## 2026-10-24 — a forget from ANOTHER engine instance still left a racing write's vector in the index
 
@@ -1669,7 +1669,7 @@ failing before the change: `A_forget_from_ANOTHER_instance_landing_mid_index_lea
 `A_write_from_ANOTHER_instance_indexed_while_a_forget_deletes_nodes_leaves_no_vector`,
 `A_forget_from_ANOTHER_instance_landing_mid_reindex_leaves_no_vector`.
 
-**Introduced by.** Not a regression: `baba9b25` (2026-09-27) closed the race for one instance and documented the
+**Introduced by.** Not a regression: `faee0381` (2026-09-27) closed the race for one instance and documented the
 multi-instance window as open.
 
 ## 2026-09-30 — a hosted one-shot claude call silently dropped its consumer's settings file
@@ -1697,7 +1697,7 @@ real tool host that reads the file handed at spawn
 (`Through_the_tool_host_the_spawn_applies_ONE_settings_file_holding_the_consumers_keys_and_the_allow_list`). The
 tenth, `A_hosted_call_with_no_settings_file_of_its_own_is_spawned_as_it_always_was`, pins the unchanged argv.
 
-**Introduced by.** `86292724` (2026-09-30), which gave the one-shot path its `SettingsPath` and emitted it beside the
+**Introduced by.** `1e122fa4` (2026-09-30), which gave the one-shot path its `SettingsPath` and emitted it beside the
 flags a tool host appends; before it the completion path carried no `--settings` of its own, so nothing collided.
 
 ## 2026-09-27 — a forget racing a graph write left the write's vector, and its full content, in the index
@@ -1733,9 +1733,9 @@ re-read), `…A_forget_arriving_while_a_write_indexes_waits_for_it_and_leaves_no
 its caller-cancel twin. Four mutations, each caught by exactly one test: the lock without the re-read, the re-read
 without the lock, a bare `catch (OperationCanceledException)`, and a catch that swallows every cancellation.
 
-**Introduced by.** Not a regression. `c458ace2` (2026-08-26) made both removal verbs clear the similarity index,
+**Introduced by.** Not a regression. `19bfbe00` (2026-08-26) made both removal verbs clear the similarity index,
 where before they cleared none of it, and left the write's upsert-then-index unguarded. The lock it needed arrived
-with `87c56be9` (2026-09-27).
+with `bfa5975e` (2026-09-27).
 
 ## 2026-09-26 — an XLM-R or MPNet ONNX export took a window two positions past its table
 
@@ -1756,7 +1756,7 @@ where HF's own truncation cuts; all-MiniLM-L6-v2 declares both 512.
 (514 → 512 and 8194 → 8192 failed before; the sentinel and the larger declaration pin that nothing widens), and
 `OnnxCrossEncoderLiveTests` against mmarco-mMiniLMv2, whose passages run past 512 tokens.
 
-**Introduced by.** Not a regression: `aaafd584` (2026-09-14) shipped the ONNX provider reading
+**Introduced by.** Not a regression: `a9754d91` (2026-09-14) shipped the ONNX provider reading
 `max_position_embeddings`, and every model it was measured on was BERT-family, where the two numbers agree.
 
 ## 2026-09-26 — llama.cpp's physical-batch refusal was a host fault, not an input too big
@@ -1777,7 +1777,7 @@ for its size also says.
 refusal that stays `Failed`), `HttpRerankTransportTests.An_input_past_the_physical_batch_is_CONTEXT_WINDOW_EXCEEDED_though_the_server_answers_500`
 and its `HttpVectorTransportTests` twin — each failed before.
 
-**Introduced by.** Not a regression: `6c45d051` (2026-09-24) taught the pattern llama.cpp's 400, and this
+**Introduced by.** Not a regression: `6dfc2b51` (2026-09-24) taught the pattern llama.cpp's 400, and this
 refusal was never matched.
 
 ## 2026-09-26 — a graph write reported `Annotation` when the shipped annotator never answered
@@ -1800,7 +1800,7 @@ and a throw, and the engine records nothing an unanswered annotation carries (**
 refused, and an unanswered annotation's subjects and grade left unrecorded — failed before (the member did
 not exist); the annotation contract's fail-open and own-timeout facts now assert `Answered` false.
 
-**Introduced by.** `9bb72aca` (2026-09-26), which added the flag and tested it only with a throwing annotator.
+**Introduced by.** `2908726a` (2026-09-26), which added the flag and tested it only with a throwing annotator.
 
 ## 2026-09-26 — a Chinese memory's derived headline showed only its leading date
 
@@ -1823,8 +1823,8 @@ and `LlmMemoryVerificationPolicyTests.Content_in_a_spaceless_script_is_cut_near_
 (CJK after a dated space, an astral character straddling the cap) failed before; `MemoryHeadlineTests` pins
 the edges no caller's text reaches.
 
-**Introduced by.** `e98e44c9` (2026-08-08), the graph engine's first commit, which cut at the last space;
-`511d884b` (2026-09-23) routed the judge's content through the same function (**D170**).
+**Introduced by.** `b8838ab6` (2026-08-08), the graph engine's first commit, which cut at the last space;
+`4e71c773` (2026-09-23) routed the judge's content through the same function (**D170**).
 
 ## 2026-09-26 — a bridge declaring `Vector` or `Score` registered, and no router ever selected it
 
@@ -1845,8 +1845,8 @@ warning was refused, since D153 already throws for the same mismatch.
 Image — each failed before), and the two tests that encoded the defect were inverted: the field-merge case
 now declares an image INPUT, a real declaration for a bridge.
 
-**Introduced by.** `90877b09` (2026-09-15), which added the bridge with the capability premise; the check it
-escaped arrived with `5c45c84c` (2026-09-18) and was never applied to it.
+**Introduced by.** `07852930` (2026-09-15), which added the bridge with the capability premise; the check it
+escaped arrived with `56040ef1` (2026-09-18) and was never applied to it.
 
 ## 2026-09-26 — the release run failed `test-devtools` with "the run reported NaN", on a tree green locally
 
@@ -1872,8 +1872,8 @@ released version and a surviving subsection passes on both sides) and "reports w
 too" (failed before). Replayed end to end: the fixed tree with `changelog --fix` applied, in a scratch worktree,
 passes `test-devtools` and every prose gate.
 
-**Introduced by.** `d4a9a2ae` (2026-09-24), which archived Part 284 and wrote the citation; the NaN half by
-`9a52ece8` (2026-08-17), which added the pin while the counts printed only on the green line.
+**Introduced by.** `b0f4f80d` (2026-09-24), which archived Part 284 and wrote the citation; the NaN half by
+`e83a4c0b` (2026-08-17), which added the pin while the counts printed only on the green line.
 
 ## 2026-09-25 — the `AddMemory()` chat never recalled anything it had said
 
@@ -1902,7 +1902,7 @@ store's own failure without failing the turn.
 `The_callers_cancellation_during_the_memory_write_propagates` and
 `A_stores_OWN_deadline_during_the_memory_write_leaves_the_turn_Ok` pin the cancellation split.
 
-**Introduced by.** `aaa1eb67` (2026-08-08), the one-line `AddMemory`: its composer read an engine while
+**Introduced by.** `fde5c0e1` (2026-08-08), the one-line `AddMemory`: its composer read an engine while
 `ChatOrchestrator` kept writing the two older stores, which agreed only while the engine sat on exactly those.
 
 ## 2026-09-25 — two SQL storage wirings in one container ran each other's stores over the wrong database
@@ -1981,7 +1981,7 @@ runs eight tokens over both backends and asserts one refusal and no spawn;
 `A_session_id_is_forwarded_as_the_resume_value` is the positive control, and
 `An_empty_token_starts_a_fresh_session` keeps the empty token's meaning.
 
-**Introduced by.** `212560c9` (2026-07-19), which added `ClaudeAgentSession` and its argument builder.
+**Introduced by.** `d84737f4` (2026-07-19), which added `ClaudeAgentSession` and its argument builder.
 
 ## 2026-09-25 — Postgres left two active prompt revisions when a save and a rollback raced
 
@@ -2003,7 +2003,7 @@ serialises a name's writers; the loser's `MAX(version)` then reads the winner's 
 and rollbacks and asserts exactly one active revision on every backend; its Postgres run,
 `PostgresStorageTests.PromptVersion_raced_rollbacks`, is the one that proves the fix, so it needs Docker up.
 
-**Introduced by.** `5adc547a` (2026-07-17), the Postgres prompt store as first written.
+**Introduced by.** `266cd183` (2026-07-17), the Postgres prompt store as first written.
 
 ## 2026-09-25 — pgvector failed a whole search over a vector of another dimension, and scored a zero vector NaN
 
@@ -2025,7 +2025,7 @@ query's, or either vector with a zero norm, scores 0. The order stays score desc
 `A_zero_vector_scores_zero_and_ranks_last` run on every backend; the Postgres run
 (`PostgresGovernanceStoreTests.Contract_other_dimension` and its zero-vector twin) is the one that proves the fix.
 
-**Introduced by.** `1f38ae52` (2026-07-18), the pgvector store.
+**Introduced by.** `6c6e5d80` (2026-07-18), the pgvector store.
 
 ## 2026-09-25 — the file store's atomic replace failed on a transient Windows refusal
 
@@ -2043,7 +2043,7 @@ in all — and a refusal that outlasts that is reported.
 **Verify.** The race fact passes on the file backend on every run. No fact provokes a refusal on demand, because
 the holder has to be another process.
 
-**Introduced by.** `500c4a74` (2026-09-23), the file-system backend.
+**Introduced by.** `bfbfb4e7` (2026-09-23), the file-system backend.
 
 ## 2026-09-25 — streamed Ollama tool calls on separate lines merged into one invalid call
 
@@ -2065,7 +2065,7 @@ takes a fresh slot, whatever index it carries, so slots never join across lines.
 and asserts both ids, names and argument objects; `Unnumbered_calls_on_two_lines_still_stream_as_two_calls` covers
 a build that sends no index at all.
 
-**Introduced by.** `e327ba67` (2026-08-17), which added streamed tool calls.
+**Introduced by.** `b94c9869` (2026-08-17), which added streamed tool calls.
 
 ## 2026-09-25 — a ComfyUI run that failed while executing polled as "still running" until the caller gave up
 
@@ -2093,7 +2093,7 @@ replays the measured entry, with a marker standing in for the paths, and asserts
 `A_run_that_succeeded_with_a_status_text_still_polls_as_succeeded` keeps the success path. All but the last failed
 before the change; making the poll ignore the status text fails three of them again.
 
-**Introduced by.** `a0efbe65` (2026-08-04), the commit that added the ComfyUI backend and read completion from
+**Introduced by.** `bae805e6` (2026-08-04), the commit that added the ComfyUI backend and read completion from
 `status.completed` alone.
 
 ## 2026-09-24 — an input over a reranker's window benched the host and switched verification off unseen
@@ -2121,8 +2121,8 @@ from a 400 body; `ScoringVerificationPolicyTests.A_failure_that_will_REPEAT_is_a
 pin the level, beside the existing `A_TRANSIENT_failure_stays_at_DEBUG_rather_than_crying_wolf_every_recall`.
 All four failed before the change and pass after it.
 
-**Introduced by.** `b827de01` (2026-09-18, D153 step 5), which made a failed rerank a classified verdict
-rather than a throw; the Debug-only judge line dates from `4199069c` (3.0). Neither caused the whole-call
+**Introduced by.** `60f5cbfe` (2026-09-18, D153 step 5), which made a failed rerank a classified verdict
+rather than a throw; the Debug-only judge line dates from `00a1c606` (3.0). Neither caused the whole-call
 rejection itself, which is the backend's — `HttpModelOptions.MaxInputChars` segments an over-long input instead
 (**D177**).
 
@@ -2152,7 +2152,7 @@ passes the class. `A_failed_similarity_search_still_indexes_the_vector` throws o
 attempted, and asserts the same two things; re-merging the embed and the search into one `try` fails it and the
 failed-embed fact (whose warning the merge removes), nothing else in the class, and restoring passes it.
 
-**Introduced by.** `6216c226` (2026-08-08), which added similarity enrichment with the embed, the search and the
+**Introduced by.** `36b515fa` (2026-08-08), which added similarity enrichment with the embed, the search and the
 loop all ahead of the index write in one `try`; every release since has carried it.
 
 ## 2026-09-24 — the file graph store reported a durable write as failed when its compaction was refused
@@ -2178,7 +2178,7 @@ one for compaction, one for the trim; both threw `UnauthorizedAccessException` b
 and removing the back-off fails the first. The append's cut has no test: a partial write needs the file system
 to accept some bytes and then fail, which no in-process obstacle produces deterministically.
 
-**Introduced by.** `618d9198` (the journal), `e3c7b116` (the store).
+**Introduced by.** `cb897a77` (the journal), `ae84b1e4` (the store).
 
 ## 2026-09-23 — the pre-release review: a person's broken file written over, and a line break D166 missed
 
@@ -2205,7 +2205,7 @@ loaded. A failed touch is logged and skipped. `MemoryLine` folds the four extra 
 forged heading), and a two-case judge theory — all 13 failed before the fix and pass after; 190 tests across
 the touched areas pass.
 
-**Introduced by.** `500c4a74` (the package), `a7305589` (D166's doc claim), `0ce6d8ea` (D170's fallback).
+**Introduced by.** `bfbfb4e7` (the package), `0d40c1a1` (D166's doc claim), `da7b1edc` (D170's fallback).
 
 ## 2026-09-23 — the next release's notes led with a Breaking section the CHANGELOG did not have
 
@@ -2230,7 +2230,7 @@ ways and a Breaking heading in an OLDER section that must not bleed into Unrelea
 the D166 commit under Fixes, drops the gate repair, and names the demotion on stderr.
 
 **Introduced by.** Not one commit: the `!` rule is from 2026-08-16's extraction, and it was right while no
-`!` commit had ever been misfiled. `a7305589` was the first.
+`!` commit had ever been misfiled. `0d40c1a1` was the first.
 
 ## 2026-09-23 — a Claude agent session announced "session started" once per thinking tick
 
@@ -2254,7 +2254,7 @@ two `thinking_tokens` lines and asserts ONE `SessionStarted`; it failed with thr
 `A_changed_session_id_is_announced_again` pins the other half. The adopter's own end-to-end check counts
 announcements through a stub emitting that exact sequence, so its guard becomes deletable once this ships.
 
-**Introduced by.** `3b89a17d` (2026-07-19), which wrote the reader against streams whose only `system` line
+**Introduced by.** `8d60de69` (2026-07-19), which wrote the reader against streams whose only `system` line
 was `init` — every fixture its tests fed was one.
 
 ## 2026-09-21 — every sweep's single-text embed crashed on a cast the D153 refactor left stale
@@ -2265,7 +2265,7 @@ was `init` — every fixture its tests fed was one.
 new `--corroborate` mode, and equally reachable from every existing single-text embed site in
 `memory-locomo`, `memory-decision` and the longmemeval cosine controls. The bench BUILDS clean.
 
-**Root cause.** **D153** step 4 (`5c45c84c`) moved `EmbedAsync` off `IModelProvider`; the bench's bridge
+**Root cause.** **D153** step 4 (`56040ef1`) moved `EmbedAsync` off `IModelProvider`; the bench's bridge
 extension was rewritten to cast to the new `IVectorProvider` — but the two bench doubles it is always
 called on (`SweepDoubles.OpenAiCompatibleVectorProvider`, `SweepDoubles.CachingVectorProvider`) still
 declared bare `IModelProvider`. An extension-method cast defers the break to runtime, the compiler stayed
@@ -2282,7 +2282,7 @@ double, run ONE sweep before recording it done.**
 cast before the fix and completed on both corpus variants after it (oracle 70/70, haystack 70/70 at
 34,242 turns per arm), through the same `BenchVectors.EmbedAsync` path the other sweeps use.
 
-**Introduced by.** `5c45c84c` (D153 step 4, 2026-09-18) — the refactor updated the bridge's cast but not
+**Introduced by.** `56040ef1` (D153 step 4, 2026-09-18) — the refactor updated the bridge's cast but not
 the doubles the bridge is cast ON, and every recorded sweep figure predates it.
 
 ## 2026-09-20 — `verify` reported the guards themselves failing on a tree where all 871 passed
@@ -2319,7 +2319,7 @@ colour-forcing environment, which is why it surfaced now rather than at the chan
 
 ## 2026-09-19 — the release pipeline failed `verify` on a tree that was green minutes earlier
 
-**Symptom.** Every gate green locally at `d1219c2d`, `consumer-smoke` green, `doctor` green — and the
+**Symptom.** Every gate green locally at `a4e4dd36`, `consumer-smoke` green, `doctor` green — and the
 release run failed at `check-samples`: *"CLAUDE.md says 'doc samples 61/61' — this run compiled 60"*. Every
 other gate in that run reported numbers identical to the local one (12 decision claims, 61 commands, 174
 options, 3983 baseline lines, 840 prose files), so it was the same tree, same code, one sample short.
@@ -2461,7 +2461,7 @@ it, and a host-registered chat-only backend still throws. The two arms of the re
 genuinely different code paths, and its doc says that if they ever read alike again, one of them is
 testing nothing. Full `verify` green with Docker up, 3821 / 3854 / 33.
 
-**Introduced by.** `355221d8` (D151), the same day — found by a review pass, not by a gate.
+**Introduced by.** `7d48884b` (D151), the same day — found by a review pass, not by a gate.
 
 ---
 
@@ -2528,7 +2528,7 @@ returns `true` under the old array, and the roster fact fails on the missing pub
 `devtools/scripts/__tests__/nuget-unlist.test.mjs`, including a positive control so an emptied array cannot
 pass. A live dry run then resolves all eight retired ids and reports `Planned: 0` with no error line.
 
-**Introduced by.** `888e0fde` (D145), 2026-09-15 — one commit after the header warning it broke.
+**Introduced by.** `4e8d4c00` (D145), 2026-09-15 — one commit after the header warning it broke.
 
 ---
 
@@ -2616,7 +2616,7 @@ what it read, a dynamic axis DEFERRED rather than rejected, and a theory asserti
 level is pinned by a pair — a `NotSupportedException` reaching Warning, with a transient failure asserted
 NOT to, so an implementation that warned about everything cannot pass.
 
-**Introduced by.** `c1a62871`, the commit that added the cross-encoder — the refusal and the fail-open
+**Introduced by.** `8a8d0a87`, the commit that added the cross-encoder — the refusal and the fail-open
 consumer arrived together, so no window existed in which it behaved differently.
 
 ---
@@ -2847,7 +2847,7 @@ baseline diffs are purely additive.
 control — *a judge that genuinely answers TIE is still judged* — without which an implementation reporting
 `Judged = false` for every `Tie` would pass everything else. Full `verify` green, 22/22 gates.
 
-**Introduced by.** `456047f` (judge calibration helpers, v0.4), which shipped the seam with a single output
+**Introduced by.** `dfefcbe` (judge calibration helpers, v0.4), which shipped the seam with a single output
 channel. Nothing regressed since; the defect is as old as the type.
 
 ---
@@ -2881,7 +2881,7 @@ and the 3.5-point reference is that file's own `partition − base` mean of −0
 fix and still shows the literal**: every other number in it stands, and only that one caveat line does not,
 which `docs/memory-measurements.md` §5 states where the figures are published.
 
-**Introduced by.** `01b9889` (2026-09-11, the paired bound for the verdict study), the same commit that
+**Introduced by.** `cd42982` (2026-09-11, the paired bound for the verdict study), the same commit that
 added the table the caveat describes.
 
 ---
@@ -2909,8 +2909,8 @@ accepts an optional `Func<DateTimeOffset>? clock`, so this is a one-line change 
 
 **Verify.** The subsequent full `verify` ran clean.
 
-**Introduced by.** `86ee606` (2026-08-04, GEN5 governance/telemetry), which built both tests on the real
-clock; fixed the same day `verify` first surfaced the flake, in `93689ca`.
+**Introduced by.** `33c4191` (2026-08-04, GEN5 governance/telemetry), which built both tests on the real
+clock; fixed the same day `verify` first surfaced the flake, in `2ca74d3`.
 
 ---
 
@@ -2999,7 +2999,7 @@ not. Census, run rather than assumed: `Lyntai.Core/Memory` holds 21 of these cat
 and **16** bare, <!-- count-ok: the census AS OF THIS FIX; the entry above closed the 16 --> the bare ones wrapping store work, an embedder, or a whole recall. Two remaining
 candidates are recorded in `TASKS.md` rather than swept, because a sweeping edit is what the filing warned
 against. **The guarded idiom was not new**: `SemanticMemory.cs:50` has carried it over an embedder since
-2026-07-18 (`8a2cde6`), so what this fixed was unevenness, not a missing technique.
+2026-07-18 (`7173a0e`), so what this fixed was unevenness, not a missing technique.
 
 ---
 
@@ -3015,7 +3015,7 @@ against. **The guarded idiom was not new**: `SemanticMemory.cs:50` has carried i
 > `RecallAsync` checks the token before the verifier is ever reached. It has since been rewritten to
 > discriminate, and mutation-tested.
 > <br>**DOES NOT KEEP — *"20 other sites"*, which is 19.** The census counts 21 in all, and one of the 20
-> (`SemanticMemory.cs:50`) already carried the filter, having done so since 2026-07-18 (`8a2cde6`).
+> (`SemanticMemory.cs:50`) already carried the filter, having done so since 2026-07-18 (`7173a0e`).
 > <br>**The open question at the foot is ANSWERED:** yes, the annotation seam had the same defect, in two
 > more places — and the remaining bare sites were swept by the newest entry, which found their "cancellation
 > semantics differ" premise was false.
@@ -3058,7 +3058,7 @@ records — so the crash had to be read out of the output file rather than the s
 
 **Root cause.** `EvidenceOracleVerifier` was constructed as
 `mine.ToDictionary(q => q.Text, q => q.Evidence.ToHashSet())` (introduced with the verdict arms in
-`47de408`), which assumes question text is unique within a conversation. It is not: **LoCoMo repeats 11 QA
+`b7492a3`), which assumes question text is unique within a conversation. It is not: **LoCoMo repeats 11 QA
 rows verbatim inside `conv-48`** — measured, not inferred — every one category 4, and every pair
 byte-identical in both evidence and gold. Text is nevertheless the only key available, because
 `MemoryVerificationRequest` carries the query and nothing else.
@@ -3143,7 +3143,7 @@ identifier occurred exactly once in the file, in the declaration. **The flag is 
 router that this backend consumes inputs, and the router acts on it by SELECTING this backend for
 input-carrying work. The submit path substitutes the prompt into the graph and posts it; there is no
 branch that could have consumed an input, because a ComfyUI init image is a node the caller authored and
-the platform cannot know which node that is. Introduced by `a0efbe6` (2026-08-04), the commit that added
+the platform cannot know which node that is. Introduced by `bae805e` (2026-08-04), the commit that added
 the backend — never a regression, wrong from the first line.
 
 `FalQueueProvider` had the same defect on its own side and fixed it, leaving the reasoning in a comment: <!-- drift-ok: the provider's name when this was recorded -->
@@ -3188,7 +3188,7 @@ keep-it half and break corrections. Confirmed failing on the unfixed tree before
 
 **Introduced by.** The graph store's first upsert; `headline` was written unconditionally since the column
 existed. Found the same day by grepping the grade and metadata fixes for the other places the distinction
-applies; fixed in `34c743d2`.
+applies; fixed in `bf6b4937`.
 
 ---
 
@@ -3330,7 +3330,7 @@ point of the split.
 every removal throws: a forget FAILS and leaves the nodes intact so the call is retryable (already correct),
 and a prune REPORTS its count rather than throwing (was red). `verify` 15/15, 3293 passed / 3314 total.
 
-**Introduced by.** `c458ace`, the entry below — found by reviewing what that commit documented and never
+**Introduced by.** `19bfbe0`, the entry below — found by reviewing what that commit documented and never
 tested, rather than by a consumer.
 
 ---
@@ -3383,7 +3383,7 @@ facts failing and the payload printed. Both later facts were mutation-checked: d
 kills `Pruning_with_no_vector_store_makes_no_extra_store_reads` and nothing else. Full suite with the
 Postgres leg live (Docker up, 21 skipped): **3272 passed / 3293 total**. `verify` 15/15.
 
-**Introduced by.** `e98e44c` (the graph engine, 2026-08-08) wrote the one-line `ForgetAsync`; `6216c22`
+**Introduced by.** `b8838ab` (the graph engine, 2026-08-08) wrote the one-line `ForgetAsync`; `36b515f`
 (similarity enrichment, same day) gave it something to leave behind. Neither commit was wrong on its own —
 the second added a projection the first's removal path could not know about, which is the shape.
 
@@ -4575,7 +4575,7 @@ attempt — a released section staying exempt, and the window not reaching acros
 reddens 1–4 tests. On the real repository the first run reported 3 stale passages: two fixed, one
 `drift-ok`-annotated (it names the policy as a mutation's value, never as a default).
 
-**Introduced.** The exemption in `6837ba3` (2026-08-08), with `check-docs` itself.
+**Introduced.** The exemption in `38455c6` (2026-08-08), with `check-docs` itself.
 
 ---
 
@@ -4611,8 +4611,8 @@ last assertion is the one that fails against the old behaviour). Twin in
 Adjacent regression cover added at the same time: the deletion branch itself still passes (a genuinely
 deleted tracked file is reported and does not block), so the fix did not simply disarm it.
 
-**Introduced.** `check-sensitive.mjs` in `55c079b` (2026-07-17, the original scaffolding);
-`check-docs.mjs` in `6837ba3` (2026-08-08). Latent in every run of both since.
+**Introduced.** `check-sensitive.mjs` in `ce73fce` (2026-07-17, the original scaffolding);
+`check-docs.mjs` in `38455c6` (2026-08-08). Latent in every run of both since.
 
 ---
 
@@ -4632,7 +4632,7 @@ needed.
 **Verification.** `check-packages.test.mjs` → "the API baseline file" and "returns 1 and prints every problem
 with its fix", both of which delete the only baseline and assert the *reported* problem.
 
-**Introduced.** `d9ab870` (2026-08-04), with the gate.
+**Introduced.** `283283f` (2026-08-04), with the gate.
 
 ---
 
@@ -4706,7 +4706,7 @@ index matched *something else* in scope: an exact fact sharing no trigram with t
 seeded. Ask about "restaurant" and a stored dietary constraint never reaches the prompt.
 
 **Root cause.** `SqliteMemoryGraphStore.SeedAsync`'s FTS branch (`src/Lyntai.Storage.Sqlite/SqliteMemoryGraphStore.cs`,
-introduced in `5756755` *feat(storage): persist graph memory on SQLite*) filtered its `MATCH` query on
+introduced in `8c6a5bd` *feat(storage): persist graph memory on SQLite*) filtered its `MATCH` query on
 `engine`/`task_key`/`scope` only. The `authoritative` parameter was bound into the query's parameter object
 but never referenced in the SQL. Worse, `if (hits.Count > 0) return hits;` returned as soon as the trigram
 index matched anything, before ever reaching the LIKE branch further down — which *does* carry the grade
@@ -4764,7 +4764,7 @@ user the CLI was missing or not on PATH. The right remedy was "log in again".
 stdout, classifying the stderr tail. The dialect's in-band `CliOutputEventKind.Failure` — which carries the
 backend's own message and is what makes the verdict actionable — was therefore never read on that path.
 
-The two halves arrived in the **same** commit, `58a5657` (*feat(cli): generic CLI provider engine + codex
+The two halves arrived in the **same** commit, `5142951` (*feat(cli): generic CLI provider engine + codex
 backend…*), which is why nothing looked wrong: the in-band failure vocabulary was added because codex reports
 a failed turn **at exit 0**, and that measured case works correctly. Nobody asked what should happen when a
 backend does *both*, and no test paired them. A consumer's measurement supplied the missing case.

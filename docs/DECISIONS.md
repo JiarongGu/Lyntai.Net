@@ -6450,7 +6450,7 @@ store.** No package is added, because none isolates a dependency (**D25**, **D27
 a package would give does not exist (**D19**, **D70**).
 
 The error policy adds no `ProviderVerdict` member: limit, access, transient and fatal map onto the existing
-ones and a field carries the rest, as `84a17f99` did for Codex's exhaustion sentence. Only the door's own
+ones and a field carries the rest, as `dd27ed95` did for Codex's exhaustion sentence. Only the door's own
 failure classifies, never the agent's prose. A recovery time is a fact the sentence states or it is unknown;
 a default cool-off is the host's option (`generic-library.md` rule 7). A retry is a decorator that is off
 unless registered, bounded, and resends a prompt only when it was never sent.
@@ -8639,7 +8639,7 @@ recall and its write-back is already a silent skip).
 
 **Why.** A host that resumes a conversation must tell "another process holds it" from every other refusal, and a typed member is the one place it can read that. The kind is not the place: `Transient` would invite the retry decorator to resend over a live writer, and `Limit` or `Access` say something false.
 
-**Rejected.** A new `AgentFailureKind` member (every exhaustive reading of the kind, the pool and the retry decorator among them, would change meaning for a distinction one field carries; the `84a17f99` reasoning). Reading the sentence (**D219**: only a field classifies).
+**Rejected.** A new `AgentFailureKind` member (every exhaustive reading of the kind, the pool and the retry decorator among them, would change meaning for a distinction one field carries; the `dd27ed95` reasoning). Reading the sentence (**D219**: only a field classifies).
 
 **Re-opens** when a second agent states a held conversation in another field, which is a second reader setting the same member, or when a host needs the writer's identity, which no record shows an agent stating.
 

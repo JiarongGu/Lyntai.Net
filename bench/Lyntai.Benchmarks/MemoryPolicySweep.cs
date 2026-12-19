@@ -343,7 +343,7 @@ internal static class MemoryPolicySweep
     private static EngineFacts ReadBack(int seed, string shapeLabel, string armLabel, GraphMemoryEngine engine)
     {
         var engineType = typeof(GraphMemoryEngine);
-        // the engine holds its age policies in its MemoryAgeResolver since they moved to their domain (a8c29f59)
+        // the engine holds its age policies in its MemoryAgeResolver since they moved to their domain (d39d10fa)
         var resolver = engineType.GetField("_age", NonPublicInstance)!.GetValue(engine)!;
         var agePolicies = (IReadOnlyList<IMemoryAgePolicy>)
             resolver.GetType().GetField("_policies", NonPublicInstance)!.GetValue(resolver)!;

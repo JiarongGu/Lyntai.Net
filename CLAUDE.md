@@ -13,7 +13,7 @@ decisions kept here.
 
 **The baseline a green run should match:** `8646 passed / 8738 total, 92 skipped` (every skip is a
 live-backend gate but two, the Unix folder-mode facts that skip on Windows), e2e 3/3, guard-script tests 1054/1054, doc samples 91/91 — MEASURED with Docker up at
-`cf671b35` (2026-12-20). No gate holds the xUnit trio (`docs/GATES.md` §Which numbers a gate holds), so:
+`6366cbb6` (2026-12-20). No gate holds the xUnit trio (`docs/GATES.md` §Which numbers a gate holds), so:
 
 - **Re-measure it by hand after `verify`, off that run's own output**, never from a diff, and re-attest the
   COMMIT with the figures whenever they move.

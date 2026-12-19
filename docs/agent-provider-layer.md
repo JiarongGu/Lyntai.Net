@@ -53,7 +53,7 @@ _The table is the tree as the proposal found it; every entry of its Missing colu
 | Contract | `IAgentSession` with a neutral `AgentSessionOptions`; Claude and Codex sessions keyed by id; adapter-local options; `CliProviderEngine`'s shared rules (D21); the honest-subset rule (D35) | a description of a provider (its doors and what each can do, with a source for each claim); a registry; a conformance suite; an ACP door |
 | Events | `AgentStreamEvent`: session start, text, thinking, tool call and result, live and final usage, one terminal event | a plan event; a usage reading that can say *unknown* (`UsageFinal` carries non-nullable counts, so a count a door never reports reads 0); a statement that the terminal event ends the TURN |
 | Accounts | nothing. The router cools a downed host by provider or by model; `ProviderKey` changes when a credential rotates; D20 says Lyntai drives a backend's maintenance and never owns its credentials | the account, the pool, a restriction with its recovery, usage readings, rotation |
-| Errors | `ProviderVerdict` and the one `ProviderVerdictClassifier`; commit `84a17f99` already took the Codex exhaustion sentence | transient apart from fatal (both are `Failed`); a reset or retry-not-before fact; a delivery disposition; a bounded retry for a session, which has no router to advance it |
+| Errors | `ProviderVerdict` and the one `ProviderVerdictClassifier`; commit `dd27ed95` already took the Codex exhaustion sentence | transient apart from fatal (both are `Failed`); a reset or retry-not-before fact; a delivery disposition; a bounded retry for a session, which has no router to advance it |
 | Context | an opaque, validated `ResumeToken`; a `SystemPrompt` whose position is the adapter's | a transcript, a brief and a hand-over decision |
 
 ## 4. Where it belongs
@@ -174,7 +174,7 @@ AgentFailure
   never do. A harness's own stderr may name an access failure and nothing else.
 - **It maps onto the existing taxonomy and adds no member to it**: limit to `RateLimited`, access to
   `AuthFailed` (or `NotConfigured` with no credentials), transient to `Failed`, fatal as the classifier says.
-  A new enum member would move the frozen surface for a distinction a field carries (the `84a17f99`
+  A new enum member would move the frozen surface for a distinction a field carries (the `dd27ed95`
   reasoning), and `Failed`'s routing action is already the right one for transient.
 - **A recovery is a fact the sentence states or it is `unknown`.** Lyntai never invents a deadline. A default
   cool-off for an unstated reset is the HOST's option (`generic-library.md` rule 7: two honest applications

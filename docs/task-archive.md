@@ -321,7 +321,7 @@ growth is the real case).
 ## Part 16 — Code-review follow-ups: close every deferred finding (2026-07-22)
 
 ✅ done 2026-07-22 — The workflow code review of Part 14/15 surfaced 10 findings; 4 confirmed bugs + the
-dedup landed in `f6fc301`. Per the user's "complete them all", the deferred/refuted rest were closed too:
+dedup landed in `794db98`. Per the user's "complete them all", the deferred/refuted rest were closed too:
 
 ## Part 17 — CLI runner: `StreamLinesAsync` stdin/stdout pipe deadlock on large prompts (2026-07-23)
 
@@ -1011,7 +1011,7 @@ touched: durable jobs, the secret vault, the generation backends and the MCP sur
 _Not from `TASKS.md` — asked as "what is left for 3.0, we want a good version with no unfinished dev work".
 Every gate was already green (`verify` 15/15, 3057/3078 with 21 skips and Docker up so the Postgres leg
 really ran, `consumer-smoke` clean, `decisions-index` current), so this pass is entirely about the class of
-defect no gate covers. **v2.5.0 needed exactly the same pass** (commit 7ebbd0e, "reconcile the
+defect no gate covers. **v2.5.0 needed exactly the same pass** (commit 5668163, "reconcile the
 state-describing docs with what actually shipped"), for the reason its own message gives: `check-docs` gates
 VOCABULARY, not ACCURACY, so a document that quietly stops being true survives everything._
 
@@ -3667,7 +3667,7 @@ derived from the input with an `Assert.NotEqual` control; the trap is in `pitfal
 
 - **MEASURE the sub-100 MB cross-encoder that now exists — and give the library a way to reach it.**
 
-**Outcome, reaching it: `AddOnnxCrossEncoder`** (`Lyntai.Providers.Onnx`, commit `c1a62871`) — an
+**Outcome, reaching it: `AddOnnxCrossEncoder`** (`Lyntai.Providers.Onnx`, commit `8a8d0a87`) — an
 `IModelProvider` producing `ProviderKinds.Score` over `[CLS] q [SEP] d [SEP]`. **It needed no new seam**,
 which is the reusable half: `AddMemoryScoringVerification` already selects on that kind (**D139**), so the
 bespoke `IMemoryVerificationPolicy` the item assumed was never required. A multi-label head is refused
@@ -3770,7 +3770,7 @@ generatively. In `pitfalls.md`; the figures above are from after the fix.
 
 ✅ closed 2026-09-15. `TASKS.md` Part 221, scheduled by the owner and run before anything else.
 
-- **Review `bfd49190..ca670dd4`, the whole 2026-09-15 line.**
+- **Review `15dcb839..af6ba5e6`, the whole 2026-09-15 line.**
 
 **Outcome: seven findings, all startable, filed as `TASKS.md` Part 222.** Two are defects of SILENCE rather
 than of logic — a loud refusal placed under a fail-open consumer (RV1), and a seam whose backend is chosen
@@ -4127,7 +4127,7 @@ the embedder — a blind renumber would have resolved, gone green, and sent ever
 it began as two loose ends that Part 237 named and the owner asked to close.
 
 **The attestation.** Part 237 refused to re-attest the baseline from a Docker-down run whose arithmetic
-reconciled perfectly. Docker up, `verify` green on all 24 gates: **3820 / 3853 / 33** at `a8819277`, +3 on
+reconciled perfectly. Docker up, `verify` green on all 24 gates: **3820 / 3853 / 33** at `121ca9d2`, +3 on
 the previous attestation (`DeclaredDeliveryIsBackedTests`), skip roster unmoved. **The withheld run is
 worth as much as the taken one** — it is the concrete case for why that line takes a measurement, and
 `CLAUDE.md` now carries it.
@@ -4221,7 +4221,7 @@ is REFUSED**: 24 of those entries carry an explicit old → new mapping and the 
 widenings that state their own compile-time consequence, so the Breaking section IS the migration path, on
 the standard **D149** used to untrack the last guide.
 
-**Baseline re-attested with Docker up**: `3820 / 3853 / 33` at `aae8cbcb`, unchanged across the session.
+**Baseline re-attested with Docker up**: `3820 / 3853 / 33` at `593aadce`, unchanged across the session.
 
 ## Part 243 — `check-decision-claims` widened over the band nothing re-checked
 
@@ -4926,7 +4926,7 @@ costs it (`docs/FIXES.md` 2026-09-24). The readiness probe was NOT built: it is
 two synchronous probes became one async `GetCapabilitiesAsync` answering for the backend the route will serve,
 with a router warning as its backstop, and the response cache keys on a route only when one exists. The rule,
 the rejected shapes and when each warning fires: **D176**; the upgrade: `CHANGELOG.md` §Unreleased. The FIRST
-build — a per-provider model map, `ModelOverrides` (commit e3d546df, never released) — was superseded the same
+build — a per-provider model map, `ModelOverrides` (commit d93cebb2, never released) — was superseded the same
 day: it fixed the wrong-model case but could not move the provider live. Pinned by `LiveModelRoutingTests`.
 
 - Scope a live model override to what it was written for — neither filed shape: the override became a route
@@ -4940,7 +4940,7 @@ llama.cpp's over-context rejection classifies `ContextWindowExceeded`, and a ver
 repeat logs at Warning (`docs/FIXES.md` 2026-09-24). An over-long input to a small-window backend can be
 SEGMENTED — one public `InputSegmentation` record on the HTTP, Ollama and ONNX providers, pieces combined by the
 best score or `VectorMath.WeightedMeanDirection`, every default the prior behaviour (**D177**). The first ruling
-was "segment, never cut", and an ONNX build forced it (14dc33d8, never released) before the owner made it a
+was "segment, never cut", and an ONNX build forced it (b6c9a042, never released) before the owner made it a
 configured capability. `rerank-screen` gained English and Chinese overlap traps and reads a decisive [0, 1] pair
 as probabilities (`.claude/knowledge/pitfalls.md`).
 
@@ -5783,7 +5783,7 @@ nothing a consumer sees, so no changelog line. **D214** records the choices.
 as of an instant, or history, applied to the gathered page. A supersession ends an entry without deleting,
 burying or reinforcing it, and nothing is inferred from text. Stores hold it through the optional
 `ITemporalMemoryGraphStore` (all four shipped stores, one additive migration per SQL backend); graph export
-uses format version 2 only for timed lines. An independent review's three findings landed in `05f1d8be`.
+uses format version 2 only for timed lines. An independent review's three findings landed in `ebc4a36e`.
 **D215** records the choices; `docs/memory.md` §Say when a fact held, and what it replaced the usage. Lane
 session, quest `#3b08b75bf2b7`, lanes `memory+storage`.
 
@@ -5802,7 +5802,7 @@ session, quest `#dc16098144ca`, lanes `inference+platform`.
 
 ## Part 374 — RV20: an LLM-extracted profile on valid time, measured and refused (2026-10-25)
 
-✅ done 2026-10-25 — **Outcome:** a refutation, by the rule registered before the first run (`62250b42`).
+✅ done 2026-10-25 — **Outcome:** a refutation, by the rule registered before the first run (`5c1d4041`).
 `memory-longmemeval --profile --haystack` scored a 4B-extracted profile on RV19's valid time beside the raw turns
 against raw memory with decay: no significant gain at the answer, and the same facts without valid time did as
 well. The binding failure is attribute identity — a revised value rarely landed under its predecessor's key.
@@ -5845,7 +5845,7 @@ hands VN2. Lane session, quest `#3a3744941b80`, lane `memory`; the storage fixes
 
 ## Part 381 — AG2: the agent event stream completed with a plan and a usage reading (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `e79c415c` (merged `f82058af`). The stream gains `PlanUpdated` (the agent's whole
+✅ done 2026-10-28 — **Outcome:** `06c41b43` (merged `472ff4be`). The stream gains `PlanUpdated` (the agent's whole
 plan as it now stands) and `UsageReading` (nullable counts, a unit, a scope of turn or cumulative, and the time the
 library read it), so a count a door never reports is unknown and not 0. Both CLI readers fold recorded captures into
 the same shape; `UsageLive` and `UsageFinal` are unchanged, and the baseline diff is additive only. Codex's
@@ -5857,7 +5857,7 @@ Lane session, lanes `platform` + `inference`.
 
 ## Part 382 — AG1: a failed agent turn says what failed, its kind, its restriction and its delivery (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `44c8d45b` (merged `6da869df`). `SessionEnded.Failure` is an `AgentFailure`: a kind
+✅ done 2026-10-28 — **Outcome:** `f5e685e8` (merged `76f11466`). `SessionEnded.Failure` is an `AgentFailure`: a kind
 (limit, access, transient, fatal), an optional restriction (cause, subject, recovery), a delivery (never sent, taken,
 uncertain) and what decided it. Each door reads its own failure fields before a sentence; the sentences stay in
 `ProviderVerdictClassifier`, and the kinds map onto the existing verdicts and add none. **A change a user sees:**
@@ -5869,7 +5869,7 @@ Lane session, lanes `platform` + `inference`.
 
 ## Part 383 — VN2: profile ownership, a projection over curated memory (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `e60b57a7` (merged `743ee9bc`). The comparison ran one scenario set on a projection
+✅ done 2026-10-28 — **Outcome:** `fa25f20b` (merged `45683f92`). The comparison ran one scenario set on a projection
 over curated memory and a claim ledger, over the SQLite and file stores, with the partial amendment and the
 second-authority cases **D220** added; the projection wins, recorded as **D224**. Both passed every deterministic
 scenario and read the real records exactly; they split on two writers correcting one claim (20 of 20 single winners
@@ -5881,7 +5881,7 @@ the measurements `docs/memory-measurements.md` §5. It opened RV27 and RV28. Lan
 
 ## Part 384 — AG3: the provider description, registry and conformance theory (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `b6ad51ec` (merged `00812737`). `AgentProviderDescriptor`, `IAgentProvider`,
+✅ done 2026-10-28 — **Outcome:** `c6465f22` (merged `2905f3d1`). `AgentProviderDescriptor`, `IAgentProvider`,
 `AgentProviderRegistry` (an unknown id throws and names what exists), an `AgentProvider` wrapper that refuses an
 `Unsupported` option before a spawn, and `LyntaiBuilder.AddAgentProvider`. One theory holds every registered
 provider to every ability, an unmeasured one `Unknown`. **Readings the session left:** the keyed Codex session still
@@ -5894,7 +5894,7 @@ reading their failure in their own readers. Lane session, lanes `platform` + `in
 
 ## Part 385 — AG4: a bounded retry decorator (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `cacde2fa` (merged `c245bac4`). `RetryingAgentSession`, `AgentRetryOptions` and
+✅ done 2026-10-28 — **Outcome:** `2eee32f4` (merged `f11c8836`). `RetryingAgentSession`, `AgentRetryOptions` and
 `LyntaiBuilder.AddAgentRetry`, off unless registered. It retries AG1's `Transient` kind only, by its delivery: never
 sent resends, taken resumes with a continue word, uncertain is not retried. **The public defaults are now frozen
 (D70):** 2 retries, a 2 s first wait doubling to 30 s, no jitter, the continue word `continue`. Proof is under a fake
@@ -5904,7 +5904,7 @@ clock, with two mutations each turning a test red. Lane session, lane `platform`
 
 ## Part 386 — AG5: an account reaching a door (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `47103cf4` (merged `90d4c37a`). `AgentSessionOptions.Account` is an `AgentAccount`
+✅ done 2026-10-28 — **Outcome:** `61d6709b` (merged `9a4c5bcc`). `AgentSessionOptions.Account` is an `AgentAccount`
 (`Provider`, `Name`, `Home`: three strings and nothing that could carry a credential). Each CLI door maps it to its own
 configuration-home variable for that turn only (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), and the description states the new
 `accounts` ability with an `AgentAccountMapping`. Refused before any spawn: another provider's account, a door that
@@ -5920,7 +5920,7 @@ is `docs/guide.md` §CLI-agent session. Lane session, lane `inference`.
 
 ## Part 387 — RV27 Track A: the profile gate, 42 cases in 9 buckets (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `f917a4b4` and `ac36838c` (merged `f36b3265`). The cases, five projections with one
+✅ done 2026-10-28 — **Outcome:** `50a65bcd` and `3f111a53` (merged `c797d6ce`). The cases, five projections with one
 deliberate flaw each, and `node devtools/dev.mjs memory-profile` (no model; RV8 rows, metric `case-pass`, one arm per
 projection and bucket, paired by `bench-compare`) are in `tests/Lyntai.Tests/Memory/Prototype/`; `ProfileTrackATests`
 runs them in `verify`. Each broken projection fails the bucket it should and every bucket is failed by one. The gate
@@ -5940,7 +5940,7 @@ changed. Lane session, lane `memory`.
 
 ## Part 388 — AG7: a transcript and a brief that travel (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `c10306fc` (merged `3168873d`). In `Lyntai.Core`: `AgentTranscriptRecorder` and the
+✅ done 2026-10-28 — **Outcome:** `80980f5a` (merged `f4a7285c`). In `Lyntai.Core`: `AgentTranscriptRecorder` and the
 `RecordingAgentSession` decorator fold a turn into an `AgentTranscript`; `AgentBriefComposer.Brief` makes a bounded
 brief with no model, no memory engine and no clock (`Brief`, not `Compose`, which `check-api-vocabulary` retires on the
 frozen surface); `AgentHandover.Decide` resumes only for the same provider, door and account with a stated `resume`
@@ -5955,7 +5955,7 @@ DI-wrapped like `AddAgentRetry`, because a transcript belongs to one conversatio
 
 ## Part 389 — AG6: the account pool and its restriction reducer (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `03a17e96` (merged `0e04f314`). `AgentAccountPool` (`PickAsync` once per turn,
+✅ done 2026-10-28 — **Outcome:** `df3ccea4` (merged `c46edc67`). `AgentAccountPool` (`PickAsync` once per turn,
 `ReportAsync` with the turn's end), the pure `AgentPoolReducer`, `AgentPoolOptions`, `IAgentAccountPolicy` (an ordered
 walk ships; no second implementation) and `IAgentAllowanceSource`, with `AddAgentAccountPool`. A hold per scope and
 cause, every covering hold permitting; a failure holds its own restriction; a stated reset or a `ClearAsync(id,
@@ -5970,7 +5970,7 @@ door supplies an allowance today, found by `is` over the registered providers as
 
 ## Part 390 — RV28: the profile prototype passes Track A 42 of 42 (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `f84cc43d` (merged `39833655`). `ProfileOverCurated` on **D224**'s winner, still
+✅ done 2026-10-28 — **Outcome:** `656b3922` (merged `8a8c8190`). `ProfileOverCurated` on **D224**'s winner, still
 test-only under `tests/Lyntai.Tests/Memory/Prototype/` (no profile type in Core, **D218**), passes RV27's Track A 42 of
 42 on SQLite and files with no declared gap left: an import that finds a claim by id, so a value a field held twice
 comes back twice, and writers that agree on the lowest row as the survivor of one event. The replay case now counts
@@ -5987,7 +5987,7 @@ Lane session, lane `memory`.
 
 ## Part 391 — AG8: an ACP door and its stand-in (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `d26224e1` (merged `b522a04b`). `AddAcpAgentSession` registers an agent speaking
+✅ done 2026-10-28 — **Outcome:** `c96b88ce` (merged `fba0a677`). `AddAcpAgentSession` registers an agent speaking
 the Agent Client Protocol as its own keyed session and provider, one door `acp` (**D225**), through
 `IProcessRunner.ExchangeLinesAsync`, a live-stdin member added for it (**D226**). A turn is `initialize`, `session/new`
 and `session/prompt`; `session/resume` or `session/load` follows what the agent states; a permission request is
@@ -6003,7 +6003,7 @@ No claude or codex preset ships (`generic-library.md`). Lane session, lanes `inf
 
 ## Part 392 — AG9: an optional usage reading through the vendor's own server (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `8a9ebaf8` (merged `c49b131d`). `IAgentUsageSource.ReadAllowanceAsync` returns an
+✅ done 2026-10-28 — **Outcome:** `36965d2f` (merged `8dd6f245`). `IAgentUsageSource.ReadAllowanceAsync` returns an
 `AgentAllowanceReading` (windows with use, length and reset, a plan, a time, a derived `HasRoom`) or an unknown with a
 reason from `AgentAllowanceUnknown`; both CLI doors' providers are the source. Off unless `AddAgentUsageReading`;
 nothing in the library calls it, and a test pins that (**D222**). A read asks the binary `--version` with no home set
@@ -6019,7 +6019,7 @@ accounts, so it is no `IAgentAllowanceSource` either. Lane session, lanes `platf
 
 ## Part 393 — A binary vector column for the SQLite vector store (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `bd4bb887` (on master as `ebeb0fe8`, merged `54e6430e`). `M202610281422_VectorBlob` adds a
+✅ done 2026-10-28 — **Outcome:** `bd4bb887` (on master as `b4d1b0e9`, merged `ca5beb05`). `M202610281422_VectorBlob` adds a
 nullable `lyntai_vector.vector_blob` (little-endian floats) and fills it in C# a page at a time; a search scores the blob
 and a row with none is read from its text as before. SQLite only: the Postgres store keeps pgvector's column in a table it
 creates itself, so a fresh database applies 17 migrations on each (`.agents/knowledge/storage.md`). The JSON text is
@@ -6033,7 +6033,7 @@ storage.
 
 ## Part 394 — The keyword store's count cap sorts the whole scope on every write (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `76285665` (merged `1152dca4`). `MemoryEviction.CapEvictSql` keeps its signature and
+✅ done 2026-10-28 — **Outcome:** `070f73bd` (merged `0da78e51`). `MemoryEviction.CapEvictSql` keeps its signature and
 counts the scope, then deletes only the excess, so a scope at or under its cap computes zero and reads nothing; the
 survivors are `MemoryEviction.Survivors`' (`MemoryCapEvictionTests`, 400 random scopes). No migration, no default
 changed. `CountCap(int.MaxValue)` ingests 11,163 writes in 111 s against `Manual`'s 114 s in the same run (596 s before),
@@ -6047,7 +6047,7 @@ shared with `PostgresMemoryStore`: it stays open as a blocked item under `TASKS.
 
 ## Part 395 — The bridge's stream-timeout test fails under the parallel `verify` run (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `4e540af7` (on master as `964b1971`, merged `2932d85c`). The test measured the machine
+✅ done 2026-10-28 — **Outcome:** `4e540af7` (on master as `e1a0730f`, merged `1ac7db0e`). The test measured the machine
 (five real 100 ms delays under a real 250 ms window), and a first widening still failed once in twenty full runs because a
 stalled process starves the chunk's timer and the guard's alike. `InactivityClock` gains an internal constructor on a
 `TimeProvider`; `BridgeProvider` takes the container's when the application registered one, as `AgentAccountPool` does, and
@@ -6060,7 +6060,7 @@ the startable row left in `TASKS.md` Part 99. Lane inference.
 
 ## Part 396 — The `ProcessRunnerTests` chatty-child tests race node's cold start against a fixed real 2 s ceiling (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `bc42e79e` (merged `c2865883`). `ProcessRunner` gains an internal `CeilingClock` (system
+✅ done 2026-10-28 — **Outcome:** `0b8e904e` (merged `7341b75e`). `ProcessRunner` gains an internal `CeilingClock` (system
 time by default) that only the absolute `maxDuration` ceiling is armed on, in `RunAsync` and the streaming core; the
 inactivity window, the kill, the public surface and the defaults do not move. Both chatty-child tests drive that clock
 after the child has demonstrably spoken and assert no elapsed real time; they go red with the ceiling disabled, and twenty
@@ -6072,7 +6072,7 @@ Lane inference.
 
 ## Part 397 — Postgres graph store: one transaction for a batch of edges and touches (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `8586cd8a` (merged `a4f61d83`). `PostgresMemoryGraphStore` runs `LinkManyAsync`, `LinkAsync`,
+✅ done 2026-10-28 — **Outcome:** `1050405c` (merged `27ab0970`). `PostgresMemoryGraphStore` runs `LinkManyAsync`, `LinkAsync`,
 the public `TouchAsync` and a write-back's touches and edges as one transaction each, the review log outside it and last as
 `IMemoryGraphStore` requires, so a batch failing partway leaves none of its statements. Two new Postgres tests go red on the
 old store (`A_batch_of_edges_that_fails_partway_commits_none_of_them`,
@@ -6087,8 +6087,8 @@ commit: both closed afterwards, as `docs/task-archive.md` Parts 399 and 400. Lan
 ## Part 398 — The count cap's shared statement, run on Postgres (2026-10-28)
 
 ✅ done 2026-10-28 — **Outcome:** no code changed. With Docker up and `LYNTAI_ALLOW_POSTGRES_SKIP` unset, the full `verify` at
-`a4f61d83` ran `PostgresMemoryStoreContract`'s facts, the count cap's among them, against a real container: 6181 passed /
-6236 total, 55 skipped, none of them on the Postgres leg. `MemoryEviction.CapEvictSql` (`76285665`) therefore gives the same
+`27ab0970` ran `PostgresMemoryStoreContract`'s facts, the count cap's among them, against a real container: 6181 passed /
+6236 total, 55 skipped, none of them on the Postgres leg. `MemoryEviction.CapEvictSql` (`070f73bd`) therefore gives the same
 survivors on Postgres as `MemoryEviction.Survivors`, and needs no per-dialect copy (`storage.md`, D187). The
 `CountCap(int.MaxValue)` timing in Part 394 was measured on SQLite and is not claimed for Postgres. Lane storage.
 
@@ -6096,7 +6096,7 @@ survivors on Postgres as `MemoryEviction.Survivors`, and needs no per-dialect co
 
 ## Part 399 — The SQLite graph store's standalone `TouchAsync` as one transaction (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `246c684e` (merged `9231b278`). The public `SqliteMemoryGraphStore.TouchAsync` opens one
+✅ done 2026-10-28 — **Outcome:** `cdf6e542` (merged `9cfb58c4`). The public `SqliteMemoryGraphStore.TouchAsync` opens one
 transaction, runs the batch in it and commits once, as `LinkManyAsync`, `LinkAsync` and `WriteBackAsync` already did; the
 statement, the private overload and the public surface do not move.
 `SqliteMemoryGraphStoreTests.A_batch_of_touches_that_fails_partway_applies_none_of_them` failed on the old store and passes;
@@ -6107,11 +6107,11 @@ statement, the private overload and the public surface do not move.
 
 ## Part 400 — Concurrent write-backs and batches on Postgres do not deadlock (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `8dd1054f` (on master as `b2a029a0`, merged `d6e35c22`). The row said "a reading from review";
+✅ done 2026-10-28 — **Outcome:** `8dd1054f` (on master as `836cb0b3`, merged `d1df0e10`). The row said "a reading from review";
 it reproduced: two write-backs, and two `LinkManyAsync` batches, over the same 40 nodes in opposite orders deadlocked
 (`40P01`) at round 1 on the old store. `PostgresMemoryGraphStore` now writes touches by node id and edges by
 `from_id, to_id, kind` (a symmetric edge expanded before the sort, the sort stable), so the rows written do not change; two
-concurrent tests fail on the unordered store and pass, and a third pins the rows. The deadlock came in with `8586cd8a`
+concurrent tests fail on the unordered store and pass, and a third pins the rows. The deadlock came in with `1050405c`
 (Part 397), which is not yet released. Cause, fix and verification are `docs/FIXES.md` 2026-10-28 (the concurrent
 write-backs entry). Lane storage.
 
@@ -6119,7 +6119,7 @@ write-backs entry). Lane storage.
 
 ## Part 402 — The Automatic1111 and OpenAI-images backends measured against a local server (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `66413563` (merged `9aa5a87c`), the owner's request, not a backlog row. stable-diffusion.cpp's
+✅ done 2026-10-28 — **Outcome:** `b67f02de` (merged `63206b35`), the owner's request, not a backlog row. stable-diffusion.cpp's
 `sd-server` serves both APIs, and `Automatic1111LiveTests` (3, gated on `LYNTAI_A1111_URL`) and `OpenAiImageLiveTests` (3,
 gated on `LYNTAI_OPENAI_IMAGE_URL`) passed against it; no mapping was wrong, so no provider behaviour changed. The docs now
 say what was measured and that the server is neither the WebUI nor OpenAI (`docs/generation.md` §2): it ignores
@@ -6130,7 +6130,7 @@ two coincide. The six tests are six named skips in the baseline. **D69** is amen
 
 ## Part 403 — A newer local model on the GPU behind the live suites (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `21de4e6a` (on master as `94079b87`, merged `ea0c1336`). Z-Image-Turbo (Apache-2.0) renders
+✅ done 2026-10-28 — **Outcome:** `21de4e6a` (on master as `caf1e111`, merged `cfb45f97`). Z-Image-Turbo (Apache-2.0) renders
 through the provider as it is, behind one new live test, `ComfyUiLiveTests.A_real_current_image_model_renders_through_the_provider_cold_then_warm`,
 gated on `LYNTAI_COMFYUI_ZIMAGE_MODEL` and a named new skip in the baseline; no provider option was needed (37 to 44 s cold,
 7 to 14 s warm at 512², 8 steps, about 9.1 GB of VRAM). **Not proved, and why:** `LocalDiffusionProvider` and the `sd-server`
@@ -6142,7 +6142,7 @@ measurements and the engine's assert are `docs/generation.md` §2. Lane generati
 
 ## Part 404 — A checkpoint and LoRAs per request (2026-10-28)
 
-✅ done 2026-10-28 — **Outcome:** `88b82ad8` and `0f35d6a6` (on master as `6ff28e74` and `449b4f69`, merged `82e7efeb`). A
+✅ done 2026-10-28 — **Outcome:** `88b82ad8` and `0f35d6a6` (on master as `a03bc9b8` and `60ed098e`, merged `261a6614`). A
 `MediaRequest` names a checkpoint, LoRAs with weights, a negative prompt, a seed, steps, CFG, a sampler and a scheduler;
 each backend declares which it honours in `ProviderCapabilities.Parameters`, the router skips one that does not, and the
 three local backends refuse the rest before any call (`D231`). Proved live on the GPU: checkpoint switching on sd-cli (SD 1.5
@@ -6155,7 +6155,7 @@ so a direct call to one ignores a named checkpoint (`TASKS.md` Part 33). Lane ge
 
 ## Part 405 — The two stable-diffusion.cpp backends on Z-Image-Turbo (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `8ea8519e` (on master as `305e5df9`, merged `bb79fd75`). With the bf16 Qwen3-4B encoder the
+✅ done 2026-10-29 — **Outcome:** `8ea8519e` (on master as `bf999374`, merged `4bf7cc76`). With the bf16 Qwen3-4B encoder the
 owner installed, Z-Image-Turbo renders through `sd-cli` (`LocalDiffusionLiveTests.Z_Image_Turbo_renders_through_the_provider_with_the_bf16_encoder`)
 and through the `sd-server`'s Automatic1111 API (`Automatic1111LiveTests.Z_Image_Turbo_renders_through_the_server_cold_then_warm`),
 each a named new skip in the baseline; the fp8-mixed encoder is the one the engine aborts on. No provider option was added:
@@ -6169,7 +6169,7 @@ ComfyUI renders the same model in 37 to 44 s cold and 7 to 14 s warm (Part 403).
 
 ## Part 406 — fal's request path for a sub-path model (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `c49d0128` (merged `1dc57d52`). `FalOptions.RequestPaths` sets, per model as submitted,
+✅ done 2026-10-29 — **Outcome:** `693cd708` (merged `efdff302`). `FalOptions.RequestPaths` sets, per model as submitted,
 the path a sub-path model is polled, fetched and cancelled under; a model not listed keeps the owner-and-app default, pinned
 byte for byte for two-, three-, four- and one-segment models. It is a setting, not read from the submit answer: a resumed job
 holds only `"{model}#{requestId}"` and no run has shown `status_url`, `response_url` or `cancel_url` (`docs/DECISIONS.md`
@@ -6181,7 +6181,7 @@ lost none. Lane generation.
 
 ## Part 407 — `MediaRequest.Options` values reach fal as strings (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `b48c6bd0` (merged `1dc57d52`). `FalOptions.JsonFields` names the `Options` keys sent to fal
+✅ done 2026-10-29 — **Outcome:** `b8a73421` (merged `efdff302`). `FalOptions.JsonFields` names the `Options` keys sent to fal
 as raw JSON, so an object- or array-valued field can be sent; every other option is still a string and the type of
 `MediaRequest.Options` is unchanged. A listed key whose value is not valid JSON is refused as `Unsupported` before any call,
 naming the key. A name list was chosen over a marker prefix inside the value (`docs/DECISIONS.md` D232). **No object-valued
@@ -6192,7 +6192,7 @@ generation.
 
 ## Part 408 — A hosted backend refuses a media parameter it does not declare (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `7a8fb56d` (merged `1dc57d52`). `OpenAiImageProvider`, `FalProvider` and `PiperProvider`
+✅ done 2026-10-29 — **Outcome:** `3e282530` (merged `efdff302`). `OpenAiImageProvider`, `FalProvider` and `PiperProvider`
 answer `Unsupported` before any call to a request naming a parameter they do not declare, through the `ParameterRefusal` the
 three local backends use, so a direct caller no longer gets a plausible image that ignored the checkpoint (`docs/DECISIONS.md`
 D231). A contract fact, `GenerationProviderContract.A_handed_parameter_is_honoured_or_refused`, runs over all six shipped
@@ -6204,7 +6204,7 @@ generation.
 
 ## Part 409 — `SqliteCuratedMemoryStoreTests.Dedup_race` disposes a connection another caller is still using (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `3d9f0b14` (on master as `a98330c4`, merged `9909d889`). **The item's reading, that a pooled handle
+✅ done 2026-10-29 — **Outcome:** `3d9f0b14` (on master as `7ef24b5e`, merged `49fcd479`). **The item's reading, that a pooled handle
 returns inside a transaction, is REFUTED:** a probe forcing five failures inside a transaction left every handle clean. The cause
 is `Microsoft.Data.Sqlite`'s pool, which can hand one handle to two concurrent renters while it grows, and that one race yields all
 three recorded failures (the disposed `SQLitePCL.sqlite3` and the two `cannot start a transaction within a transaction`).
@@ -6214,14 +6214,14 @@ and the trap `.agents/knowledge/pitfalls.md` §Storage. **Limit:** a rent from o
 is not covered. **Open, and the owner's:** whether to report the race to the driver's maintainers; nothing was filed. **The other
 `TASKS.md` Part 99 watch items are not this race**, and each now says why. Lane storage.
 <br>**2026-10-29, later:** the race is dotnet/efcore#39008, already reported and fixed upstream in 10.0.13, so it is **not to be
-reported**, which closes the open question above. `b78224e9` (on master as `7b468a1e`, merged `2c87cab0`) moves
+reported**, which closes the open question above. `b78224e9` (on master as `4130e37a`, merged `fb96a9b9`) moves
 `Microsoft.Data.Sqlite` to 10.0.14; the factory's rent lock is kept, with its evidence in `docs/FIXES.md`.
 
 - `SqliteCuratedMemoryStoreTests.Dedup_race` disposes a connection another caller is still using
 
 ## Part 410 — GEN-VERIFY-FAL: fal's queue measured past its door, on an image model (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `2ec106c1` (merged `ded642e0`). The first run (2026-10-28) stopped at the door: two submits
+✅ done 2026-10-29 — **Outcome:** `0a249e0e` (merged `f69cf06f`). The first run (2026-10-28) stopped at the door: two submits
 under `Key` auth, both refused `403` for an exhausted balance, so only the host, the auth scheme and the refusal's body shape
 were measured. **The second run, on a funded account, used 3 of its 4 allowed submits:** a render of `fal-ai/flux/schnell` at
 512x512 (about US$0.003 by fal's list price; fal reports no cost, so no billed figure exists), a request whose input cannot be
@@ -6239,7 +6239,7 @@ route. The run and its answers are `docs/generation.md` §3; the decisions it to
 
 ## Part 411 — The example image-workflow pipeline (2026-10-29)
 
-✅ done 2026-10-29 — **Outcome:** `9b270b06` (on master as `14cc1edd`, merged `f7d04875`). `samples/Lyntai.ImagePipeline` drives
+✅ done 2026-10-29 — **Outcome:** `9b270b06` (on master as `7a58b11c`, merged `e991d9fd`). `samples/Lyntai.ImagePipeline` drives
 `ComfyUiProvider` through five API-format templates (setup, variation, compose from style, subject and pose references,
 inpaint, upscale) of **D230**; every step writes a recipe and a replay compares decoded pixels, because ComfyUI's PNG embeds the
 run's own workflow text, so bytes differ and pixels do not (the compose replay was identical in every run). **No library
@@ -6639,7 +6639,7 @@ SOURCE-DERIVED and a capture of the real answer should replace them. Proof: `Age
 (`StreamRules`, with each door's wire as one `DoorScript`): one terminal with the first standing, a failed terminal typed where the door states `typed-failures`, delivery `NeverSent` / `Taken` / `Uncertain` by what the turn had shown, a
 tool's limit sentence never read as the turn's, and a cancel that ends in no terminal. A provider with no script fails rather than passes, and a host's own provider is held by registering it and adding its script, with no rule edited.
 Proof: `DialectStandIn` has a wire of its own and one plantable flaw per rule (`StandInFlaw`), each shown failing its case while the flawless stand-in passes under an id the registry never saw. The captures are SOURCE-DERIVED from the
-lines the doors' own tests pin. Landed in `08b41270`; the row stayed open in `TASKS.md` until this move. Nothing shipped in `src/`, so no baseline moved. Lanes `platform` + `tools`.
+lines the doors' own tests pin. Landed in `91547b8b`; the row stayed open in `TASKS.md` until this move. Nothing shipped in `src/`, so no baseline moved. Lanes `platform` + `tools`.
 
 - AG16 — the event-stream rules, held by one theory
 
@@ -7306,13 +7306,13 @@ Daoris measured plain files against Lyntai's memory as the home of a repository'
 ✅ done 2026-11-29 — **Outcome:** an adopter's five requests, all built and now verified. R5 releases the SQLite file when the
 store is disposed (`docs/FIXES.md`, 2026-11-28); R1 and R2 let an engine choose its seed channels (**D381**); R3 carries the value a
 channel ranked by on its rank (**D382**); R4 reaches a long CJK cue to its end (**D383**). The full `verify` that closes them ran at
-`e4f81f8d` with Part 540 on top. The adopter's numbers are theirs and were not re-run here.
+`53392376` with Part 540 on top. The adopter's numbers are theirs and were not re-run here.
 
 - Run the full `verify` over R1 to R5, re-attest the baseline in `CLAUDE.md`, then archive this Part.
 
 ## Part 540 — one store read through lenses: the build (2026-11-29)
 
-✅ done 2026-11-29 — **Outcome:** built on branch `memory-lenses` and verified there (full `verify` green at `e4f81f8d`, the baseline
+✅ done 2026-11-29 — **Outcome:** built on branch `memory-lenses` and verified there (full `verify` green at `53392376`, the baseline
 `CLAUDE.md` now attests). One write feeds two lenses, `lookup` and `wander`; every layer is a replaceable seam — typed edge kinds,
 traversal, reach on walked items, one expansion record, plural linking policies with sequence, thread and declared links,
 re-linking — plus four default-off options and the tools and composer on lenses. A fresh whole-branch review found five Important
