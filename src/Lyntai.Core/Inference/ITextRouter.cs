@@ -8,7 +8,7 @@ namespace Lyntai.Inference;
 /// Unsupported — a capability/transport gap, surfaced with no host penalty since another candidate has
 /// the same limitation, but kept a distinct verdict so telemetry doesn't read it as a policy refusal.
 /// Streaming never falls back after the first content token; dead hosts are skipped for a cooldown
-/// window. A candidate whose backend produces no text (an embedder, a reranker, a media backend) is never
+/// window. A candidate whose backend produces no text (an embedder, a reranker) is never
 /// called, nor is one on a door its <see cref="ProviderCapabilities.Operations"/> do not declare (a Complete-only
 /// backend is never asked to stream); when every candidate is skipped for such a capability gap the reply is
 /// Unsupported, naming them.</summary>

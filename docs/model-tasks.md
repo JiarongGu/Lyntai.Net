@@ -27,7 +27,7 @@ does and does not cover, and a blank means *not yet shown to fit the budget*, ne
 | **score-a-pair** (cross-encoder) | how relevant is this document to this query | `ScoringVerificationOptions` | per candidate | option (provider id) | **yes — §3** |
 | **score-a-pair** (generative) | grade this output against this input, 0..1 | `LlmScorerBase`, and `RelevancyScorer` under it | per evaluation, per scorer | composition root | no |
 | **classify** | is this fact durable enough to keep verbatim | `LlmAnnotationOptions.SuggestGrade`, off by default | per WRITE, when on | option | no |
-| **affordance** | given these tools, what do you want | `AddMemoryTools`, `AddGenerationTools`, an MCP-hosted toolset | per model tool call, unbounded by this library | no | **yes — §3.1** |
+| **affordance** | given these tools, what do you want | `AddMemoryTools`, an MCP-hosted toolset | per model tool call, unbounded by this library | no | **yes — §3.1** |
 | **embed** | place this text in a vector space | `ProviderKinds.Vector` | per WRITE **and** per RECALL | graph engine only: a provider id | **yes — §3.3** |
 | **repair** | re-emit that, as JSON this time | the shared JSON completion helper | at most once per call, under three seams | inherited | no |
 | **delegate a run** | here is a task, do it | `IAgentSession` | per session, model-driven | n/a — you pick a CLI | out of scope |
@@ -45,11 +45,9 @@ space in §4 is not fixed** — a shape can move into it. *Delegate a run* hands
 running its own loop out of process, so **the budget, rate-limit and cache advice in this document does not
 reach it**, and the size question is a choice of CLI rather than of a weight file.
 
-**Producing an artifact — an image, a video, a spoken line — is a different currency and is deliberately
-absent.** Those backends have no prompt contract this library authors, no parse, and no quality measurement
-anywhere in this repository: what was measured about them is that their WIRES answer as documented
-(`docs/task-archive.md` Parts 261–262, 264, 266), which says nothing about the artifact that comes back.
-Treat nothing here as transferring to them.
+**Producing an artifact — an image, a video, a spoken line — is not a task this library has a seam for**
+(**D422**): an agent reaches it through a tool, so it is one more row of the *affordance* shape. Nothing here says
+how good such an artifact is.
 
 ## 2. Bound the INPUT before buying a bigger model — and the three cases are not one rule
 
@@ -479,8 +477,6 @@ naive design hands to a model and this one does not.
   library does not.
 - **Routing** — which provider serves a call, and what to do when one fails — walks the caller's declared
   order and answers each failure from a table. **A model is never consulted about which model to use.**
-- **Chaining a generation pipeline** refuses to guess: one artifact chains because it is the only
-  candidate, while zero or several are a refusal rather than a model call.
 - **Two of the three shipped scorers are deterministic** and declare it, and the judge-agreement instrument
   is pure arithmetic — a way to calibrate a judge rather than a second judge.
 

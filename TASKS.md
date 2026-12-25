@@ -15,24 +15,31 @@ LLM-ops layer (prompt registry, scoring, traces, memory). `AddLyntai(...)` and g
 
 <!-- open-items:begin — GENERATED. Edit the per-item `item:` markers, never this table. -->
 
-## Open items — 11 across 9 Parts: 4 startable, 6 blocked, 1 watch
+## Open items — 18 across 11 Parts: 12 startable, 5 blocked, 1 watch
 
 _Generated from the per-item `<!-- item: … -->` markers by `node devtools/dev.mjs check-backlog --write`._
 _Edit a marker, never this table — `verify` fails the moment the two disagree._
 
 | line | Part | item | state | waiting on |
 | ---: | ---: | --- | --- | --- |
-| 112 | 33 | GEN-VERIFY-FAL, the last line — the Hugging Face route | blocked · env | an hf_ token for the router route; re-checked 2026-11-15, none on this mach… |
-| 153 | 75 | Decide what an aggregator's in-band `code` means | blocked · env+data | two or three real aggregators to measure an in-band code against; re-checke… |
-| 180 | 99 | `verify`'s test step intermittently fails EXACTLY 9 tests, and once aborted… | watch · data | the same nine tests to recur — the fix is unconfirmed as the cure, and a gr… |
-| 258 | 417 | MC8 — run the wrong-end instrument on an adjudicated corpus, with a bar wri… | blocked · decision+data | two reviewers' independent labels on a sample of the pairs, and a bar a per… |
-| 281 | 481 | A rejected limit is never cleared inside a turn | blocked · data | a capture of the CLI sending a rejected rate_limit_event and then an allowe… |
-| 292 | 485 | How long a quiet Codex step runs is unmeasured | blocked · env | a `codex exec --json` allowed to run a command: re-checked 2026-11-15, the … |
-| 303 | 518 | AG50 — a kept run on `codex-acp` and dsh (A-LQ19) | blocked · data | dsh: Daoris recording the frames of a dsh sitting it launches with its own … |
-| 305 | 518 | AG53 — the replay echo that would tell a word folded into a running CLI tur… | startable |  |
-| 317 | 538 | Measure the engine's own read before and after | startable |  |
-| 320 | 538 | Measure each default-off option on and off | startable |  |
-| 329 | 541 | D4: an instrument for the divergent read | startable |  |
+| 104 | 75 | Decide what an aggregator's in-band `code` means | blocked · env+data | two or three real aggregators to measure an in-band code against; re-checke… |
+| 131 | 99 | `verify`'s test step intermittently fails EXACTLY 9 tests, and once aborted… | watch · data | the same nine tests to recur — the fix is unconfirmed as the cure, and a gr… |
+| 212 | 417 | MC8 — run the wrong-end instrument on an adjudicated corpus, with a bar wri… | blocked · decision+data | two reviewers' independent labels on a sample of the pairs, and a bar a per… |
+| 235 | 481 | A rejected limit is never cleared inside a turn | blocked · data | a capture of the CLI sending a rejected rate_limit_event and then an allowe… |
+| 246 | 485 | How long a quiet Codex step runs is unmeasured | blocked · env | a `codex exec --json` allowed to run a command: re-checked 2026-11-15, the … |
+| 257 | 518 | AG50 — a kept run on `codex-acp` and dsh (A-LQ19) | blocked · data | dsh: Daoris recording the frames of a dsh sitting it launches with its own … |
+| 259 | 518 | AG53 — the replay echo that would tell a word folded into a running CLI tur… | startable |  |
+| 271 | 538 | Measure the engine's own read before and after | startable |  |
+| 277 | 538 | Measure each default-off option on and off | startable |  |
+| 288 | 541 | D4: an instrument for the divergent read | startable |  |
+| 301 | 560 | One agent session, from start to close | startable |  |
+| 303 | 560 | Memory across a restart, whole | startable |  |
+| 306 | 560 | The two together, across a crash | startable |  |
+| 310 | 560 | A change of agent, whole | startable |  |
+| 317 | 560 | More requests while an agent is at work | startable |  |
+| 321 | 560 | The embedded assistant in an application nobody here knows, from packages a… | startable |  |
+| 328 | 561 | Import an earlier version's database into a new one | startable |  |
+| 338 | 559 | Compare what a new agent gets right with each of five hand-overs | startable |  |
 
 <!-- open-items:end -->
 
@@ -80,65 +87,9 @@ then regrew a 19-line one in its place. **A rule that keeps being violated is a 
 the handovers describe Parts 143–176, which is where they live._
 
 **BLOCKED IS PER ITEM, never per Part** — which is why the state lives on the checkbox rather than in a
-roster of Parts. Part 33 was once marked blocked in full while two startable pieces sat inside it (they
-closed as **D67** and **D68**). A blocked item names its blocker's KIND as well — `tree`/`env`/`decision`/
-`data` — because each is refuted by looking somewhere different, and the rest of that discipline is
-`task-lifecycle.md`'s. `watch` and `decision-only` exist because a checkbox can express neither, and both
+roster of Parts. A blocked item names its blocker's KIND as well — `tree`/`env`/`decision`/`data` — because
+each is refuted by looking somewhere different, and the rest of that discipline is `task-lifecycle.md`'s. `watch` and `decision-only` exist because a checkbox can express neither, and both
 were being counted as startable work.
-
-## Part 33 — generation platform: remaining backends + composition
-
-_Part 32 (MED1: the generation platform + the 2.0.1 package restructure) landed 2026-08-04 — see
-`docs/task-archive.md` Part 32, `docs/DECISIONS.md` D24/D25, and the plans of record
-`local/superpowers/plans/2026-08-04-generation-platform-plan.md` +
-`local/superpowers/plans/2026-08-04-restructure-2.0.1-plan.md`. Its Plans 3–7 have
-all closed (`docs/task-archive.md` Parts 33, 126, 261, 262, 264, 266 and 291), leaving fal's wire alone below.
-<br>**Nothing below EXECUTES from that plan any more, which is why it left `docs/` (D149).** Its Plan 6
-still names a streaming interface **D127** deleted and its Plan 7 predates the 2026-08-30 3D survey and
-GEN7a shipping, so the one item body below is the current framing and the plan is the record of how the
-core was built._
-
-_GEN3 (local `sd-cli`), GEN4 (durable renders + the fal.ai queue backend), GEN6's tool/MCP bridge half and
-GEN5 (governance + telemetry parity) all landed 2026-08-04 — see `docs/task-archive.md` Part 33._
-
-_**What remains unmeasured: two lines of fal's wire, and they alone need a vendor.** `sd-cli` left this list on
-2026-09-19 (argv + clamp measured against a real engine, correcting the retired `img2img` mode value —
-`docs/task-archive.md` Part 261), and ComfyUI followed the same day IN FULL: the HTTP surface over an image
-graph (Part 262), then a video-producing workflow (Part 264) — which needed no video MODEL, because the
-provider only ever reads the history document, and a core-node MP4 measures that document's video shape.
-The fal-first naming that once hid ComfyUI inside this list is recorded in
-`.agents/knowledge/pitfalls.md`._
-
-- [ ] **GEN-VERIFY-FAL, the last line — the Hugging Face route**, so it is <!-- item: state=blocked kind=env needs="an hf_ token for the router route; re-checked 2026-11-15, none on this machine and the owner keeps it blocked" -->
-  confirmed and its docs say "measured", or is corrected. Three funded runs and a billing read measured the rest of
-  `FalProvider`'s defaults (`docs/task-archive.md` Parts 410, 413 and 414). **Left:** the Hugging Face route
-  (`docs/generation.md` §3), which needs an `hf_` token.
-  <br>**A YES** deletes the route's "nobody has run it" note from `docs/generation.md` §3; **a NO** corrects the mapping or
-  the default. Run `FalLiveTests` with `FAL_KEY` on purpose, never in `verify`, under a spend bound the owner sets first; the
-  tests skip, naming the balance, when the account has none.
-
-  _**This is fal's OWN wire format and nothing else.** It is not the generation platform's verification
-  story and must not be treated as one — `sd-cli` and ComfyUI, once bundled with it, were measured without a
-  vendor (the note above), and the video DELIVERY path is reachable through ComfyUI. Filed narrowly on
-  purpose, because the old bundled item let "we are waiting on fal" stand in for "the platform is unverified"._
-
-  _**The BLOCKING half is gone (2026-08-16, `docs/DECISIONS.md` D69) — what is left is confirmation, not
-  repair.** Every mapping the docs name is now a host option: fal's status vocabulary and cost fields.
-  So an adopting
-  application that discovers the real wire format fixes it in `appsettings.json` and keeps going — it no
-  longer waits on a Lyntai release, which is what made this item block anything. Reframed deliberately: the
-  old wording made a third party's availability a precondition for this backlog being clean, and the library
-  cannot promise to have called every vendor._
-
-  _**What a real run is still for**, stated so this is not read as closed: a STRUCTURAL difference — a status
-  that is not a string field at all, a history document shaped differently — is not fixable by a per-field
-  option. The residual risk is a shape, not a spelling, and the second run found one: a failed request that
-  polls `COMPLETED` and fails at the result fetch. The third found none: a cancel landing as `COMPLETED` plus
-  `error` fits `ErrorField`._
-
-> Add new tasks here as checklist items with an `id` and a short `file:line` where known. Group related
-> tasks under a `## Part N — <theme>` heading. Move an item to the archive when it lands — don't leave a
-> `[x]` here.
 
 ---
 
@@ -245,6 +196,9 @@ there is nothing here to code: what remains is evidence only recurrence can supp
   `AcpPermissionApproverTests.A_request_nobody_answers_is_refused_inside_the_window_and_a_late_answer_is_dropped` ended `Timeout`
   where `Ok` was expected, under a `verify` whose change touched only SQLite storage; its class passed 3/3 standalone right after.
   Its turn has a 4 s inactivity window and the agent half of it to act on the refusal, so its own timing is the first suspect.
+  <br>**2026-12-23: one of the nine REPRODUCED, and a second cause fixed** (`docs/FIXES.md`):
+  `AddClaudeCliProviderTests.Registered_provider_serves_through_the_router_by_id` failed in 4 of 21 runs of the Claude test classes, outside `verify`. The lookup read `where.exe`'s answer on a pool thread under a 2 s bound, so a full pool
+  lost it for that one caller. It fits the 2026-09-15 single failure too, and not the nine at once. The item stays until whole `verify` runs have gone by without any of the nine.
 
 ## Part 417 — keeping an agent's memory current, after Daoris's requests LQ16 to LQ20 (2026-10-30)
 
@@ -303,9 +257,9 @@ _Opened by `docs/task-archive.md` **Part 518**, which built A-LQ20, A-LQ22, A-LQ
 - [ ] **AG50 — a kept run on `codex-acp` and dsh (A-LQ19).** The study's `Unknown` cells (`docs/agent-provider-daoris-study.md` §11.1) for those two doors are Daoris's to fill from <!-- item: state=blocked kind=data needs="dsh: Daoris recording the frames of a dsh sitting it launches with its own key (checked 2026-11-15: every dsh session file Daoris launched holds a header line and no turn, a helper asked of dsh was answered by codex-acp, and the keyless probe is in `docs/agent-provider-daoris-study.md` §11.4); Codex: a kept run on `codex-acp`, whose account has room but whose headless commands are refused (the quiet-step row above)" -->
   records it is taking. Each cell moves only to what a record shows, and a record that shows a second prompt replacing the first leaves `queued-words` `Unsupported` for `codex-acp`.
 - [ ] **AG53 — the replay echo that would tell a word folded into a running CLI turn from the next turn (re-opens `queued-words` on the Claude CLI door).** <!-- item: state=startable -->
-  The CLI run (**D375**) refuses a word on a busy run because a no-priority line folds into a tool step but becomes the next turn after a streaming step (STEER3, claude
-  2.1.322). **The echo tells the two apart** (2.1.325, `docs/agent-provider-daoris-study.md` §11.4): by where the `isReplay` echo falls relative to the running turn's `result`, and only after the fact.
-  So the run can take the word, pass `--replay-user-messages` and report where it landed on the echo; that is the build, and `queued-words` is stated from it (§11.1).
+  **Built** (2026-12-22, **D414**): the CLI run passes `--replay-user-messages`, takes a word on a busy run, and ends the earlier turn `folded` on an echo
+  before its `result` or with its own `result` otherwise; `queued-words` is `Supported` for claude 2.1.325. `ClaudeCliAgentRunTests` passed with its six new tests on 2026-12-22; two of its older tests were changed after that (`docs/FIXES.md`), and the targeted run of 2026-12-23, that class and the process-timing tests together, passed: 32 tests in all, its raw log kept by whoever handed the work over and not in this repository.
+  That run covers the inactivity-window fix in `ProcessRunner` too, whose exact interleaving no test holds (`docs/FIXES.md`). **What is left**: `node devtools/dev.mjs verify` whole, then this row moves to the archive. Not recorded, and so not relied on: two unechoed lines out at once, an interrupt with a line queued, and a live turn through the built run.
 
 ## Part 538 — one store read through lenses (2026-11-28)
 
@@ -314,12 +268,17 @@ unchanged by reading) and `wander` (associative, walking typed edges and saying 
 part replaceable. The design and its plan are untracked (`docs/superpowers/INDEX.md`, 2026-11-28 row); the build is
 `docs/task-archive.md` Part 540. What is left is measuring it before any default moves. Lane `memory`._
 
-- [ ] **Measure the engine's own read before and after.** `memory-sweep` and `memory-locomo` at `master` and at <!-- item: state=startable -->
-  `memory-lenses`, paired by `bench-compare`, with a local embedder (`all-MiniLM-L6-v2` Q8 is enough). A drop past noise
-  reopens the own read's traversal (**D394**) or the per-kind neighbour pool (**D384**) before release; none, they stand.
+- [ ] **Measure the engine's own read before and after.** `memory-sweep` and `memory-locomo` at `d866fb678` and at the tree <!-- item: state=startable -->
+  after the lens work, paired by `bench-compare`. **Measured in full** (2026-12-24, `docs/memory-measurements.md` §5,
+  `lens-before-after-locomo-n1536` and `lens-before-after-sweep-30-seeds`): no page and no score differs, so **D394** and **D384** stand. It also
+  showed three SQLite reads that visited the whole task, fixed the same day (`docs/FIXES.md`). **Postgres's plans were read too** (2026-12-24,
+  `postgres-memory-read-plans`): the same reads and four other kinds of statement could visit a whole task, engine or table, and are fixed with one
+  migration (**D416**). **Left**: `node devtools/dev.mjs verify` whole on the tree that lands; then this row moves to the archive.
 - [ ] **Measure each default-off option on and off.** Hub correction (**D396**), the hub limit (**D393**), a walk's <!-- item: state=startable -->
-  kind shares and walked-edge strengthening (**D392**), on the same benches. A gain past noise is a decision proposing
-  it on by default; none keeps it off, written to `docs/memory-measurements.md` §5 as a refutation.
+  kind shares and walked-edge strengthening (**D392**). **Measured in full** (2026-12-24, `docs/memory-measurements.md` §5,
+  `locomo-hub-correction-n1536`, `locomo-hub-limits-n1536` and `divergent-options-locomo-n1531`): none is proposed on. The hub limits and kind
+  shares lose answers and left the library for the bench (**D421**); the other two stay off. All of it holds at the values tried and in English, not beyond. **Left**: `verify` whole, as
+  above; then this row moves to the archive.
 
 ## Part 541 — the lens work, finished for the next release (2026-11-29)
 
@@ -327,8 +286,65 @@ _The adopter's walk study asked for an instrument for the divergent read (D4, `l
 the review's minors and D2 closed as `docs/task-archive.md` Part 542. It runs with Part 538's measurements. Lane `memory`._
 
 - [ ] **D4: an instrument for the divergent read.** First-page hit rate, mean cosine of what a walk reaches against the store's, <!-- item: state=startable -->
-  overlap with a pure-cosine top k, new ground per step and the share landing on hubs. What a result changes: whether `wander`'s
-  defaults move, through Part 538's measurements.
+  overlap with a pure-cosine top k, new ground per entry walked and the share landing on hubs. What a result changes: whether `wander`'s
+  defaults move, through Part 538's measurements. Built: `memory-divergent` (`MemoryDivergentBench`, its metrics and comparison in
+  `DivergentReading.cs`, `DivergentComparison.cs` and `DivergentClaims.cs`). **Run for real, small** (2026-12-23, `docs/memory-measurements.md` §5): two slices of
+  this repository's record on `all-MiniLM-L6-v2`, every arm seen doing what it is named for, and a repeat that changed no walk; the faults it showed are in
+  `docs/FIXES.md`. **Run over LoCoMo** (2026-12-24, `divergent-wander-locomo-n1531`): ten conversations of 81 to 199 questions, which proposes no change to
+  `wander`. **Left**: a person filling in the sheet `--read <n>` writes (what each entry brought), which the adopter asked for and no measure
+  replaces, and `node devtools/dev.mjs verify` whole; then this row moves to the archive.
+
+## Part 560 — the two paths an independent application follows, whole (2026-12-24)
+
+_`docs/ROADMAP.md` §The order, step 2: the longer programs, with the log each has to show. Lane `docs`. `node devtools/dev.mjs verify` was green whole on the uncommitted tree of 2026-12-25, so a row whose only rest is the commit is done with it._
+
+- [ ] **One agent session, from start to close.** The package consumer ran the guide with a stand-in in nine runs and <!-- item: state=startable -->
+  with a signed-in agent (2026-12-25, `docs/agent-sessions.md`). **Left**: the commit.
+- [ ] **Memory across a restart, whole.** **Built** (2026-12-25): `docs/memory.md` §Correct a fact, run by `consumer-smoke` as thirteen processes over <!-- item: state=startable -->
+  one SQLite file. It found that a withdrawn text stayed readable in that file, which **D428** ends. **Left**: the commit; then
+  this row moves to the archive.
+- [ ] **The two together, across a crash.** **Built** (2026-12-25): `docs/agent-sessions.md` §Go on where another agent or process left off, run by <!-- item: state=startable -->
+  `consumer-smoke`, each command a process of its own and some killed in the middle of a step, and `samples/Lyntai.EmbeddedAssistant` from the packages. It found
+  that a step cut off left no trace in the sample (`docs/FIXES.md`) and that the Claude CLI's stated cost was dropped. A signed-in `claude` (Haiku), killed with the application in the middle of the
+  `takeover` program's own tool, went on in the same conversation and sent nothing twice (2026-12-25). **Left**: the commit.
+- [ ] **A change of agent, whole.** **Built** (2026-12-25, **D429**): one record, `SessionContextLog`, in place of the transcript, the brief and what the guide <!-- item: state=startable -->
+  wrote by hand; the application's tools served to any agent (`IAgentToolServer`); the same program hands the work from `claude` to `codex` and back
+  in `consumer-smoke`, on stand-ins, and the embedded recipe keeps its steps in the same record. **Since** (2026-12-25, **D431**): one turn holds the work at a time, a running one is
+  asked to hand over, and an application's tool says what became of its own cut-off call. **Since** (2026-12-25, **D434**): the embedded recipe hands a matter to an agent and takes it back, in
+  `consumer-smoke` on the `claude` and `codex` stand-ins, and with a signed-in `claude` 2.1.355 by hand, whose nine served calls were each joined with the application's own account. **Left**: a signed-in `codex`
+  that takes work over and calls a served tool; and the commit. **Linux and PostgreSQL run** (2026-12-25, **D436**): the kept candidate on Ubuntu 24.04 over PostgreSQL 16.16 and over SQLite, with
+  processes killed, crowded, left uncollected and cut off from the server, which found four faults of the holder (`docs/FIXES.md`).
+- [ ] **More requests while an agent is at work.** **Built** (2026-12-25, **D432**): `SessionContextLog.AddRequestAsync`, `RequestsAsync` and `CloseRequestAsync`, and a turn with no words that <!-- item: state=startable -->
+  takes one at a time; run by `consumer-smoke` in the `takeover` program, killed in the middle of one, on stand-ins. **Since** (2026-12-25, **D433**) the embedded recipe keeps every message so, and its console
+  goes on after a kill. A signed-in `claude`, killed with the application in the middle of a message, went on with it after the restart (2026-12-25, in the recipe's words), and `consumer-smoke --paths` passed with the recipe as it
+  now is. The same signed-in run in the words of `SessionContextLog.Open` answered what was posted after the kill (2026-12-25). **Left**: the commit.
+- [ ] **The embedded assistant in an application nobody here knows, from packages alone.** **Built** (2026-12-25, **D435**): the recipe is copied and builds against the packages, its page has a whole <!-- item: state=startable -->
+  program, and `consumer-smoke` installs and runs that as `embedded`; `consumer-smoke --candidate` keeps the packages it ran. What was done for a message is told whole, and before it is done again
+  the person is told. By hand on packed packages with a signed-in `claude` (Haiku): asked for more while it worked, killed in the middle of a tool, handed on after one of three steps and given back, each
+  thing done once. **Left**: the recipe of `samples/Lyntai.Companions` still names Core by a path into this repository; and the commit.
+
+## Part 561 — an earlier version's database, imported into a new one (2026-12-25)
+
+- [ ] **Import an earlier version's database into a new one.** **Built** (2026-12-25, **D430**): `SqliteDatabaseImport`, the refusal of an old file in place, and the `import` <!-- item: state=startable -->
+  program in `consumer-smoke`, on databases that 3.0.2, 3.4.0, 3.5.3 and two builds since wrote, all invented. **Tried on a real one**
+  (2026-12-25): an application's maintainer reports importing a read-only copy of an offline backup, written by an earlier unreleased build since 3.5.3, from a
+  program of its own on .NET 10 and Windows, with the import that works in a folder of its own. It took 8.9 seconds and left nothing behind. The copy stayed byte for byte
+  the backup, and the integrity and foreign-key checks passed. 3,688 entries, 13,007 links, 143 reviews and 15,339 metadata index rows were all the same, ids and metadata
+  included, with the links compared under the names of **D387**. A lookup in a new process found 5 entries. **Not tried**: a real database that the released 3.5.3 wrote.
+  **Left**: `node devtools/dev.mjs verify` whole. Lane `storage`.
+
+## Part 559 — what a new agent knows after a hand-over (2026-12-25)
+
+- [ ] **Compare what a new agent gets right with each of five hand-overs.** Use the same questions on a history <!-- item: state=startable -->
+  written for the comparison. Set the bar before the run. Show mistakes and uncertainty separately, with calls, tokens and
+  elapsed time for each stage. Check namesakes, corrections, exact words, who said them and repeated events. A scripted
+  reader checks the instrument. A recommendation needs a fresh reader from a different maker and the evidence in
+  `docs/ROADMAP.md` step 3. **Measured** on six synthetic histories and two vendors with three independent dreams
+  (2026-12-25, `bench/Lyntai.Benchmarks/Handover/README.md`); its `brief` arm has other words since **D429**, which no reader has seen. **Built** the same day: a corpus of its own and a walk the
+  reader directs, graded on the entries it names and counted in tokens. **Read by one vendor's
+  reader**: `free` 35 of 36 right and shown, one dream 36 of 36 for 28% more memory tokens. **Left**: that reader on `none`, `lookup` and two more
+  dreams, and a second vendor's on every arm (`walk-dream`, `walk-read`, `walk-grade`). A clear gain of `free` over `lookup` puts the three reads in the guides, and none leaves
+  `lookup`. Lane `memory`.
 
 ## Retired — five Parts that outlived their open work (2026-09-16)
 
@@ -361,6 +377,8 @@ exist reads exactly like one about a Part that does._
 - **The rules are `AGENTS.md` §Before changing anything** (TDD, commit per task with approval), its §What
   this is (a general capability, never one consumer's shape) and `.claude/rules/task-lifecycle.md` (a finished
   task moves to `docs/task-archive.md`).
+- **Add a new task as a checklist item** with an `id` and a short `file:line` where known, under a `## Part N — <theme>`
+  heading. Move an item to the archive when it lands; never leave a `[x]` here.
 - **Describe a change structurally in its commit message**: what moved and why, with no machine path or
   private name (the shared `sensitive-info` rule, which the pre-commit guard enforces).
 - **Deviate from a task's suggested steps when the code disagrees** — the spec's *contract* (interfaces,

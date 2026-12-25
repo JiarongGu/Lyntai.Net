@@ -152,7 +152,8 @@ public class CrossEncoderShapeDeclarationTests
         var error = Assert.Throws<InvalidOperationException>(
             () => Resolve(("last_hidden_state", [-1, -1, 384]), ("pooler_output", [-1, 384])));
 
-        Assert.Contains(nameof(OnnxProvider), error.Message, StringComparison.Ordinal);
+        // the setting to change, since the class to load it with is the one refusing it
+        Assert.Contains("OnnxProviderOptions.Produces = \"vector\"", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

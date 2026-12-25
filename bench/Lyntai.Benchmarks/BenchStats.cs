@@ -74,8 +74,10 @@ internal static class BenchStats
     /// observation yields an infinite interval rather than a zero-width one, because one pair bounds
     /// nothing.</para></summary>
     /// <param name="differences">One signed difference per question, arm A minus arm B, SAME questions.</param>
+    /// <param name="z">The two-sided normal quantile; the default is 95%, and a caller reading several intervals as one
+    /// verdict passes a wider one.</param>
     internal static (double Mean, double Low, double High) PairedMeanInterval(
-        IReadOnlyList<double> differences)
+        IReadOnlyList<double> differences, double z = Z)
     {
         if (differences.Count == 0) return (0, double.NegativeInfinity, double.PositiveInfinity);
 
@@ -86,8 +88,22 @@ internal static class BenchStats
         // Sample standard deviation (n-1): these questions are a SAMPLE of LoCoMo's 1,540, not the whole of
         // it, and the population form would understate the interval on exactly the small n this exists for.
         var variance = differences.Sum(d => (d - mean) * (d - mean)) / (n - 1);
-        var half = Z * Math.Sqrt(variance / n);
+        var half = z * Math.Sqrt(variance / n);
         return (mean, mean - half, mean + half);
+    }
+
+    /// <summary>A 95% interval for the change in a rate between two PAIRED yes/no outcomes, second minus first (Agresti and Min,
+    /// 2005: half a pair added to each of the four outcomes). <see cref="PairedMeanInterval"/> over the same signs has zero width
+    /// when no pair disagrees, which would read ten agreeing questions as proof that nothing can drop.</summary>
+    /// <param name="onlyFirst">Questions the first arm got and the second did not.</param>
+    /// <param name="onlySecond">Questions the second arm got and the first did not.</param>
+    /// <param name="total">Questions both answered; zero bounds nothing.</param>
+    internal static (double Low, double High) PairedRateInterval(int onlyFirst, int onlySecond, int total)
+    {
+        if (total <= 0) return (-1, 1);
+        double n = total + 2, change = onlySecond - onlyFirst;
+        var half = Z * Math.Sqrt(onlyFirst + onlySecond + 1 - (change * change / n)) / n;
+        return (Math.Max(-1, (change / n) - half), Math.Min(1, (change / n) + half));
     }
 
     /// <summary>A p-value as a table cell, said the way a reader can act on: never "p = 0.000".</summary>

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Lyntai.Storage.Postgres;
 
 /// <summary>PostgreSQL <see cref="ICuratedMemoryStore"/> over <c>lyntai_curated_memory</c>. CRUD plus
-/// keyword <see cref="SearchAsync"/> (content-only pg_trgm-accelerated ILIKE substring, recency-ranked,
+/// keyword <see cref="SearchAsync"/> (content-only pg_trgm-accelerated ILIKE substring, ranked by how many terms matched, then recency,
 /// fail-open — the same machinery as <see cref="PostgresMemoryStore"/>); <c>enabled</c> is a native BOOLEAN
 /// and timestamps are <c>timestamptz</c>. Arbitrary <c>string→string</c> metadata is one opaque JSON
 /// <c>metadata</c> TEXT column (via <see cref="CuratedMetadataJson"/> — no <c>jsonb</c> needed, the query

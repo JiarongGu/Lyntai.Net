@@ -1,3 +1,5 @@
+using Lyntai.Inference;
+
 namespace Lyntai.Providers.Onnx;
 
 /// <summary>Reads one relevance score per pair out of a classification head's output.
@@ -51,17 +53,21 @@ internal static class CrossEncoderLogits
             : names.Count == 1 ? names[0]
             : throw new InvalidOperationException(
                 $"This graph has no 'logits' output and {names.Count} others to choose from "
-                + $"({string.Join(", ", names)}). A bi-encoder is the likeliest cause — it embeds rather "
-                + $"than scores, so load it with {nameof(OnnxProvider)} instead.");
+                + $"({string.Join(", ", names)}). A bi-encoder is the likeliest cause — it embeds rather than "
+                + $"scores, so load it with {Embedding}.");
 
         var shape = shapeOf(name);
         if (ShapeProblem(shape) is { } problem)
             throw new InvalidOperationException(
                 $"{problem} Output '{name}' declares [{string.Join(", ", shape)}], where -1 is an axis the "
-                + $"graph left open. Load a cross-encoder export, or {nameof(OnnxProvider)} if this embeds.");
+                + $"graph left open. Load a cross-encoder export, or set {Embedding} if this embeds.");
 
         return name;
     }
+
+    // the setting that loads the same export as an embedder: one provider class serves both, so naming the class says nothing
+    private const string Embedding =
+        $"{nameof(OnnxProviderOptions)}.{nameof(OnnxProviderOptions.Produces)} = \"{ProviderKinds.Vector}\"";
 
     /// <summary>The scores, in the order the pairs were sent.</summary>
     /// <param name="logits">The head's output, row-major.</param>

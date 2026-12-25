@@ -6,10 +6,33 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 // Lives in the Lyntai namespace so `AddMcpToolHost` shows up right on the builder.
 namespace Lyntai;
 
-/// <summary>DI entry point for the MCP tool HOST: the app's registered tools, served to a CLI that runs its
-/// own agent loop. A consumer composes it through the builder and never constructs its types by hand.</summary>
+/// <summary>DI entry point for the MCP tool HOST: the app's registered tools, served to an agent that runs its
+/// own loop. A consumer composes it through the builder and never constructs its types by hand.</summary>
 public static class McpToolHostBuilderExtensions
 {
+    /// <summary>Let an agent session or a kept run reach the app's registered <see cref="ITool"/>s: registers an
+    /// <see cref="IAgentToolServer"/>, whose <see cref="ServedTools.Servers"/> go into the turn's
+    /// <see cref="AgentSessionOptions.McpServers"/>. Whichever agent is asked then has the same tools:
+    /// <code>
+    /// await using var tools = await server.ServeAsync();
+    /// var turn = await session.RunAsync(new AgentSessionOptions { Prompt = …, McpServers = tools.Servers });
+    /// </code>
+    /// The server listens on loopback behind a bearer token of its own, and only while it is held.
+    /// <see cref="McpToolHostOptions.ToolsByConsumer"/> chooses the tools as it does for a completion. Nothing is served until the
+    /// host asks.</summary>
+    /// <param name="builder">The Lyntai builder.</param>
+    /// <param name="configure">Optional host tweaks (MCP server name, bind address, the tools per consumer).</param>
+    public static LyntaiBuilder AddMcpToolHost(this LyntaiBuilder builder, Action<McpToolHostOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var options = new McpToolHostOptions();
+        configure?.Invoke(options);
+        builder.Services.AddSingleton<IAgentToolServer>(sp => new McpToolServer(
+            new HostedTools(sp.GetServices<ITool>(), options, sp.GetService<Lyntai.Guards.IGuardRail>(),
+                sp.GetService<Microsoft.Extensions.Logging.ILogger<McpToolServer>>(), sp.GetServices<IToolApprover>()), options));
+        return builder;
+    }
+
     /// <summary>Give a CLI provider that runs its OWN agent loop proper tool-calling: the app's registered
     /// <see cref="ITool"/>s become available to that CLI's agent over an in-process, localhost-only HTTP
     /// MCP server which Lyntai stands up per CLI call (and tears down after). Opt-in — call this alongside

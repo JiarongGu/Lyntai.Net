@@ -97,7 +97,7 @@ public static class LyntaiServiceCollectionExtensions
         RegisterVectorSpace(services, builder);
         RegisterAgents(services, options);
         if (builder.AgentRetry is { } agentRetry) AgentRetryRegistration.Wrap(services, agentRetry);
-        services.TryAddSingleton(new AgentBriefComposer(builder.AgentBrief));
+        services.TryAddSingleton(sp => new SessionContextLog(sp.GetRequiredService<IConversationStore>(), builder.SessionContext, sp));
         if (builder.AgentUsageReading is { } usageReading) services.TryAddSingleton(usageReading);
         if (builder.AgentPool is { } agentPool)
             services.TryAddSingleton(sp => new AgentAccountPool(
@@ -139,7 +139,7 @@ public static class LyntaiServiceCollectionExtensions
         services.TryAddSingleton<IProviderAdmission>(
             sp => sp.GetRequiredService<ProviderAdmission>());
 
-        // The generic counterpart of ITextRouterFactory / IMediaRouterFactory, for the kinds with no named
+        // The generic counterpart of ITextRouterFactory, for the kinds with no named
         // router of their own — vector, score, and whatever an application closes IProviderCall<,> over — so
         // their bookkeeping outlives a call. Resolved lazily: the DeadHostTracker it needs is registered by
         // the text front door, after this method runs.
@@ -181,7 +181,7 @@ public static class LyntaiServiceCollectionExtensions
             : new TextRouter(
                 sp.GetServices<IModelProvider>(), sp.GetRequiredService<DeadHostTracker>(), options,
                 sp.GetService<ILogger<TextRouter>>(), modelRouting: sp.GetService<IModelRoutingStore>()));
-        // The chat counterpart of IMediaRouterFactory: a router per CALLER's provider set, over the ONE
+        // A chat router per CALLER's provider set, over the ONE
         // tracker and the ONE admission table registered above, so a caller's router keeps their bookkeeping.
         services.TryAddSingleton<ITextRouterFactory>(sp => new TextRouterFactory(
             sp.GetRequiredService<IProviderPool<IModelProvider>>(),
@@ -195,8 +195,12 @@ public static class LyntaiServiceCollectionExtensions
         {
             RefuseCandidatesServingNoText("the default client", DefaultListFix, options.DefaultCandidates,
                 sp.GetServices<IModelProvider>());
-            return Compose(sp, sp.GetRequiredService<ITextRouter>(),
-                defaults: sp.GetService<TextProviderRegistry>() is { } registry ? () => registry.DefaultCandidates : null);
+            // A run-time registry's backends come and go, so its host always states the list. Without one the
+            // backends are settled here, and the only one that serves text needs no list to be chosen.
+            var sole = ClientCandidates.Sole(sp.GetServices<IModelProvider>());
+            return Compose(sp, sp.GetRequiredService<ITextRouter>(), defaults: sp.GetService<TextProviderRegistry>() is { } registry
+                ? () => registry.DefaultCandidates
+                : () => options.DefaultCandidates.Count > 0 ? options.DefaultCandidates : sole);
         });
 
         // Named clients (AddTextClient) — the chat counterpart of the memory engine registry. Each is the
@@ -269,7 +273,8 @@ public static class LyntaiServiceCollectionExtensions
                     "A candidate the router cannot select fails every call; add it to UseProviders, register " +
                     "it, or drop it.");
 
-            var candidates = ClientCandidates.Resolve(client.ProviderIds, client.Candidates, options.DefaultCandidates);
+            var candidates = ClientCandidates.Resolve(client.ProviderIds, client.Candidates,
+                options.DefaultCandidates.Count > 0 ? options.DefaultCandidates : ClientCandidates.Sole(sp.GetServices<IModelProvider>()));
             // name the setting the list actually came from — ClientCandidates.Resolve's precedence
             var (whose, fix) = client.Candidates.Count > 0 ? ($"LLM client '{name}'", "its UseCandidates")
                 : client.ProviderIds.Count > 0

@@ -11,7 +11,10 @@ namespace Lyntai.Providers.Acp;
 /// <param name="McpHttp"><c>agentCapabilities.mcpCapabilities.http</c>.</param>
 /// <param name="Steering">The answer's own <c>_meta.steering.supported</c>, at the top of the result (claude-agent-acp and codex-acp
 /// both put it there): it takes <c>_session/steering</c>.</param>
-internal sealed record AcpCapabilities(int? ProtocolVersion, bool LoadSession, bool Resume, bool McpHttp, bool Steering = false)
+/// <param name="McpSse"><c>agentCapabilities.mcpCapabilities.sse</c>.</param>
+/// <param name="Images"><c>agentCapabilities.promptCapabilities.image</c>: a prompt may hold images.</param>
+internal sealed record AcpCapabilities(
+    int? ProtocolVersion, bool LoadSession, bool Resume, bool McpHttp, bool Steering = false, bool McpSse = false, bool Images = false)
 {
     /// <summary>The request that continues a conversation by what the agent states: <c>session/resume</c> first,
     /// since it replays nothing, then <c>session/load</c>; null when it states neither.</summary>
@@ -25,9 +28,14 @@ internal sealed record AcpCapabilities(int? ProtocolVersion, bool LoadSession, b
         var steering = WireJson.Object(result, "_meta") is { } meta ? WireJson.Object(meta, "steering") : null;
         return new AcpCapabilities(
             WireJson.Int32(result, "protocolVersion"),
-            capabilities.ValueKind == JsonValueKind.Object && capabilities.TryGetProperty("loadSession", out var load) && load.ValueKind == JsonValueKind.True,
+            IsTrue(capabilities, "loadSession"),
             WireJson.Object(sessions, "resume") is not null,
-            mcp.ValueKind == JsonValueKind.Object && mcp.TryGetProperty("http", out var http) && http.ValueKind == JsonValueKind.True,
-            steering is { } s && s.TryGetProperty("supported", out var supported) && supported.ValueKind == JsonValueKind.True);
+            IsTrue(mcp, "http"),
+            steering is { } s && IsTrue(s, "supported"),
+            IsTrue(mcp, "sse"),
+            WireJson.Object(capabilities, "promptCapabilities") is { } prompt && IsTrue(prompt, "image"));
     }
+
+    private static bool IsTrue(JsonElement parent, string name) =>
+        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 }

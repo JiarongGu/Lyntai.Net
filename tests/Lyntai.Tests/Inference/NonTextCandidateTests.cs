@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Lyntai.Tests.Inference;
 
-/// <summary>A text candidate naming a registered backend that produces NO text — an embedder, a reranker, a
-/// media backend. A CONFIGURED list is known at composition, so naming one fails there; a list passed at RUN
+/// <summary>A text candidate naming a registered backend that produces NO text — an embedder, a
+/// reranker. A CONFIGURED list is known at composition, so naming one fails there; a list passed at RUN
 /// TIME is not, so the router skips it per call and its reply says why.</summary>
 public class NonTextCandidateTests
 {
@@ -152,7 +152,8 @@ public class NonTextCandidateTests
         var (verdict, detail) = await CallAsync(router, [], streaming);
 
         Assert.Equal(ProviderVerdict.Failed, verdict);
-        Assert.Equal("no live candidate (none given)", detail);
+        Assert.StartsWith("no live candidate (none given", detail);
+        Assert.Contains("UseDefaultCandidates", detail); // the reader's next step
     }
 
     [Theory]

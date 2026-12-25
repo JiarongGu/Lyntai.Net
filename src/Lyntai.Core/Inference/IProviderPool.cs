@@ -54,7 +54,7 @@ public interface IProviderPool<TProvider> where TProvider : class, IProviderIden
     /// <para><b>Retiring never disposes.</b> In-flight callers hold their own reference and finish
     /// normally; the runtime reclaims the instance once the last of them is done. This is not squeamishness
     /// — without leases a pool cannot know when the last caller finished, so disposing on retirement means
-    /// disposing while calls may still be running, and a render legitimately outlives the configuration
+    /// disposing while calls may still be running, and a long call legitimately outlives the configuration
     /// that started it. A provider owning something that needs prompt release wants a lease-based pool,
     /// which is what implementing this interface is for.</para></summary>
     /// <returns>True if an entry was retired.</returns>
@@ -74,7 +74,7 @@ public interface IProviderPool<TProvider> where TProvider : class, IProviderIden
 
 /// <summary>What a pool has been doing. Counters are cumulative; <see cref="Live"/> is a point-in-time
 /// reading.</summary>
-/// <param name="Live">Entries currently held. Always 0 for a pool that does not reuse.</param>
+/// <param name="Live">Entries currently held. Always 0 for a strategy that retains nothing.</param>
 /// <param name="Created">Instances built.</param>
 /// <param name="Reused">Calls answered from an existing entry.</param>
 /// <param name="Retired">Entries removed, whether explicitly or by eviction.</param>
@@ -99,6 +99,11 @@ public sealed class ProviderPoolOptions
     /// not kept to one instance — bound concurrent use with <see cref="ProviderAdmission"/>.
     ///
     /// <para>A long-idle entry is a credential sitting in memory for no reason, which is the same argument
-    /// a connection pool makes for its idle timeout.</para></summary>
+    /// a connection pool makes for its idle timeout.</para>
+    ///
+    /// <para><b>Zero does not mean "hold nothing".</b> The last instance built stays held, and counted in
+    /// <see cref="ProviderPoolStatistics.Live"/>, until the next call or a retirement, and calls still build one at a
+    /// time. <see cref="TransientProviderPool{TProvider}"/> is the strategy that retains nothing; its remarks say which
+    /// providers no reuse suits, under either.</para></summary>
     public TimeSpan? IdleTimeout { get; set; } = TimeSpan.FromMinutes(10);
 }

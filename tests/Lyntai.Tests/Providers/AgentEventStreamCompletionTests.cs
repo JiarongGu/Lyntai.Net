@@ -209,6 +209,19 @@ public class AgentEventStreamCompletionTests
         Assert.Equal(0, events.OfType<UsageFinal>().Single().CacheCreateTokens);
     }
 
+    [Fact] // a usage object that states none of the counts is still the older event, and no reading
+    public void A_usage_object_with_no_counts_yields_the_older_event_alone_from_both_readers()
+    {
+        var claude = ClaudeEvents(["""{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"c","usage":{}}"""]);
+        var codex = CodexEvents(["""{"type":"turn.completed","usage":{"reasoning_output_tokens":3}}"""]);
+
+        foreach (var events in new[] { claude, codex })
+        {
+            Assert.Equal(new UsageFinal(0, 0, 0, 0, Model: null), Assert.Single(events.OfType<UsageFinal>()));
+            Assert.Empty(events.OfType<UsageReading>());
+        }
+    }
+
     // ── through the session: the doors, with no real binary ─────────────────
 
     [Fact]

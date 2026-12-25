@@ -68,12 +68,11 @@ internal static class MemoryEnrichmentSweep
 
     public static async Task<int> RunAsync()
     {
-        var model = SweepDoubles.Model;
-
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         // Refuses rather than substituting a fake — see SweepDoubles for why that is the whole point here.
         var vectorProvider = await SweepDoubles.TryRealVectorProviderAsync(http, "memory-enrichment");
         if (vectorProvider is null) return 1;
+        var model = SweepDoubles.ServedOrRequestedModel;
 
         var stopwatch = Stopwatch.StartNew();
         var agePolicy = new PerWriteAgePolicy();

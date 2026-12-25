@@ -17,6 +17,12 @@ internal sealed class AcpTurnState
 
     public HashSet<string> OpenCalls { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The calls the agent asked leave for, a child's too: with the calls started, what a stop of the turn takes back.</summary>
+    public HashSet<string> AskedCalls { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The calls started whose arguments the agent is still writing; each is in <see cref="OpenCalls"/> too.</summary>
+    public AcpHeldCalls Held { get; } = new();
+
     public UnreadFrames Unread { get; } = new();
 
     /// <summary>The place of the prompt's frame among the frames queued (0 is <c>initialize</c>); -1 for a turn no prompt opened.</summary>
@@ -32,7 +38,7 @@ internal sealed class AcpTurnState
     /// <summary>What the run built to receive the turn's events; the reader never reads it.</summary>
     public object? Sink { get; set; }
 
-    /// <summary>Task events seen while no turn ran, which begin this turn's stream.</summary>
+    /// <summary>What was seen while no turn ran and is held for one, which begins this turn's stream.</summary>
     public List<Lyntai.Agents.AgentStreamEvent> Carried { get; } = [];
 }
 

@@ -13,6 +13,9 @@ internal static class ClaudeAgentDoor
     /// <summary>The version a host's record of a kept run and its stop was taken on (its stream-json note).</summary>
     private const string KeptRunRecord = "claude 2.1.281";
 
+    /// <summary>The version the echo of a word was recorded on, for a tool step and for a streaming one.</summary>
+    private const string WordRecord = "claude 2.1.325";
+
     public const string AccountHomeVariable = "CLAUDE_CONFIG_DIR";
 
     /// <summary>The home variable and the credentials and gateway address the program reads, declared from its
@@ -39,7 +42,7 @@ internal static class ClaudeAgentDoor
                     Claim(AgentAbilities.DisallowedTools, AgentSupport.Supported, "--disallowed-tools, merged with the adapter's own"),
                     Claim(AgentAbilities.SystemPrompt, AgentSupport.Supported, "--append-system-prompt"),
                     Claim(AgentAbilities.Model, AgentSupport.Supported, "--model with the id; the CLI ends a turn on a model it does not know, model_not_found"),
-                    Claim(AgentAbilities.Steering, AgentSupport.Unsupported, "the CLI takes no steer: a line with priority now ends the running turn with its own result and runs the words as the next turn (a host's steer note, 2.1.322), which is a stop and a send; a run sends no priority and no word into a running turn"),
+                    Claim(AgentAbilities.Steering, AgentSupport.Unsupported, "the CLI takes no steer: a line with priority now ends the running turn with its own result and runs the words as the next turn (a host's steer note, 2.1.322), which is a stop and a send; a run sends no priority, so its word waits for the CLI's next step or turn (queued-words)"),
                     Claim(AgentAbilities.PlanEvents, AgentSupport.Supported, "a TodoWrite call read as the plan; no real capture"),
                     Claim(AgentAbilities.LiveUsage, AgentSupport.Supported, "UsageLive on each assistant message"),
                     Claim(AgentAbilities.TypedFailures, AgentSupport.Supported, "the result's error fields before any sentence"),
@@ -59,11 +62,11 @@ internal static class ClaudeAgentDoor
                         "--effort with a level `claude --help` lists (2.1.319): " + string.Join(", ", ClaudeAgentArgs.EffortLevels) + "; any other refuses the turn"),
                     Claim(AgentAbilities.Plugins, AgentSupport.Supported, "--plugin-dir per fully qualified folder; its contents are never read"),
                     Claim(AgentAbilities.Environment, AgentSupport.Supported, "the turn's variables in the child's environment, over the registration's and beneath the account's; a null removes one"),
-                    Recorded(AgentAbilities.KeptRun, "two user lines on one `-p --input-format stream-json` process, each its own turn ended by its own result, recorded by a host's run (its stream-json note); IAgentRunProvider opens it, and the open is the spawn"),
-                    Claim(AgentAbilities.QueuedWords, AgentSupport.Unknown, "a line with no priority folds into a tool step (one result) but is the next turn after a streaming step (two results), recorded on 2.1.322 by a host's run (its steer note); without the replay echo, recorded for the tool step only, nothing tells which, so a run refuses a word on a busy run"),
+                    Recorded(AgentAbilities.KeptRun, "two user lines on one `-p --input-format stream-json` process, each its own turn ended by its own result, recorded by a host's run (its stream-json note); IAgentRunProvider opens it, and the open is the spawn. A run also passes --replay-user-messages, which that run did not: it is recorded on 2.1.325 (queued-words)"),
+                    Recorded(AgentAbilities.QueuedWords, "a line with no priority sent while a turn runs folds in at a tool step (one result, the earlier turn ends folded) and is the next turn after a streaming step (two results); the --replay-user-messages echo falls before the running turn's result for a fold and after it for the next turn, both recorded on 2.1.325, and a run reads the landing from it. One line at a time is out unechoed; a later word waits in the run", WordRecord),
                     Recorded(AgentAbilities.KeepingStop, "an interrupt control request, answered by a control_response; the turn ends error_during_execution with terminal_reason aborted_streaming or aborted_tools, read as cancelled, and the next user line is an ordinary turn (a host's stream-json note); StopAsync sends it"),
                     Claim(AgentAbilities.ModelReask, AgentSupport.Unknown, "the model is the launch's --model, and no run changed it between turns"),
-                    Claim(AgentAbilities.ReplayTold, AgentSupport.Unknown, "--replay-user-messages echoes a folded word, recorded for a tool step only (a host's steer note); a run passes no such flag and replays nothing"),
+                    Claim(AgentAbilities.ReplayTold, AgentSupport.Unknown, "--replay-user-messages marks the echo of a line the run wrote isReplay (2.1.325), which the run reads for where the line landed and shows as no event; no record shows whether a resumed conversation replays its earlier frames"),
                     Claim(AgentAbilities.RepeatableOpen, AgentSupport.Unsupported, "the CLI has no open to repeat: a run's open is its spawn, and a new open is a new process"),
                     Claim(AgentAbilities.ChildSessions, AgentSupport.Unsupported, "the stream carries a child's lines among the session's own, stamped parent_tool_use_id (ParentCallId); the spawning call stays in the parent's stream and no session of the child's own exists"),
                     Claim(AgentAbilities.SignIn,AgentSupport.Supported, "claude auth status --json and claude auth login, under the account's CLAUDE_CONFIG_DIR, as the inference provider drives them"),
@@ -75,6 +78,6 @@ internal static class ClaudeAgentDoor
     private static AgentAbility Claim(string name, AgentSupport support, string evidence) =>
         new(name, support, AgentAbilitySource.Declared) { Evidence = evidence };
 
-    private static AgentAbility Recorded(string name, string evidence) =>
-        new(name, AgentSupport.Supported, AgentAbilitySource.Declared) { Evidence = evidence, AppliesTo = KeptRunRecord };
+    private static AgentAbility Recorded(string name, string evidence, string version = KeptRunRecord) =>
+        new(name, AgentSupport.Supported, AgentAbilitySource.Declared) { Evidence = evidence, AppliesTo = version };
 }

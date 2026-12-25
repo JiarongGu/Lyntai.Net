@@ -29,10 +29,10 @@ public sealed class TokenBucketRateLimiter : IRateLimiter
     public TokenBucketRateLimiter(LyntaiOptions options, Func<DateTimeOffset>? clock = null)
         : this(options.RateLimit, clock) { }
 
-    /// <summary>Throttle using a rate config the caller owns — how the generation domain gets its OWN rate
-    /// instead of sharing the chat one (different vendors, often different accounts; one shared bucket would
-    /// have a render starve the chat that asked for it). <see cref="LyntaiOptions.RateLimit"/> is a fixed
-    /// instance, so both constructors read live: a retune applies to existing buckets on their next acquire.</summary>
+    /// <summary>Throttle using a rate config the caller owns — for work of the application's own that must not
+    /// share the chat bucket (a different vendor, often a different account). <see cref="LyntaiOptions.RateLimit"/>
+    /// is a fixed instance, so both constructors read live: a retune applies to existing buckets on their next
+    /// acquire.</summary>
     public TokenBucketRateLimiter(RateLimitOptions limits, Func<DateTimeOffset>? clock = null)
     {
         _limits = limits;

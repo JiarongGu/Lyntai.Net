@@ -13,23 +13,27 @@ internal static class SchemaFacts
     /// <summary>The SQLite set, in order: the nine 1.0 baselines, MemoryGraph, MemoryRetentionModel,
     /// JobSlots, JobStageDetail, CuratedRevision, UsageReservation, MemoryValidTime, VectorBlob, MemoryEndReason,
     /// MemoryRecheck, MemoryReceipt, MemorySubjectNodeIndex, JobQueuedAt, UsageRecordKey, MemoryEdgeConnects, MemoryNodeMeta,
-    /// MemoryNonFiniteHeal.</summary>
+    /// MemoryNonFiniteHeal, MemoryOccurrence, MemoryEdgeKindNames.</summary>
     public static readonly long[] SqliteVersions =
     [
         202607280001, 202607280002, 202607280003, 202607280004, 202607280005, 202607280006, 202607280007,
         202607280008, 202607280009, 202608081215, 202608121100, 202608161159, 202609262244, 202610241721,
         202610241822, 202610251239, 202610281422, 202610301000, 202610301100, 202610311319, 202611091017,
-        202611151000, 202611151020, 202611281825, 202611281851, 202612200637,
+        202611151000, 202611151020, 202611281825, 202611281851, 202612200637, 202612240257, 202612250725,
     ];
 
     /// <summary>Postgres carries MemoryHeadlineSearch, a trigram index on <c>headline</c> that SQLite needs no
     /// counterpart for because its FTS5 mirror already indexes that column, and lacks VectorBlob, which has no
     /// counterpart there because <c>PostgresVectorStore</c> creates its own pgvector table outside the migrations.
-    /// It also lacks MemorySubjectNodeIndex, whose plan was measured on SQLite only (<c>docs/DECISIONS.md</c> D296), and
-    /// alone carries CuratedMetaPrefixIndex, since only its btree refuses an entry past about 2.7 KB.
+    /// It alone carries CuratedMetaPrefixIndex, since only its btree refuses an entry past about 2.7 KB, and
+    /// MemoryReadIndexes, which holds what MemorySubjectNodeIndex adds on SQLite and four indexes whose need was measured
+    /// on Postgres only (<c>docs/DECISIONS.md</c> D416).
     /// Migrations are per-backend projects, so the sets are allowed to differ.</summary>
     public static readonly long[] PostgresVersions =
-        [.. SqliteVersions.Where(v => v is not (202610281422 or 202611091017)).Append(202608152310).Append(202611151010).Order()];
+    [
+        .. SqliteVersions.Where(v => v is not (202610281422 or 202611091017))
+            .Append(202608152310).Append(202611151010).Append(202612240226).Order(),
+    ];
 
     public static bool SqliteTableExists(SqliteConnectionFactory factory, string table)
     {

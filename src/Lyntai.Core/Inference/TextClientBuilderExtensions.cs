@@ -60,7 +60,7 @@ public sealed class TextClientBuilder
     /// <para><b>Every candidate must name a backend this client is pooled over</b>, or composition throws:
     /// a candidate the router can never select is a call that fails on every attempt, and that failure is
     /// worth having at startup rather than per request. The same holds for a candidate naming a backend that
-    /// produces no text — an embedder, a reranker, a media backend.</para>
+    /// produces no text — an embedder, a reranker.</para>
     ///
     /// <para>SETS (clears + replaces), matching <c>UseDefaultCandidates</c> — the last call wins; it does not
     /// append.</para>

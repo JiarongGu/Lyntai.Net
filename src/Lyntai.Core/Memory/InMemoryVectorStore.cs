@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Lyntai.Storage;
 
 namespace Lyntai.Memory;
 
@@ -27,6 +28,7 @@ public sealed class InMemoryVectorStore : IListableVectorStore, IReadableVectorS
         foreach (var v in vector)
             if (!float.IsFinite(v))
                 throw new ArgumentException("a vector component must be finite: NaN and infinity are refused", nameof(vector));
+        (collection, id, payload) = (Utf8Text.Scrub(collection), Utf8Text.Scrub(id), Utf8Text.Scrub(payload));
         var col = _collections.GetOrAdd(collection, _ => new ConcurrentDictionary<string, Item>());
         // a copy, so a caller reusing its buffer can neither change what is stored nor desync the cached norm
         var stored = (float[])vector.Clone();
@@ -57,10 +59,11 @@ public sealed class InMemoryVectorStore : IListableVectorStore, IReadableVectorS
 
     private Task<IReadOnlyList<VectorMatch>> Search(string collection, float[] query, int k, VectorSearchFilter? filter)
     {
-        if (k <= 0 || !_collections.TryGetValue(collection, out var col) || col.IsEmpty)
+        if (k <= 0 || !_collections.TryGetValue(Utf8Text.Scrub(collection), out var col) || col.IsEmpty)
             return Task.FromResult<IReadOnlyList<VectorMatch>>([]);
 
-        var admits = filter?.Matcher();
+        var admits = filter is null ? null
+            : (filter with { Ids = Utf8Text.Scrub(filter.Ids), ExcludeIds = Utf8Text.Scrub(filter.ExcludeIds) }).Matcher();
         var queryNorm = SquaredNorm(query);
         // A bounded heap whose root is the worst kept entry — lowest score, then greatest id, the reverse of the
         // result order — so a search is one pass and k allocations, not a sort of the whole collection. The id
@@ -111,8 +114,8 @@ public sealed class InMemoryVectorStore : IListableVectorStore, IReadableVectorS
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        if (!_collections.TryGetValue(collection, out var col)) return Task.FromResult<IReadOnlyList<VectorEntry>>([]);
-        IReadOnlyList<VectorEntry> read = [.. ids.Distinct(StringComparer.Ordinal)
+        if (!_collections.TryGetValue(Utf8Text.Scrub(collection), out var col)) return Task.FromResult<IReadOnlyList<VectorEntry>>([]);
+        IReadOnlyList<VectorEntry> read = [.. Utf8Text.Scrub(ids).Distinct(StringComparer.Ordinal)
             .Select(id => col.TryGetValue(id, out var item) ? new VectorEntry(id, [.. item.Vector], item.Payload) : null)
             .OfType<VectorEntry>()
             .OrderBy(e => e.Id, StringComparer.Ordinal)];
@@ -121,14 +124,14 @@ public sealed class InMemoryVectorStore : IListableVectorStore, IReadableVectorS
 
     public Task DeleteAsync(string collection, string id, CancellationToken ct = default)
     {
-        if (_collections.TryGetValue(collection, out var col))
-            col.TryRemove(id, out _); // no-op if the id (or collection) is absent
+        if (_collections.TryGetValue(Utf8Text.Scrub(collection), out var col))
+            col.TryRemove(Utf8Text.Scrub(id), out _); // no-op if the id (or collection) is absent
         return Task.CompletedTask;
     }
 
     public Task RemoveCollectionAsync(string collection, CancellationToken ct = default)
     {
-        _collections.TryRemove(collection, out _);
+        _collections.TryRemove(Utf8Text.Scrub(collection), out _);
         return Task.CompletedTask;
     }
 
@@ -139,6 +142,7 @@ public sealed class InMemoryVectorStore : IListableVectorStore, IReadableVectorS
     public Task<IReadOnlyList<string>> ListCollectionsAsync(string prefix, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prefix);
+        prefix = Utf8Text.Scrub(prefix);
         return Task.FromResult<IReadOnlyList<string>>(
             [.. _collections.Where(kv => !kv.Value.IsEmpty && kv.Key.StartsWith(prefix, StringComparison.Ordinal))
                 .Select(kv => kv.Key)]);

@@ -30,11 +30,11 @@ internal static class AcpAgentDoor
                     new AgentAbility(AgentAbilities.Resume, AgentSupport.Unknown, AgentAbilitySource.Negotiated)
                         { Evidence = "per agent from initialize: sessionCapabilities.resume, else loadSession; neither refuses the turn before the prompt" },
                     Declared(AgentAbilities.ReadOnlyGate, AgentSupport.Supported, "every session/request_permission is rejected; an agent in a mode that asks for nothing is gated by its mode"),
-                    Declared(AgentAbilities.McpServers, AgentSupport.Supported, "session mcpServers; an http server needs the agent's mcpCapabilities.http, else the turn is refused"),
+                    Declared(AgentAbilities.McpServers, AgentSupport.Supported, "session mcpServers, with a server's own headers; an http server needs the agent's mcpCapabilities.http and an sse one mcpCapabilities.sse, else the turn is refused"),
                     Declared(AgentAbilities.DisallowedTools, AgentSupport.Unsupported, "the protocol has no deny list"),
                     Declared(AgentAbilities.SystemPrompt, AgentSupport.Supported, "a leading text block of the prompt; the protocol has no system field"),
                     new AgentAbility(AgentAbilities.Model, AgentSupport.Unknown, AgentAbilitySource.Negotiated)
-                        { Evidence = "per agent from session/new: a config option of category model, set by session/set_config_option before the prompt; none, or an agent that refuses the id, ends the turn before the prompt" },
+                        { Evidence = "per agent from session/new: a config option of category model (or one of no category named model), set by session/set_config_option after the mode and before the prompt; none, or an agent that refuses the id, ends the turn before the prompt" },
                     keptRun == AcpKeptRun.ClaudeAgentAcp
                         ? Recorded(AgentAbilities.Steering, "claude-agent-acp 0.84.0",
                             "on a run, IAgentRunSteering sends _session/steering where the open states _meta.steering.supported and refuses it elsewhere: answered injected mid-turn and the turn went on to its one end (a host's steer note); an idle session asked to leave the words to the host answers promptRequired (read from source); a turn the agent begins with them is a woken turn")
@@ -51,15 +51,15 @@ internal static class AcpAgentDoor
                     Declared(AgentAbilities.PermissionRequests,
                         permissionApprover ? AgentSupport.Supported : AgentSupport.Unsupported,
                         permissionApprover
-                            ? "each session/request_permission of a write turn is put to the registered IAcpPermissionApprover; a read-only turn rejects it unasked, and "
+                            ? "each session/request_permission of a write turn is put to the registered IAcpPermissionApprover; a read-only turn rejects it unasked, another session's and one after a stop are cancelled unasked, and "
                                 + (permissionWait == AcpPermissionWait.AsLongAsApproverHolds
                                     ? "the request waits as long as the approver holds it, with the runner's inactivity window paused meanwhile"
                                     : "no answer within half the inactivity window is a refusal")
                             : "no IAcpPermissionApprover is registered, so the turn's tool policy answers every request"),
                     new AgentAbility(AgentAbilities.PermissionMode, AgentSupport.Unknown, AgentAbilitySource.Negotiated)
-                        { Evidence = "per agent from session/new: the modes answer's availableModes, set by session/set_mode before the prompt; an agent that offers no such id ends the turn before the prompt" },
+                        { Evidence = "per agent from session/new: a config option of category mode, else the modes answer's availableModes by session/set_mode, set first; an agent that offers no such id, or answers another, ends the turn before the prompt" },
                     new AgentAbility(AgentAbilities.Effort, AgentSupport.Unknown, AgentAbilitySource.Negotiated)
-                        { Evidence = "per agent from session/new: a config option of category thought_level, set by session/set_config_option before the prompt; none ends the turn before the prompt" },
+                        { Evidence = "a config option of category thought_level (or one of no category named for effort) as the agent states it once the model is set, set last; none ends the turn before the prompt" },
                     Declared(AgentAbilities.Plugins, AgentSupport.Unsupported, "the protocol names no plugin folder; the agent loads what its own configuration says"),
                     Declared(AgentAbilities.Environment, AgentSupport.Supported, "the turn's variables in the agent process's environment, over the registration's and beneath the account's; a null removes one"),
                     childSessions == AcpChildSessions.ClaudeAgentAcp
@@ -87,7 +87,10 @@ internal static class AcpAgentDoor
         yield return claude
             ? Recorded(AgentAbilities.QueuedWords, Record, "a prompt sent while a turn runs is queued and folded at the next step: the earlier prompt answers end_turn with every usage count 0 (initialize states _meta.claudeCode.promptQueueing)")
             : Declared(AgentAbilities.QueuedWords, AgentSupport.Unknown, "codex-acp replaces its tracked prompt on a second one, and no record shows another agent queueing it");
-        yield return Declared(AgentAbilities.KeepingStop, AgentSupport.Unknown, "a cancelled turn's zero counts are recorded and a usable next turn is not; a cancel with a word on its way loses its answer (read from source)");
+        yield return claude
+            ? Recorded(AgentAbilities.KeepingStop, "claude-agent-acp 0.109.1",
+                "after StopAsync and the cancelled turn's end, the next prompt recalled the first turn on the same process and conversation; no word was in flight at the stop")
+            : Declared(AgentAbilities.KeepingStop, AgentSupport.Unknown, "no turn after a stop was measured on this agent");
         yield return Declared(AgentAbilities.ModelReask, AgentSupport.Unknown, "a model is set after session/new and before the first prompt only; no run set one between turns");
         yield return Declared(AgentAbilities.ReplayTold, AgentSupport.Unknown, "session/load replays the conversation as updates and session/resume sends none (read from source); no run loaded one, so the door drops what a load replays by position, not by telling");
         yield return Declared(AgentAbilities.RepeatableOpen, AgentSupport.Unknown, "the handshake refuses a second open and no run repeated one; the library never repeats an open itself");

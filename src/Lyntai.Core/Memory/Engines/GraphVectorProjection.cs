@@ -42,8 +42,8 @@ internal sealed class GraphVectorProjection(
     /// keeps the vector with no neighbours, so the write is still indexed — after a model swap a rebuild
     /// converges only this way. Both best-effort: a failing vector backend must not fail the write.</para>
     /// <para>Searches <paramref name="k"/> + 1, because on a re-remember this write's own PRIOR vector is
-    /// still in the collection and would take a slot a genuine neighbour should have; callers exclude that
-    /// self-match by CONTENT, the store's dedup key and the one rule that works before the write has an id.</para></summary>
+    /// still in the collection and would take a slot a genuine neighbour should have; the engine excludes that
+    /// self-match by identity, the one rule that works before the write has an id.</para></summary>
     internal async Task<(float[] Vector, IReadOnlyList<VectorMatch> Near)?> SearchAsync(MemoryWrite write, int k,
         CancellationToken ct)
     {

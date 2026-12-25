@@ -1369,6 +1369,7 @@ public static class MemoryGraphStoreContract
         Assert.Equal(b1, (await store.PrecedingAsync("e", key, Thread(b2, "b")))?.Id);
         Assert.Equal(a1, (await store.PrecedingAsync("e", key, Thread(a2, "a")))?.Id);
         Assert.Null(await store.PrecedingAsync("e", key, Thread(a1, "a")));
+        Assert.Null(await store.PrecedingAsync("e", key + "-other", Thread(b2, "b"))); // another task's thread of the same name
         await Assert.ThrowsAsync<ArgumentException>(() =>
             store.PrecedingAsync("e", key, new GraphPrecedingRequest(b2) { MetadataKey = "thread" }));
     }
@@ -1393,25 +1394,6 @@ public static class MemoryGraphStoreContract
 
     private static GraphPrecedingRequest Thread(long before, string value) =>
         new(before) { MetadataKey = "thread", MetadataValue = value };
-
-    /// <summary>A neighbour row says how many edges of its own kind leave the entry it reached, so a walk can tell an entry
-    /// close to everything from one close to its source, kind by kind.</summary>
-    public static async Task A_neighbour_row_counts_the_reached_entrys_edges_of_its_kind(IMemoryGraphStore store, string key)
-    {
-        var hub = await store.UpsertAsync(Write("e", key, "hub"));
-        var x = await store.UpsertAsync(Write("e", key, "reached"));
-        var others = new List<long>();
-        for (var i = 0; i < 3; i++) others.Add(await store.UpsertAsync(Write("e", key, $"other {i}")));
-        await store.LinkAsync("e", hub, x, "k", 1, symmetric: false);
-        await store.LinkAsync("e", hub, x, "j", 1, symmetric: false);
-        foreach (var other in others) await store.LinkAsync("e", x, other, "k", 1, symmetric: false);
-        await store.LinkAsync("e", x, others[0], "j", 1, symmetric: false);
-
-        var rows = await store.NeighboursAsync("e", key, new GraphNeighbourRequest([hub], 10));
-
-        Assert.Equal(3, rows.Single(r => r.Kind == "k").KindDegree);
-        Assert.Equal(1, rows.Single(r => r.Kind == "j").KindDegree);
-    }
 
     public static async Task The_untyped_kind_reads_as_empty(IMemoryGraphStore store, string key)
     {
@@ -2935,6 +2917,60 @@ public static class MemoryGraphStoreContract
         Assert.Equal(GraphConfirmOutcome.Ended, (await confirmable.ConfirmAsync(engine, new GraphConfirm(id, Jun.AddDays(60)))).Outcome);
         Assert.Equal(GraphConfirmOutcome.Missing, (await confirmable.ConfirmAsync(engine, new GraphConfirm(987654, Mar))).Outcome);
         Assert.Equal(GraphConfirmOutcome.Missing, (await confirmable.ConfirmAsync("another-engine", new GraphConfirm(id, Mar))).Outcome);
+    }
+
+    /// <summary><b>The same words are one entry until a write says which happening it is</b>, and then one entry each: a write
+    /// lands on its own alone, whatever it carries, and an end on one leaves the others. The content comes back byte for byte,
+    /// blanks at its end included.</summary>
+    public static async Task The_same_words_are_an_entry_for_each_stated_occurrence(IMemoryGraphStore store, string key)
+    {
+        var identified = Assert.IsAssignableFrom<IOccurrenceMemoryGraphStore>(store);
+        const string engine = "tv-occurrence", words = "晚安  ";
+        GraphNodeWrite Night(string? occurrence, string? felt = null) => Write(engine, key, words) with
+        {
+            Occurrence = occurrence, Metadata = felt is null ? null : new Dictionary<string, string> { ["felt"] = felt },
+        };
+
+        var plain = await store.UpsertAsync(Night(null, "tired"));
+        var monday = await store.UpsertAsync(Night("chat/1", "calm") with { Recheck = "a", ValidFrom = Jan });
+        var tuesday = await store.UpsertAsync(Night("chat/2", "sad") with { Recheck = "b", ValidFrom = Mar });
+        Assert.Equal(3, new[] { plain, monday, tuesday }.Distinct().Count());
+        // blanks are content like any other, and no number of them reaches a stated occurrence
+        Assert.DoesNotContain(await store.UpsertAsync(Write(engine, key, "晚安")), new[] { plain, monday, tuesday });
+
+        Assert.Equal(plain, await store.UpsertAsync(Night(null)));
+        Assert.Equal(monday, await store.UpsertAsync(Night("chat/1", "happy") with { Recheck = "c" }));
+        await ((IEndableMemoryGraphStore)store).EndAsync(engine, new GraphEnd(tuesday, "over", Jun));
+
+        async Task<(string, string?, string?, string?, DateTimeOffset?, string?)> Read(long id) =>
+            await store.GetAsync(engine, id) is { } n
+                ? (n.Content, n.Occurrence, n.Metadata?["felt"], n.Recheck, n.ValidFrom, n.EndedReason) : default;
+        Assert.Equal((words, null, "tired", null, null, null), await Read(plain));
+        Assert.Equal((words, "chat/1", "happy", "c", Jan, null), await Read(monday));
+        Assert.Equal((words, "chat/2", "sad", "b", Mar, "over"), await Read(tuesday));
+        Assert.Equal(["chat/1", "chat/2"], (await store.SeedAsync(engine, key, "s", null, 10)).Select(n => n.Occurrence).OfType<string>().Order());
+
+        Assert.Equal(plain, (await identified.FindAsync(engine, key, "s", words, null))?.Id);
+        Assert.Equal((tuesday, "over"), await identified.FindAsync(engine, key, "s", words, "chat/2") is { } ended ? (ended.Id, ended.EndedReason) : default);
+        Assert.Null(await identified.FindAsync(engine, key, "s", words, "chat/3"));
+        Assert.Null(await identified.FindAsync(engine, key, "elsewhere", words, "chat/1"));
+    }
+
+    /// <summary>An export carries each occurrence and an import keeps them apart, landing on the one already held and on no
+    /// other.</summary>
+    public static async Task Portable_import_tells_occurrences_apart(IMemoryGraphStore store, string key)
+    {
+        var portable = Assert.IsAssignableFrom<IPortableMemoryGraphStore>(store);
+        const string engine = "tv-occurrence-port";
+        var held = await store.UpsertAsync(Write(engine, key, "good night") with { Occurrence = "chat/1" });
+        GraphNodeImport Night(string? occurrence) => new("s", "good night", "good night", MemoryGrade.Associative, DateTimeOffset.UnixEpoch, 0, 9, 5,
+            MemorySignals.Empty, 0, 0, null, [], 0, 0, 0, 0) { Occurrence = occurrence };
+
+        var results = await portable.ImportNodesAsync(engine, key, [Night("chat/1"), Night(null), Night("chat/2"), Night("chat/2")]);
+
+        Assert.Equal([false, true, true, false], results.Select(r => r.Inserted));
+        Assert.Equal((held, results[2].Id), (results[0].Id, results[3].Id));
+        Assert.Equal([null, "chat/1", "chat/2"], (await portable.ExportAsync(engine, key, "s")).Nodes.Select(n => n.Occurrence).Order());
     }
 
     /// <summary><b>What is due is the live entries that carry a re-check and were last confirmed before an instant or never</b>, never

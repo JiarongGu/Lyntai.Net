@@ -45,7 +45,8 @@ public sealed class LlamaSharpProvider(
 
     /// <summary>What this backend serves — an in-process GGUF model: text in, text out, buffered or streamed. LLamaSharp exposes no native
     /// tool-calling surface here, so neither tool flag is declared; nor is structured output, since a request's
-    /// <c>JsonSchema</c> is not applied.</summary>
+    /// <c>JsonSchema</c> is not applied. An attachment or a tool declaration on a request is dropped with a
+    /// warning.</summary>
     public ProviderCapabilities Capabilities { get; } = new()
     {
         Accepts = [ProviderKinds.Text],
@@ -80,6 +81,7 @@ public sealed class LlamaSharpProvider(
 
     public async IAsyncEnumerable<TextChunk> StreamAsync(TextRequest req, [EnumeratorCancellation] CancellationToken ct = default)
     {
+        WarnIfDropped(req);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -198,6 +200,17 @@ public sealed class LlamaSharpProvider(
         var template = new LLamaTemplate(_weights!) { AddAssistant = true };
         foreach (var m in req.Messages) template.Add(m.Role, m.Content);
         return Encoding.UTF8.GetString(template.Apply());
+    }
+
+    /// <summary>The template takes each message's text and nothing else; say what a request loses by it, as the CLI
+    /// providers do, rather than let the model answer about an image it never saw.</summary>
+    private void WarnIfDropped(TextRequest req)
+    {
+        var attachments = req.Messages.Sum(m => m.Attachments?.Count ?? 0);
+        var tools = req.Tools?.Count ?? 0;
+        if (attachments + tools > 0)
+            _logger.LogWarning("{Id} sends the model text only: {Attachments} attachment(s) and {Tools} tool declaration(s) dropped.",
+                Id, attachments, tools);
     }
 
     private InferenceParams BuildInferenceParams(TextRequest req) => new()

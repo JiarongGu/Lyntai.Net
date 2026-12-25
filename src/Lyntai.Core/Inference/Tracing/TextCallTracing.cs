@@ -15,12 +15,16 @@ public static class TextCallTracing
 {
     private static readonly AsyncLocal<Scope?> Ambient = new();
 
+    // one count per recorder, not per scope: two scopes on one recorder write under the same session id
+    private static readonly ConditionalWeakTable<ITraceRecorder, CallCount> Counts = new();
+
     internal static Scope? Current => Ambient.Value;
 
     /// <summary>Record the steps of the calls this async flow makes on <paramref name="recorder"/> until the returned
     /// scope is disposed. The caller owns the recorder and completes it. Each call's scores are saved under
-    /// <c>{SessionId}#{n}</c>, n counting the scope's traced calls from 0 — the store keeps one result per session
-    /// and scorer, so one id for the run would keep only the last call's — and the step's detail names that id.
+    /// <c>{SessionId}#{n}</c>, n counting the recorder's traced calls from 0 across every scope it is given to, one
+    /// after another, nested or at once — the store keeps one result per session and scorer, so one id for the run
+    /// would keep only the last call's — and the step's detail names that id.
     /// Scopes nest: disposing one restores the one it replaced. Without <c>AddTextCallTracing</c> nothing is
     /// recorded.</summary>
     public static IDisposable Into(ITraceRecorder recorder)
@@ -33,11 +37,18 @@ public static class TextCallTracing
 
     internal sealed class Scope(ITraceRecorder recorder)
     {
-        private int _calls = -1;
+        private readonly CallCount _calls = Counts.GetValue(recorder, static _ => new CallCount());
 
         public ITraceRecorder Recorder { get; } = recorder;
 
-        public string NextScoreSession() => $"{Recorder.SessionId}#{Interlocked.Increment(ref _calls)}";
+        public string NextScoreSession() => $"{Recorder.SessionId}#{_calls.Next()}";
+    }
+
+    private sealed class CallCount
+    {
+        private int _last = -1;
+
+        public int Next() => Interlocked.Increment(ref _last);
     }
 
     private sealed class Restore(Scope? previous) : IDisposable
@@ -102,7 +113,8 @@ internal sealed class TracingTextClient : DelegatingTextClient
         var text = new StringBuilder();
         TextChunk? end = null;
         var threw = false;
-        var chunks = Inner.StreamAsync(req, ct).GetAsyncEnumerator(ct);
+        var spend = new CallSpend(req.Spend);   // what an abandoned stream, which has no terminal, was billed
+        var chunks = Inner.StreamAsync(req with { Spend = spend }, ct).GetAsyncEnumerator(ct);
         try
         {
             while (true)
@@ -131,7 +143,7 @@ internal sealed class TracingTextClient : DelegatingTextClient
             if (!threw)
             {
                 using var own = ct.IsCancellationRequested ? new CancellationTokenSource(AbandonedRecordBudget) : null;
-                await RecordAsync(scope, req, end?.Verdict, text.ToString(), end?.Usage, end?.Detail, clock.ElapsedMilliseconds,
+                await RecordAsync(scope, req, end?.Verdict, text.ToString(), end?.Usage ?? spend.Total, end?.Detail, clock.ElapsedMilliseconds,
                         own?.Token ?? ct)
                     .ConfigureAwait(false);
             }
@@ -170,7 +182,7 @@ internal sealed class TracingTextClient : DelegatingTextClient
                 OutputTokens = usage?.OutputTokens ?? 0,
                 CostUsd = usage?.CostUsd ?? 0,
                 DurationMs = ms,
-                Detail = Describe(req, verdict, scored && scope is not null ? scoreSession : null, text),
+                Detail = Describe(req, verdict, usage, scored && scope is not null ? scoreSession : null, text),
             });
             if (scope is null) await recorder.CompleteAsync(ct).ConfigureAwait(false);
             if (scored)
@@ -201,12 +213,18 @@ internal sealed class TracingTextClient : DelegatingTextClient
     }
 
     // the reply goes last: it is free text, so nothing after it could be told apart from it
-    private string Describe(TextRequest req, ProviderVerdict? verdict, string? scoreSession, string text)
+    private string Describe(TextRequest req, ProviderVerdict? verdict, TextUsage? usage, string? scoreSession, string text)
     {
-        var detail = $"verdict={verdict?.ToString() ?? "incomplete"}" + (req.Model is null ? "" : $"; model={req.Model}")
-            + (scoreSession is null ? "" : $"; scores={scoreSession}");
+        // only what the request ASKED for is known here: a candidate's or a live route's model outranks it, and a
+        // reply does not say which model answered
+        var detail = $"verdict={verdict?.ToString() ?? "incomplete"}" + (req.Model is null ? "" : $"; requested-model={req.Model}")
+            + Unreported(usage) + (scoreSession is null ? "" : $"; scores={scoreSession}");
         return _options.RecordText ? $"{detail}; reply={Cut(text, _options.MaxRecordedChars)}" : detail;
     }
+
+    // a step's figures are not nullable, so one nobody reported is stored as 0; the detail says it was not measured
+    private static string Unreported(TextUsage? usage) =>
+        usage is null ? "; usage=unreported" : usage.CostUsd is null ? "; cost=unreported" : "";
 
     private static string Cut(string text, int max)
     {

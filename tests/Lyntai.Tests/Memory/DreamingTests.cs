@@ -777,7 +777,7 @@ public class DreamingTests
         for (int i = 0; i < 6; i++)
             await chat.AppendMessageAsync("input", "user", $"{i} {new string('海', 100)}");
         var book = await journal.CreateAsync(new("task", "a", "input"));
-        var options = Reflect with { MaxTokens = 89, MaxPromptBytes = 3400, MaxCalls = 2 };
+        var options = Reflect with { MaxTokens = 89, MaxPromptBytes = 3646, MaxCalls = 2 };
         for (var i = 0; i < 2; i++) _first.Replies.Enqueue(new("""{"changes":[]}""", ProviderVerdict.Ok));
         var plan = await journal.DreamAsync(book, options);
         Assert.Equal(2, _first.Calls.Count);
@@ -859,7 +859,7 @@ public class DreamingTests
             ? [.. l.EnumerateArray().Select(e => e.GetInt32())] : [];
         Assert.Equal([[], [], [4], [3]], Enumerable.Range(0, 4).Select(Linked));
         var link = Assert.Single(plan.After.Changes);
-        Assert.Equal("Both failed on a path Use: Check the path before rerunning a failed job", link.Text);
+        Assert.Equal("Both failed on a path Suggested by the dream: Check the path before rerunning a failed job", link.Text);
     }
 
     [Fact]

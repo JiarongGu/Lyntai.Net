@@ -442,7 +442,7 @@ public sealed class ToolLoop(
     {
         public TextUsage? Value { get; private set; }
 
-        public void Add(TextUsage? next) => Value = TextUsage.Sum(Value, next);
+        public void Add(TextUsage? next) => Value = UsageMath.Sum(Value, next);
     }
 
     /// <summary>The instruction half of the prompt-protocol system message, as shipped. Public so a

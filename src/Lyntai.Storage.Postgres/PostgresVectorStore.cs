@@ -30,6 +30,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
     public async Task UpsertAsync(string collection, string id, float[] vector, string payload, CancellationToken ct = default)
     {
         FiniteVector.Require(vector);
+        (collection, id, payload) = (Utf8Text.Scrub(collection), Utf8Text.Scrub(id), Utf8Text.Scrub(payload));
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition("""
@@ -66,6 +67,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
         VectorSearchFilter? filter, CancellationToken ct)
     {
         if (k <= 0 || filter?.Ids is { Count: 0 }) return [];
+        collection = Utf8Text.Scrub(collection);
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         // <=> is cosine DISTANCE (0 = identical); score = 1 - distance = cosine similarity, matching the
@@ -91,7 +93,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
             """, new
             {
                 collection, query = Literal(query), k,
-                ids = filter?.Ids?.ToArray(), exclude = filter?.ExcludeIds?.ToArray(),
+                ids = Utf8Text.Scrub(filter?.Ids), exclude = Utf8Text.Scrub(filter?.ExcludeIds),
             }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new VectorMatch(r.VecId, r.Payload, r.Score))];
     }
@@ -104,12 +106,13 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0) return [];
+        collection = Utf8Text.Scrub(collection);
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var rows = await conn.QueryAsync<EntryRow>(new CommandDefinition("""
             SELECT vec_id, embedding::real[] AS vector, payload FROM lyntai_vector
             WHERE collection = @collection AND vec_id = ANY(@ids)
-            """, new { collection, ids = ids.Distinct(StringComparer.Ordinal).ToArray() },
+            """, new { collection, ids = Utf8Text.Scrub(ids).Distinct(StringComparer.Ordinal).ToArray() },
             cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows
             .Select(r => new VectorEntry(r.VecId, r.Vector, r.Payload))
@@ -121,6 +124,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
     /// <c>DELETE</c> matches no rows). For dropping an entire collection use <see cref="RemoveCollectionAsync"/>.</summary>
     public async Task DeleteAsync(string collection, string id, CancellationToken ct = default)
     {
+        (collection, id) = (Utf8Text.Scrub(collection), Utf8Text.Scrub(id));
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition(
@@ -133,6 +137,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
     /// pgvector extension are left in place; only the collection's rows are removed.</summary>
     public async Task RemoveCollectionAsync(string collection, CancellationToken ct = default)
     {
+        collection = Utf8Text.Scrub(collection);
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition(
@@ -148,6 +153,7 @@ public sealed class PostgresVectorStore(IDbConnectionFactory factory) : IListabl
     public async Task<IReadOnlyList<string>> ListCollectionsAsync(string prefix, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prefix);
+        prefix = Utf8Text.Scrub(prefix);
         await EnsureSchemaAsync().ConfigureAwait(false);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var rows = await conn.QueryAsync<string>(new CommandDefinition(

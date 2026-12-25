@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 
 namespace Lyntai.Inference;
 
@@ -35,7 +34,7 @@ public sealed class BoundedProviderPool<TProvider>(
     private readonly Func<DateTimeOffset> _clock = clock ?? Monotonic();
 
     private readonly Dictionary<ProviderKey, Entry> _entries = [];
-    private readonly ConditionalWeakTable<TProvider, StrongBox<ProviderKey>> _keys = [];
+    private readonly BuiltProviders<TProvider> _built = new();
     private readonly Lock _lock = new();
 
     private long _created;
@@ -91,12 +90,8 @@ public sealed class BoundedProviderPool<TProvider>(
                 return existing.Instance;
             }
 
-            var instance = factory() ?? throw new InvalidOperationException(
-                $"the factory for '{key}' returned null");
-            ProviderPoolGuard.EnsureBuiltIdMatchesSlot(instance, key);
-
+            var instance = _built.Build(key, factory);
             _entries[key] = new Entry(instance, _clock(), ++_ticket);
-            _keys.AddOrUpdate(instance, new StrongBox<ProviderKey>(key));
             _created++;
 
             EvictOverflow();
@@ -105,13 +100,7 @@ public sealed class BoundedProviderPool<TProvider>(
     }
 
     /// <inheritdoc/>
-    public bool TryGetKey(TProvider instance, out ProviderKey key)
-    {
-        ArgumentNullException.ThrowIfNull(instance);
-        if (_keys.TryGetValue(instance, out var box)) { key = box.Value; return true; }
-        key = default;
-        return false;
-    }
+    public bool TryGetKey(TProvider instance, out ProviderKey key) => _built.TryGetKey(instance, out key);
 
     /// <inheritdoc/>
     public bool Retire(ProviderKey key)

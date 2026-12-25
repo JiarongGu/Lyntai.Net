@@ -14,11 +14,10 @@
   ],
   "coreBudgetBytes": 30000,
   "domain": {
-    "summary": "Lyntai (灵台): a .NET 10 library, shipped as NuGet packages, for building LLM applications: one ITextClient front door routing and failing over across providers, pluggable storage, and the LLM-ops layer (prompts, scoring, traces, long-term memory, jobs, media generation).",
+    "summary": "Lyntai (灵台): a .NET 10 library, shipped as NuGet packages, for applications that run their own agents: agent sessions, MCP tools in both directions, long-term memory that can be corrected, one ITextClient front door routing and failing over across providers, pluggable storage, and the LLM-ops layer (prompts, scoring, traces, jobs).",
     "owns": [
-      "the LLM provider abstraction: the ITextClient front door, TextRouter/MediaRouter fallback and the ProviderVerdict taxonomy (src/Lyntai.Core/Inference)",
+      "the LLM provider abstraction: the ITextClient front door, TextRouter fallback and the ProviderVerdict taxonomy (src/Lyntai.Core/Inference)",
       "the provider adapters: CLI, HTTP, in-process LlamaSharp and ONNX, bridged (src/Lyntai.Providers.*)",
-      "media generation backends (src/Lyntai.Generation)",
       "the storage domain interfaces and their SQLite, PostgreSQL, in-memory and file-system backends, with every lyntai_* table and its migrations (src/Lyntai.Core/Storage, src/Lyntai.Storage.*)",
       "long-term memory: named memory engines, the graph memory policies, semantic memory and the vector store (src/Lyntai.Core/Memory)",
       "the LLM-ops layer: prompt registry, scorers and evaluation, run traces, usage budget, response cache, rate limits (src/Lyntai.Core)",
@@ -27,7 +26,7 @@
     ],
     "accepts": [
       "a capability an application needs from an LLM library, stated as the general need rather than the application's shape",
-      "a new provider, storage backend, scorer, generation backend or memory policy behind an existing seam",
+      "a new provider, storage backend, scorer or memory policy behind an existing seam",
       "a defect in routing, fallback, storage, memory recall or any shipped package",
       "a question about what Lyntai promises: its public surface, its data, how a figure it reports is derived",
       "an upgrade question for a consumer moving between Lyntai releases"

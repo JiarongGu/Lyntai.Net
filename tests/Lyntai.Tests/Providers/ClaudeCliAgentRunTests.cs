@@ -39,6 +39,9 @@ public class ClaudeCliAgentRunTests
         /// <summary>A CLI that does not go when its stdin closes, so only a kill ends it.</summary>
         public bool IgnoresStdinClose { get; init; }
 
+        /// <summary>A process its own kill does not end.</summary>
+        public bool SurvivesKill { get; init; }
+
         /// <summary>Thrown at the first read, before stdin is asked for: the process never started.</summary>
         public Exception? SpawnFault { get; init; }
 
@@ -122,7 +125,7 @@ public class ClaudeCliAgentRunTests
                 StdinClosed = true;
                 if (!IgnoresStdinClose) _out.Writer.TryComplete();   // a CLI whose stdin closed ends its session and goes
             });
-            await foreach (var line in _out.Reader.ReadAllAsync(ct))
+            await foreach (var line in _out.Reader.ReadAllAsync(SurvivesKill ? CancellationToken.None : ct))
             {
                 yield return line;
                 Interlocked.Increment(ref _consumed);
@@ -279,8 +282,9 @@ public class ClaudeCliAgentRunTests
         Assert.True(ClaudeAgentArgs.TryBuild(options, (_, _) => "<unused>", out var oneTurn, out _, out _));
         var args = cli.Args!;
         Assert.Equal("stream-json", ValueAfter(args, "--input-format"));
-        Assert.Equal([.. oneTurn], args.Where((_, i) => i != args.ToList().IndexOf("--input-format") && i != args.ToList().IndexOf("--input-format") + 1));
-        Assert.DoesNotContain("--replay-user-messages", args);
+        Assert.Equal([.. oneTurn], args.Where((_, i) => i != args.ToList().IndexOf("--input-format") && i != args.ToList().IndexOf("--input-format") + 1 && args[i] != "--replay-user-messages"));
+        Assert.Single(args, "--replay-user-messages");   // the echo says where a word landed
+        Assert.DoesNotContain("--replay-user-messages", oneTurn);
         Assert.Equal("be brief", ValueAfter(args, "--append-system-prompt"));
         Assert.Equal(["one", "two"], cli.Written.Select(UserText));   // never led by the system prompt
         Assert.DoesNotContain(cli.Written, line => Type(line) == "control_request");   // no initialize: the open is the spawn
@@ -356,26 +360,157 @@ public class ClaudeCliAgentRunTests
         Assert.Equal(AgentRunSubtypes.Over, (await run.Ended.WaitAsync(Wait)).Subtype);
     }
 
-    // ── what the run refuses ─────────────────────────────────────────────────
+    // ── a word on a busy run (AG53) ──────────────────────────────────────────
 
-    [Fact] // STEER3 (2.1.322): a word on a busy CLI folds at a tool step but is the next turn after a streaming one, and nothing tells which
-    public async Task A_word_on_a_busy_run_is_refused_busy_and_no_line_is_written()
+    // COMPOSED: the user line as the run writes it, marked isReplay; WHERE it falls is RECORDED (the study's §11.4, 2.1.325)
+    private static string Echo(string text) =>
+        $$"""{"type":"user","message":{"role":"user","content":[{"type":"text","text":"{{text}}"}]},"parent_tool_use_id":null,"session_id":"s1","isReplay":true}""";
+
+    private static string ToolDone(string id) =>
+        $$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"{{id}}","content":"ok"}]},"session_id":"s1"}""";
+
+    private static Func<JsonNode, bool> Line(string text) => line => IsUser(line) && UserText(line) == text;
+
+    [Fact] // RECORDED order at a tool step: the tool's result, the echo, the next model call, and one result for both
+    public async Task A_word_echoed_before_the_running_turns_result_folds_into_it_and_owns_the_rest()
     {
         var cli = new KeptCli();
         await using var run = await Open(cli);
         var first = await run.SendAsync("one");
-        cli.Say(Init(), MessageStart("m1"), Delta("work"));
+        cli.Say(Init(), Echo("one"), MessageStart("m1"), Assistant("looking"), ToolUse("toolu_1"));
         await cli.Settled();
 
-        var refused = await run.SendAsync("a word");
+        var word = await run.SendAsync("a word");
+        await cli.Wrote(Line("a word"));
+        Assert.False(await run.StopAsync());   // no interrupt while the word is on its way
+        cli.Say(ToolDone("toolu_1"), Echo("a word"), MessageStart("m2"), Delta("both"), Assistant("both", "m2"), Result("both"));
 
-        var ended = Ended(await Read(refused));
-        Assert.Equal((ProviderVerdict.Unsupported, AgentRunSubtypes.Busy, AgentDelivery.NeverSent), (ended.Verdict, ended.Subtype, ended.Failure!.Delivery));
-        Assert.Equal(AgentRunTurnOrigin.Sent, refused.Origin);
-        cli.Say(Result("done"));
-        Assert.Equal(ProviderVerdict.Ok, (await first.Ended.WaitAsync(Wait)).Verdict);
-        Assert.Equal(["one"], cli.Written.Select(UserText));
+        var earlier = await Read(first);
+        var folded = Ended(earlier);
+        Assert.Equal((ProviderVerdict.Ok, false, AgentRunSubtypes.Folded, "looking"), (folded.Verdict, folded.IsError, folded.Subtype, folded.FinalText));
+        Assert.Single(earlier.OfType<ToolResult>());
+        Assert.Empty(earlier.OfType<UsageFinal>());   // the one result is the word's
+        var rest = await Read(word);
+        Assert.Equal((ProviderVerdict.Ok, "both"), (Ended(rest).Verdict, Ended(rest).FinalText));
+        Assert.NotEqual(AgentRunSubtypes.Folded, Ended(rest).Subtype);
+        Assert.Equal(["both"], rest.OfType<TextDelta>().Select(d => d.Text));
+        Assert.Single(rest.OfType<UsageFinal>());
+        Assert.DoesNotContain(cli.Written, IsInterrupt);
     }
+
+    [Fact] // RECORDED order after a streaming step: the running turn's result, a fresh init, the echo, then the word's own turn
+    public async Task A_word_echoed_after_the_running_turns_result_is_the_next_turn()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+        var first = await run.SendAsync("one");
+        cli.Say(Init(), Echo("one"), MessageStart("m1"), Delta("half"));
+        await cli.Settled();
+
+        var word = await run.SendAsync("a word");
+        await cli.Wrote(Line("a word"));
+        cli.Say(Assistant("half"), Result("half"), Init(), Echo("a word"), MessageStart("m2"), Delta("next"), Assistant("next", "m2"), Result("next"));
+
+        var own = Ended(await Read(first));
+        Assert.Equal((ProviderVerdict.Ok, "half"), (own.Verdict, own.FinalText));
+        Assert.NotEqual(AgentRunSubtypes.Folded, own.Subtype);
+        var next = await Read(word);
+        Assert.Equal("next", Ended(next).FinalText);
+        Assert.Equal(["next"], next.OfType<TextDelta>().Select(d => d.Text));
+        Assert.Equal(["one", "a word"], cli.Written.Select(UserText));
+    }
+
+    [Fact] // one line at a time is out unechoed, so each echo names one line however many words are sent
+    public async Task A_word_waits_in_the_run_until_the_line_before_it_is_taken_up()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+        var first = await run.SendAsync("one");
+        var second = await run.SendAsync("two");
+        var third = await run.SendAsync("three");
+        cli.Say(Init());
+        await cli.Wrote(Line("one"));
+        await cli.Settled();
+        Assert.Equal(["one"], cli.Written.Select(UserText));
+
+        cli.Say(Echo("one"), ToolUse("toolu_1"));
+        await cli.Wrote(Line("two"));
+        await cli.Settled();
+        Assert.Equal(["one", "two"], cli.Written.Select(UserText));
+
+        cli.Say(ToolDone("toolu_1"), Echo("two"));
+        await cli.Wrote(Line("three"));
+        cli.Say(Result("done"), Init(), Echo("three"), Result("last"));
+
+        Assert.Equal(AgentRunSubtypes.Folded, (await first.Ended.WaitAsync(Wait)).Subtype);
+        Assert.Equal("done", (await second.Ended.WaitAsync(Wait)).FinalText);
+        Assert.Equal("last", (await third.Ended.WaitAsync(Wait)).FinalText);
+    }
+
+    [Fact] // SYNTHETIC: a CLI that echoes nothing never has the word written into its turn, and answers it as an ordinary next one
+    public async Task Without_an_echo_a_word_is_written_after_the_result_as_the_next_turn()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+        var first = await run.SendAsync("one");
+        var word = await run.SendAsync("two");
+        cli.Say(Init(), Delta("a"));
+        await cli.Settled();
+        Assert.DoesNotContain(cli.Written, Line("two").Invoke);
+
+        cli.Say(Result("first"));
+        await cli.Wrote(Line("two"));
+        cli.Say(Init(), Result("second"));
+
+        Assert.Equal("first", (await first.Ended.WaitAsync(Wait)).FinalText);
+        Assert.Equal("second", (await word.Ended.WaitAsync(Wait)).FinalText);
+    }
+
+    [Fact] // SYNTHETIC: a replayed line with other words is no sign of the word that is out
+    public async Task An_echo_of_other_words_lands_nothing()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+        var first = await run.SendAsync("one");
+        cli.Say(Init(), Echo("one"), ToolUse("toolu_1"));
+        await cli.Settled();
+        var word = await run.SendAsync("a word");
+        await cli.Wrote(Line("a word"));
+
+        cli.Say(ToolDone("toolu_1"), Echo("something else"));
+        await cli.Settled();
+        Assert.False(first.Ended.IsCompleted);
+
+        cli.Say(Echo("a word"), Result("done"));
+        Assert.Equal(AgentRunSubtypes.Folded, (await first.Ended.WaitAsync(Wait)).Subtype);
+        Assert.Equal("done", (await word.Ended.WaitAsync(Wait)).FinalText);
+    }
+
+    [Fact] // the run's end cuts the running turn and every word that never landed, and a word with no echo was never read
+    public async Task A_process_that_ends_with_words_on_their_way_ends_each_never_sent()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+        var first = await run.SendAsync("one");
+        cli.Say(Init(), Echo("one"), Delta("half"));
+        await cli.Settled();
+        var written = await run.SendAsync("two");
+        var held = await run.SendAsync("three");
+        await cli.Wrote(Line("two"));
+
+        cli.EndOutput();
+
+        Assert.Equal(AgentDelivery.Taken, Ended(await Read(first)).Failure!.Delivery);
+        foreach (var word in new[] { written, held })
+        {
+            var ended = Ended(await Read(word));
+            Assert.Equal((true, AgentDelivery.NeverSent), (ended.IsError, ended.Failure!.Delivery));
+        }
+        Assert.Equal("process-exited", (await run.Ended.WaitAsync(Wait)).Subtype);
+        Assert.DoesNotContain(cli.Written, Line("three").Invoke);
+    }
+
+    // ── what the run refuses ─────────────────────────────────────────────────
 
     [Theory] // the stopped turn's end and the CLI's answer to the stop are both awaited, in either order, before the next line
     [InlineData(true)]
@@ -383,7 +518,7 @@ public class ClaudeCliAgentRunTests
     public async Task A_send_after_a_stop_is_refused_until_both_the_answer_and_the_turns_end_are_in(bool answerFirst)
     {
         var cli = new KeptCli();
-        await using var run = await Open(cli);
+        await using var run = await Open(cli, time: new ManualTimeProvider());   // the stop's grace never runs out on a busy machine
         var first = await run.SendAsync("long");
         cli.Say(Init(), Delta("half"));
         await cli.Settled();
@@ -399,13 +534,27 @@ public class ClaudeCliAgentRunTests
         await cli.Settled();
 
         var next = await run.SendAsync("again");
+        await cli.Wrote(Line("again"));
         cli.Say(Result("ok"));
         Assert.Equal(AgentRunSubtypes.Cancelled, (await first.Ended.WaitAsync(Wait)).Subtype);
         Assert.Equal(ProviderVerdict.Ok, Ended(await Read(next)).Verdict);
         Assert.Equal(["long", "again"], cli.Written.Where(IsUser).Select(UserText));
     }
 
-    [Fact] // the door takes no word into a running turn, so it offers no steer
+    [Fact] // the line this door writes holds words, and an image dropped from it would be answered about unseen
+    public async Task An_image_is_refused_and_nothing_is_written_for_it()
+    {
+        var cli = new KeptCli();
+        await using var run = await Open(cli);
+
+        var turn = await run.SendAsync(new AgentPrompt("what is this") { Images = [new TextAttachment("image/png", [1])] });
+
+        Assert.False(run.TakesImages);
+        Assert.Equal(AgentRunSubtypes.ImagesUnavailable, (await turn.Ended).Subtype);
+        Assert.Equal(AgentDelivery.NeverSent, (await turn.Ended).Failure!.Delivery);
+    }
+
+    [Fact] // a word waits for the CLI's next step or turn and nothing cuts in, so the door offers no steer
     public async Task A_run_on_this_door_is_no_steering_run()
     {
         var cli = new KeptCli();
@@ -475,6 +624,7 @@ public class ClaudeCliAgentRunTests
         cli.Say(Assistant("unprompted", "m9"), Result("unprompted"));
         await cli.Settled();
         var next = await run.SendAsync("three");
+        await cli.Wrote(Line("three"));   // a result said before the line is recorded would end the turn first
         cli.Say(Result("three"));
         var events = await Read(next);
 
@@ -517,6 +667,24 @@ public class ClaudeCliAgentRunTests
         await Eventually(() => cli.Pause.IsPaused);
     }
 
+    [Fact] // a host looks at the run once the turn has ended, and sends its next words into it or opens another
+    public async Task A_turn_that_ended_with_its_run_is_told_once_the_run_is_over()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var cli = new KeptCli();
+            await using var run = await Open(cli, Session() with { McpServers = [AgentMcpServer.Http("tools", "http://127.0.0.1:9/mcp")] });
+            var turn = await run.SendAsync("long");
+            var watching = Task.Factory.StartNew(() =>
+            {
+                while (!turn.Ended.IsCompleted) Thread.SpinWait(1);
+                return run.Ended.IsCompleted;
+            }, TaskCreationOptions.LongRunning);
+            cli.EndOutput();
+            Assert.True(await watching.WaitAsync(Wait), $"round {i}: the turn had ended and its run had not");
+        }
+    }
+
     [Fact] // the run's MCP document is written once for the run and lives as long as it does
     public async Task Disposing_the_run_closes_stdin_ends_it_disposed_cuts_an_open_turn_and_deletes_its_mcp_document()
     {
@@ -554,6 +722,48 @@ public class ClaudeCliAgentRunTests
         Assert.Contains("did not leave within its grace", ended.Diagnostic);
     }
 
+    [Fact] // a host that ends a run from two places leaves the process to neither: the second waits as the first does
+    public async Task A_second_dispose_returns_only_once_the_run_is_over()
+    {
+        var time = new ManualTimeProvider();
+        var cli = new KeptCli { IgnoresStdinClose = true };
+        var run = await Open(cli, time: time);
+        var first = run.DisposeAsync().AsTask();
+        await Eventually(() => time.Pending > 0);
+
+        var second = run.DisposeAsync().AsTask();
+
+        Assert.False(second.IsCompleted);
+        time.Advance(ClaudeCliAgentRun.DefaultStopGrace + TimeSpan.FromSeconds(1));
+        await second.WaitAsync(Wait);
+        Assert.True(run.Ended.IsCompleted);
+        await first.WaitAsync(Wait);
+    }
+
+    [Fact] // a host's own exit waits on this, so a process nothing can end costs it two graces and never the exit
+    public async Task A_dispose_returns_after_a_second_grace_when_the_kill_ends_nothing()
+    {
+        var time = new ManualTimeProvider();
+        var cli = new KeptCli { IgnoresStdinClose = true, SurvivesKill = true };
+        var run = await Open(cli, time: time);
+        var open = await run.SendAsync("long");
+        var disposing = run.DisposeAsync().AsTask();
+
+        for (var grace = 0; grace < 2; grace++)
+        {
+            await Eventually(() => time.Pending > 0);
+            Assert.False(disposing.IsCompleted);
+            time.Advance(ClaudeCliAgentRun.DefaultStopGrace + TimeSpan.FromSeconds(1));
+        }
+
+        await disposing.WaitAsync(Wait);
+        var ended = await run.Ended.WaitAsync(Wait);
+        Assert.Equal((ProviderVerdict.Ok, AgentRunSubtypes.Disposed), (ended.Verdict, ended.Subtype));
+        Assert.Contains("may still run", ended.Diagnostic);
+        Assert.Equal("run-disposed", Ended(await Read(open)).Failure!.By);
+        cli.EndOutput();
+    }
+
     [Fact] // a process that ends under an open turn ends the run with it
     public async Task A_process_that_ends_under_an_open_turn_ends_both()
     {
@@ -582,7 +792,9 @@ public class ClaudeCliAgentRunTests
         Assert.Equal((ProviderVerdict.Failed, true), (ended.Verdict, ended.IsError));
         Assert.Equal("process.spawn", ended.Failure!.By);
         Assert.Null(run.SessionId);
-        Assert.Equal(AgentRunSubtypes.Over, Ended(await Read(await run.SendAsync("anything"))).Subtype);
+        var refused = Ended(await Read(await run.SendAsync("anything")));
+        Assert.Equal((AgentRunSubtypes.Over, "process.spawn", AgentDelivery.NeverSent), (refused.Subtype, refused.Failure!.By, refused.Failure.Delivery));
+        Assert.Contains("cannot find the file", refused.Diagnostic);
         Assert.False(await run.StopAsync());
     }
 
@@ -634,11 +846,11 @@ public class ClaudeCliAgentRunTests
 
         Assert.Equal(AgentAbilities.All.Order(StringComparer.Ordinal), door.Abilities.Select(c => c.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
-            [AgentSupport.Supported, AgentSupport.Unknown, AgentSupport.Supported, AgentSupport.Unsupported, AgentSupport.Unknown, AgentSupport.Unknown, AgentSupport.Unsupported, AgentSupport.Unsupported],
+            [AgentSupport.Supported, AgentSupport.Supported, AgentSupport.Supported, AgentSupport.Unsupported, AgentSupport.Unknown, AgentSupport.Unknown, AgentSupport.Unsupported, AgentSupport.Unsupported],
             new[] { AgentAbilities.KeptRun, AgentAbilities.QueuedWords, AgentAbilities.KeepingStop, AgentAbilities.Steering, AgentAbilities.ModelReask, AgentAbilities.ReplayTold, AgentAbilities.RepeatableOpen, AgentAbilities.PermissionRequests }
                 .Select(door.SupportFor));
         Assert.Equal(("claude 2.1.281", "claude 2.1.281"), (Claim(AgentAbilities.KeptRun).AppliesTo, Claim(AgentAbilities.KeepingStop).AppliesTo));
-        Assert.Contains("2.1.322", Claim(AgentAbilities.QueuedWords).Evidence);
+        Assert.Equal("claude 2.1.325", Claim(AgentAbilities.QueuedWords).AppliesTo);
         Assert.IsAssignableFrom<IAgentRunProvider>(provider);
         Assert.IsAssignableFrom<IAgentUsageSource>(provider);
         Assert.IsAssignableFrom<IAgentAuthSource>(provider);

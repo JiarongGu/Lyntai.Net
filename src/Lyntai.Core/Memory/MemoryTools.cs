@@ -49,8 +49,8 @@ internal static partial class MemoryTools
     }
 
     /// <summary>Render a recall as the observation fed back to the model; <paramref name="cosines"/>, where given, adds each
-    /// item's vector similarity to the query.</summary>
-    internal static string Render(MemoryRecall recall, IReadOnlyDictionary<MemoryRef, double>? cosines = null) =>
+    /// item's vector similarity to the query, and <paramref name="show"/> names the metadata told beside it.</summary>
+    internal static string Render(MemoryRecall recall, IReadOnlyDictionary<MemoryRef, double>? cosines = null, IReadOnlyList<string>? show = null) =>
         JsonExtract.WriteObject(writer =>
     {
         writer.WriteString("ran", recall.Ran.ToString());
@@ -64,6 +64,14 @@ internal static partial class MemoryTools
             // to fetch, which is the affordance that makes it call expand. Omitting the key is silent.
             writer.WriteString("content", item.Content);
             writer.WriteString("grade", item.Grade.ToString());
+            // only what the host named: the rest of an entry's metadata is its own, and may not be a model's to read
+            if (show is { Count: > 0 } && item.Metadata is { } metadata && show.Any(metadata.ContainsKey))
+            {
+                writer.WriteStartObject("metadata");
+                foreach (var key in show)
+                    if (metadata.TryGetValue(key, out var value)) writer.WriteString(key, value);
+                writer.WriteEndObject();
+            }
             writer.WriteNumber("links", item.Degree);
             writer.WriteNumber("retrievability", Math.Round(item.Retrievability, 3));
             // only where it has some: an ended fact says so, and an untimed one is the observation it always was
@@ -135,7 +143,8 @@ internal static partial class MemoryTools
     }
 
     /// <summary>The recall tool for <paramref name="engine"/> — returns headlines, not full text.</summary>
-    internal static ITool Recall(IMemoryEngine engine, string prefix, string taskKey, string? scope, string? lens = null) =>
+    internal static ITool Recall(IMemoryEngine engine, string prefix, string taskKey, string? scope, string? lens = null,
+        IReadOnlyList<string>? show = null) =>
         new FunctionTool(
             $"{prefix}_recall",
             async (argumentsJson, ct) =>
@@ -148,7 +157,7 @@ internal static partial class MemoryTools
                     ReadInt(argumentsJson, "limit") is { } asked ? Math.Clamp(asked, 1, MaxRecallLimit) : null)
                     { Lens = lens },
                     ct).ConfigureAwait(false);
-                return Render(recall);
+                return Render(recall, show: show);
             },
             $"Search remembered context in '{engine.Name}'. Returns short headlines with a 'ref' for each — " +
             $"call {prefix}_expand with a ref to read the full text and what it is linked to. Items marked " +
@@ -164,7 +173,7 @@ internal static partial class MemoryTools
     /// <summary>The lookup tool for <paramref name="engine"/>: a recall through the <see cref="MemoryLenses.Lookup"/> lens that
     /// changes nothing it reads and gives each item's vector similarity to the query, so a model can read "nothing close" — an
     /// empty page, or only low values — rather than take the nearest thing as an answer.</summary>
-    internal static ITool Lookup(IMemoryEngine engine, string prefix, string taskKey, string? scope) =>
+    internal static ITool Lookup(IMemoryEngine engine, string prefix, string taskKey, string? scope, IReadOnlyList<string>? show = null) =>
         new FunctionTool(
             $"{prefix}_lookup",
             async (argumentsJson, ct) =>
@@ -177,7 +186,7 @@ internal static partial class MemoryTools
                     ReadInt(argumentsJson, "limit") is { } asked ? Math.Clamp(asked, 1, MaxRecallLimit) : null)
                     { Lens = MemoryLenses.Lookup, Explain = true },
                     ct).ConfigureAwait(false);
-                return Render(recall, CosinesOf(recall));
+                return Render(recall, CosinesOf(recall), show);
             },
             $"Look up facts in '{engine.Name}' without changing what it remembers. Each item carries 'cosine', how close its " +
             "meaning is to the query (1 is identical); an empty result or only low values means nothing close is known.",
@@ -201,7 +210,8 @@ internal static partial class MemoryTools
     }
 
     /// <summary>The expand tool for <paramref name="engine"/> — full text plus neighbours.</summary>
-    internal static ITool Expand(IMemoryEngine engine, string prefix, string taskKey, string? scope, string? lens = null) =>
+    internal static ITool Expand(IMemoryEngine engine, string prefix, string taskKey, string? scope, string? lens = null,
+        IReadOnlyList<string>? show = null) =>
         new FunctionTool(
             $"{prefix}_expand",
             async (argumentsJson, ct) =>
@@ -220,7 +230,7 @@ internal static partial class MemoryTools
                 // an empty answer is a missing entry or one of another task, and the model is told only that
                 return recall.Items.Count == 0
                     ? """{"error":"no such item in this task's memory; pass a 'ref' returned by the matching recall tool"}"""
-                    : Render(recall);
+                    : Render(recall, show: show);
             },
             $"Read the full text of one item in '{engine.Name}' and the headlines of what it is linked to. " +
             $"Pass the 'ref' from a {prefix}_recall result.",

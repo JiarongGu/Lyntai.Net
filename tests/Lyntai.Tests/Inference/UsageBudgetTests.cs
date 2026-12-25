@@ -28,14 +28,6 @@ public class UsageBudgetTests
         Assert.Equal(new ProviderUsage(10, 5, 0.10), projected); // cache reads are a text-shape detail
     }
 
-    [Fact]
-    public void MediaUsage_projects_its_cost_alone()
-    {
-        var projected = new MediaUsage(Count: 4, Seconds: 12.5, CostUsd: 0.30).ToProviderUsage();
-
-        Assert.Equal(new ProviderUsage(CostUsd: 0.30), projected); // counts and seconds are not tokens
-    }
-
     // ---- tracker -------------------------------------------------------------------------------------
 
     [Fact]

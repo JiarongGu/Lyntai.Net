@@ -23,7 +23,7 @@ public sealed class BudgetOptions
     public double? ReserveCostUsd { get; set; }
 
     /// <summary>The tokens (input + output) HELD against the token caps while one call runs — the token half of
-    /// <see cref="ReserveCostUsd"/>, on the same terms. A render holds none: token caps never bind one.</summary>
+    /// <see cref="ReserveCostUsd"/>, on the same terms.</summary>
     public long? ReserveTokens { get; set; }
 
     /// <summary>How long a hold counts if its call never reconciles — a process that died mid-call. Past it the

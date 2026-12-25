@@ -240,8 +240,8 @@ host-enabled, validated per door and version, side effects declared, unknown on 
   `IAgentAccountPolicy` seam. Only the ordered walk ships.
 - **As built (AG6):** `AgentAccountPool` over `AgentPoolOptions.Choices` (`AgentChoice`: provider, model, effort and
   its accounts); `PickAsync` answers an `AgentSeat` once per turn, `ReportAsync` takes the turn's `SessionEnded`
-  back, and the rotation therefore lands on the next pick. The reducer (`AgentPoolReducer`, a public static class of
-  pure functions over an `AgentPoolSnapshot`, **D247**) holds a set of `AgentHoldEntry` rows, one per scope and cause. **What a failure holds:** its own `Restriction` (a limit or an access
+  back, and the rotation therefore lands on the next pick. The reducer (`AgentPoolReducer`, an internal class of
+  pure functions over an `AgentPoolSnapshot`, **D247**, **D421**) holds a set of `AgentHoldEntry` rows, one per scope and cause. **What a failure holds:** its own `Restriction` (a limit or an access
   failure holds something even when the door stated nothing; a transient or fatal one only when it carries one). The
   subject picks the scope: `Account` the account, `Endpoint` the provider, `Pool` the allowance an
   `IAgentAllowanceSource` showed (else only the account it was seen on, since an unknown extent is not guessed),
@@ -258,47 +258,42 @@ host-enabled, validated per door and version, side effects declared, unknown on 
   re-open condition). No door implements `IAgentAllowanceSource` yet, so every `Pool` restriction holds one account
   today.
 
-### 5.5 Context that travels
+### 5.5 The record of the work (**D344**, **D429**, **D431**, **D432**)
 
-- **A transcript** is what a host records of a conversation: its words with who said them, each turn's last
-  agent message, a one-line summary of each turn's tool calls, the last plan. A recorder folds the event
-  stream into one so a host need not.
-- **A brief is a pure function of a transcript and a bound**, composed without a model: what it is and that it
-  is not the agent's memory, the request as first written, every host word verbatim and another agent's as
-  its claim, each turn's last message, the plan, host-supplied facts (the library does not read git), and a
-  count of what was left out. The person's words come first and the turns newest first when the bound bites.
-- **A hand-over** is a decision, not a feature of the pool: the same provider, account and resume ability
-  continues with the `ResumeToken`; anything else starts a fresh session whose prompt carries the brief. The
-  position of the brief in the prompt is the adapter's, as `SystemPrompt`'s is.
-- **Not memory.** No `IMemoryEngine` is involved and no model summarises. A brief is a record's projection and
-  expires with the move that used it.
-- **As built (AG7):** `AgentTranscriptRecorder` folds a turn (`BeginTurn` with the options, then each event), and
-  `RecordingAgentSession` does both around any `IAgentSession`; an `AgentTranscript` holds `TranscriptTurn`s, each
-  with an `AgentConversationSource` (provider, door, account — the host's names). `AgentBriefComposer` composes the
-  brief and `AgentHandover.Decide` decides the move; `AddAgentBrief` sets the bound. The bound is
-  `AgentBriefOptions.MaxCharacters` in Unicode characters, not UTF-16 units, bytes or tokens. **Order of the
-  brief:** preamble, the host's words verbatim (the first request, later prompts, standing instructions), host
-  facts, one block per turn (outcome, the agent's last message quoted line by line behind `> `, a tool line), the
-  last plan, the left-out count. **The bound cuts, first to go first:** tool lines oldest turn first; messages
-  oldest turn first, the newest turn's excepted; the plan; the newest turn's message; facts last-listed first.
-  Never cut: the preamble, the host's words, the per-turn headers, the count. A part is kept whole or dropped
-  whole, and because the count is text a cut that would lengthen the brief is not made: the shortest reachable
-  brief comes back with `WithinBound` false. A resume needs a recorded session id, the same provider, door and
-  account, and the door stating resume `Supported` (`Unknown` is not promised); every other case is a fresh
-  session, and `AgentHandoverDecision.Apply` leads its prompt with the brief, the host's new request after a marker.
+- **`SessionContext`** is the record, apart from any agent: an append-only log of typed entries (`Work`, `Decided`, `Plan`, `Standing`,
+  `Step`, `Found`, `Tree`), each with an id a later entry may replace, who wrote it, when, where the original is and whose conversation it belongs
+  to. Nothing is deleted and no model writes it. Only the host writes `Work`, and an agent's entry never replaces the host's.
+- **`SessionContextLog`** keeps the record in the conversation store and opens a session on it. An agent's entries are read off its events: a tool when it begins
+  and again when it answers, the plan when it changes, the last words when the turn ends. A turn the host drives itself goes through `RecordAsync`, and a loop of its own is better opened as an agent, which takes requests up (**D433**).
+- **One turn holds a context at a time**, across processes: its beginning and end are events of the same thread, a dead process is looked up, and another
+  process asks for the work (`AskToHandOverAsync`). **The application's own tools** are written down by `ToolInvocation`, and an `IRecoverableTool` is asked what became of a call that was cut off.
+- **A request** (`AddRequestAsync`) is kept in the same thread whether or not a turn holds it, one a message, and is no entry until a turn takes it up. How far it has got is read from the
+  entries of the turns that were for it; the host closes it once the answer was handed back.
+- **A hand-over** is a decision, not a feature of the pool: `AgentHandover.Decide` lets the conversation go on for the same provider, door and account, where the
+  door states `resume` `Supported` (`Unknown` is not promised), and otherwise a new one starts from the record.
+- **Not memory.** No `IMemoryEngine` is involved and no model summarises. What the project knows is looked up by the agent, over tools the
+  host serves it (`IAgentToolServer`).
 
-### 5.6 A session's context (**D344**)
+### 5.6 How it reaches an agent
 
-- **`SessionContext`** is the session's own record, apart from any agent: an append-only log of typed entries (`Work`, `Decided`,
-  `Found`, `Standing`, `Tree`), each with an id a later entry may supersede. Nothing is deleted and no model writes it. The host writes
-  its entries; a turn's `ReadBack` adds the agent's, as claims. Only the host writes `Work`, and an agent's entry never replaces the host's.
 - **`IContextRendering`** states per door what a provider can be handed and renders the context in a `ContextForm`. **Seed**, the main path,
   writes the host's recorded turns, tool calls and results and every live entry (as the host's words) in the agent's own resumable format through the
   provider's `IConversationSeedWriter`; the host places the files and resumes under the id. **Resume** is its cheap case: the agent's own
   conversation plus the host's entries since a position, only where `AgentHandover.Decide` allows. **Prompt** is a bounded head
-  (`ContextHeadComposer`, which generalises the brief) plus files, the floor for an agent that takes no conversation in.
+  plus files, the floor for an agent that takes no conversation in.
 - **A writer is held by `SeedWriterConformance.Check`**, which each provider's test calls; whether a vendor's agent loads what is written is that
   provider's test on the real agent, so a writer states `Unknown` until then. No vendor's writer ships yet.
+- **Who picks.** `Render` makes the form it is asked for or says why not. `SessionContextLog.Open` picks Resume where the conversation can go on, else
+  Prompt. It never picks Seed, whose files belong in the agent's own home.
+- **What works today** (2026-12-25). **Prompt** renders for every door. **Resume** renders where the door states `resume` `Supported`: the Claude CLI and
+  Codex exec doors; a protocol door states `Unknown` and the chat-completions door `Unsupported`, so a new conversation starts there. **Seed** is refused
+  `FormNotMeasured` without a writer, and with one it is the lesser of the writer's claim and the door's `resume`, so those same two doors are the
+  only ones a writer can open now. The tests and the package check hold the record, the bound, the refusals and the writer's contract against
+  stand-ins; none ran a vendor's agent. A missing writer is work not done, not a finding against Seed.
+- **What a writer has to show** before it states `Supported`, per door and agent version. It may be a provider package's or the host's own, handed to
+  the constructor. (1) `SeedWriterConformance.Check` returns nothing. (2) The real agent resumes a written conversation it did not make and answers
+  from something only that conversation holds. (3) Its cost is recorded beside the Prompt head's for the same context, since one that costs more
+  re-opens **D344**. An agent that will not load the files makes that door `Unsupported`, and Prompt stays its floor.
 
 ## 6. Which agents and doors first
 

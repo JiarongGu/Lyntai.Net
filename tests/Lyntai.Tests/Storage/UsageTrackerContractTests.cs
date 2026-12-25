@@ -85,15 +85,15 @@ public abstract class IdempotentUsageContractFacts : StoreContractSuite<IIdempot
     [SkippableTheory, ContractFacts(typeof(IdempotentUsageContract))]
     public Task Satisfies_the_contract(string fact) => RunAsync(typeof(IdempotentUsageContract), fact);
 
-    /// <summary>A key outlives the instance that wrote it, or a restarted worker would bill the render again.</summary>
+    /// <summary>A key outlives the instance that wrote it, or a restarted worker would bill the operation again.</summary>
     [SkippableFact]
     public async Task A_key_is_honoured_by_a_FRESH_handle_over_the_same_store()
     {
         var tracker = NewTracker();
         var consumer = "keyed-" + Guid.NewGuid().ToString("N");   // unique: a store may be shared
-        await tracker.RecordOnceAsync(consumer, new ProviderUsage(CostUsd: 0.5), $"generation:video:{consumer}");
+        await tracker.RecordOnceAsync(consumer, new ProviderUsage(CostUsd: 0.5), $"service:operation:{consumer}");
 
-        Assert.False(await Reopen(tracker).RecordOnceAsync(consumer, new ProviderUsage(CostUsd: 0.5), $"generation:video:{consumer}"));
+        Assert.False(await Reopen(tracker).RecordOnceAsync(consumer, new ProviderUsage(CostUsd: 0.5), $"service:operation:{consumer}"));
     }
 }
 

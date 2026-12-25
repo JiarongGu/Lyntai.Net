@@ -14,8 +14,8 @@ public sealed class InMemoryUsageTracker : IReservingUsageTracker, IIdempotentUs
     private readonly object _gate = new();
     // case-INSENSITIVE, matching every consumer-keyed options map (Budget/RateLimit PerConsumer,
     // DefaultModelByConsumer, …): "App" and "app" are ONE consumer identity, so a mixed-casing app can't
-    // silently accrue two separate totals against one cap. The SQL trackers keep per-casing ROWS (their
-    // TEXT PK) but AGGREGATE reads case-insensitively — totals agree across backends.
+    // silently accrue two separate totals against one cap. The SQL trackers fold the name by the same rule
+    // before they store it (UsageTrackerSql.Consumer), so totals agree across backends.
     private readonly Dictionary<string, Totals> _byConsumer = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, UsageReservation> _holds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _keys = new(StringComparer.Ordinal);

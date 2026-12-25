@@ -39,7 +39,7 @@ public static class Model2VecBuilderExtensions
 
         var provider = Model2VecProvider.FromDirectory(modelDirectory, options);
 
-        // A PROVIDER like any other: it goes into the same collection the router selects chat and media
+        // A PROVIDER like any other: it goes into the same collection the router selects chat backends
         // from, so several can be registered and told apart by id (D151). Built already, so the declaration
         // handed to composition is its OWN — never a restatement (D152).
         builder.AddProvider(_ => provider, provider.Capabilities);

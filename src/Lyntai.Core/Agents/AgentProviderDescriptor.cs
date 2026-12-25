@@ -247,7 +247,8 @@ public static class AgentAbilities
     public const string KeptRun = "kept-run";
 
     /// <summary>Take a second prompt on a run's busy process: the agent queues it and folds it into the running turn at its next
-    /// step, so the earlier turn ends <c>folded</c>. Needs <see cref="KeptRun"/>.</summary>
+    /// step, so the earlier turn ends <c>folded</c>, or, where the door's claim says so, runs it as the next turn when no such step
+    /// comes. The earlier turn's end tells which. Needs <see cref="KeptRun"/>.</summary>
     public const string QueuedWords = "queued-words";
 
     /// <summary>Stop a run's turn and then run an ordinary one on the same process and conversation. Needs <see cref="KeptRun"/>.</summary>

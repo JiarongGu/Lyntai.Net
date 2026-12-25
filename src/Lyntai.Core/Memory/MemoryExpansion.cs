@@ -33,6 +33,10 @@ public sealed record MemoryExpansion(MemoryRef Reference)
     /// own read. An empty name throws <see cref="ArgumentException"/>, one the engine does not hold <see cref="KeyNotFoundException"/>.</summary>
     public string? Lens { get; init; }
 
+    /// <summary>The kinds of link to follow, in place of the lens's own choice of them, or null for that choice: what one entry is
+    /// linked to by <c>left-open-by</c>, say, whatever else connects the two. Ordinal; empty follows none.</summary>
+    public IReadOnlyCollection<string>? IncludedKinds { get; init; }
+
     /// <summary>Whether a caller chose this entry to open, so the expansion may teach the engine; false reads it without
     /// learning, as a walk's own selector does.</summary>
     public bool Chosen { get; init; } = true;

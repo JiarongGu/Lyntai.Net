@@ -114,10 +114,6 @@ each:
 | `OnnxCrossEncoderLiveTests` | `LYNTAI_ONNX_RERANK_MODEL_DIR` (a cross-encoder export) |
 | `Model2VecProviderLiveTests`, `WordPieceTokenizerLiveTests` | `LYNTAI_STATIC_MODEL_DIR` (a model2vec directory) |
 | `SentencePieceTokenizerLiveTests`, `OnnxMultilingualLiveTests` | `LYNTAI_SPM_MODEL_DIR` (an XLM-R sentence-transformers export: `tokenizer.json`, `sentencepiece.bpe.model`, `onnx/model.onnx`) |
-| `LocalDiffusionLiveTests` | `LYNTAI_SD_CLI` + `LYNTAI_SD_MODEL` |
-| `ComfyUiLiveTests` | `LYNTAI_COMFYUI_URL` + `LYNTAI_COMFYUI_CHECKPOINT` |
-| `PiperLiveTests` | `LYNTAI_PIPER_CLI` + `LYNTAI_PIPER_MODEL` |
-| `FalLiveTests` | `FAL_KEY` (a fal.ai key) — and it skips again on an account with no balance. Twenty to forty submits per run, about a tenth of a dollar at fal's list price; `FAL_LIVE_VIDEO=1` adds one video submit at $0.02. Run it on purpose, never in `verify` |
 
 The rest ride a running server, CLI or MCP endpoint (`LYNTAI_LIVE_*`, the Ollama and MCP variables); each
 suite's `Skip` message names what it needs.
@@ -154,8 +150,8 @@ checks write again**, so a tree is removed after landing rather than kept for it
 paths, `/` separated, `*` within one segment, a trailing `/**` for the folder and all under it. It is output a run
 rewrites: a `verify` run's redirected output (`_verify.log`; the exit code is read off the run, never through a pipe), the `test` trx (`_test-results`), per-test databases and scratch (`_test-dbs`, `_test-scratch`), the
 guards' fixture trees (`_guard-tests-*`), the e2e data folders (`_e2e-*-data`), `check-samples`' project
-(`_samples`), `consumer-smoke`'s app and feed, the Playground's default data folder, the image-pipeline sample's
-output and `devtools/_live`, the conventional `LYNTAI_LIVE_OUTPUT_DIR` for a live suite's renders.
+(`_samples`), `consumer-smoke`'s app and feed, the Playground's default data folder
+and `devtools/_live`, the conventional `LYNTAI_LIVE_OUTPUT_DIR` for a live suite's renders.
 
 **Never declare a path a person or a session writes by hand, and `devtools/` holds both kinds**, so each entry names
 a folder or a pattern, never `devtools/_**`. Left out on purpose: the benches' output and caches (`_bench-results`,
@@ -237,8 +233,8 @@ silently skipped any file with a non-ASCII NAME — in this repository, `docs/�
 leak past a "clean" run. The three measured defects are pinned as regression tests and each was
 mutation-checked against the old behaviour.
 
-**Every guard script now has a test.** What is left untested here is the three deterministic stubs
-(`provider-stub`, `codex-stub`, `acp-stub`) and the live pack/restore/build/run of `consumer-smoke` itself — a
+**Every guard script now has a test.** What is left untested here is the four deterministic stubs
+(`provider-stub`, `codex-stub`, `acp-stub`, `claude-stub`) and the live pack/restore/build/run of `consumer-smoke` itself — a
 seam that stubbed the pack would test the bookkeeping and none of the risk.
 
 **It also holds a baseline**: on a green run it compares its own counts against `CLAUDE.md`'s
@@ -909,6 +905,10 @@ excuses.
 reason would disarm the check silently. Counts come from each result's outcome, never the trx `Counters`
 element, which reports `notExecuted="0"` for an xUnit skip.
 
+**Without Docker, `LYNTAI_TEST_POSTGRES` names a server** (an Npgsql connection string whose user may create databases and extensions, pgvector installed). Every database the leg makes there is new, named
+`lyntai_…`, and dropped at the end (`ThrowawayPostgres`). Unset, the leg starts its container as before. For a server in a Linux subsystem say `127.0.0.1` and not `localhost`:
+Windows tries `::1` first, and the suite then took more than twice as long.
+
 ### `e2e` — the Playground against the deterministic provider-stub
 
 Runs `samples/Lyntai.Playground` end to end through `devtools/scripts/provider-stub.mjs`, so it needs no key and
@@ -933,6 +933,37 @@ Packs every package to a scratch feed under a throwaway version, then restores +
 console app against the PACKAGES rather than project references. **The only check that exercises what
 actually ships** — nuspecs, dependency groups, symbol packages, the bundle restore. Minutes, so
 deliberately out of `verify`; run it before a release or after touching packaging.
+
+**It also runs the programs a new reader starts from.** A `<!-- smoke: id -->` comment in `docs/guide.md`, `docs/agent-sessions.md`, `docs/memory.md` or the embedded sample's `README.md` marks each, and its
+packages are the `dotnet add package` lines above it, so a package the page forgot fails here. A project its `dotnet add reference` lines name is copied beside the application first. Each is an application of its own:
+text against a stand-in server; memory written by one process and read by another; an agent turn and its continuation on
+`acp-stub`; and the application that joins two modules, where a second assistant finds what the first one answered and who said it.
+**The two whole paths** (`docs/ROADMAP.md` §The order, step 2) run the same way. `session` drives `acp-stub` as a real process through nine runs:
+leave given, refused and withdrawn, a restart, a stop, a limit, a missing sign-in, an agent that dies before and after it acted, and one that
+has to be killed. Each turn's ends are counted, and every process the agent's side started is looked for from outside when the program has
+exited. `restart` writes, corrects, reads three ways and withdraws, each in a process of its own, then searches the files for the words.
+**`import`** starts from a database the released 3.5.3 wrote (`tests/Lyntai.Tests/Storage/OldDatabases`, made by `devtools/old-database`), finds its entries in a new one,
+and compares the old file with the original afterwards.
+**`takeover` joins the two and changes the agent**, every command a process of its own over one file, on `claude-stub` and `acp-stub`: a long step that beats, a
+correction made elsewhere, a step stopped, another maker's agent that takes over and calls the application's own lookup over MCP, a step settled by a
+person, the application killed while a tool of its own runs and again in a step of the agent's, a second agent refused while the first is at work and given the work when it asks, a
+conversation the agent no longer has, and requests posted while an agent works, one of them three times, with the application killed in the first, and ended before the answer to another was told. How often a tool ACTED is counted in a file, the stand-in's and the application's; what the agent was SENT, and what it must not be told, is read from
+its log. A stop, a kill and what other processes do meanwhile start when the program has printed the step, never by a clock, and a run that was to be killed fails if it ended by itself. **`embedded`** is the program a stranger puts the assistant in with, from the sample's page, over one SQLite file: a message that
+comes while another is answered, the application killed after its tool has acted, a message given to `claude-stub` while a tool runs, where the question has to say that the tool already ran, a death
+under that agent, and the way back to the model and on to `acp-stub`. How often the application's tool acted is counted in its file. **`assistant`** builds
+`samples/Lyntai.EmbeddedAssistant` from the packages for the projects it references, with a copy of its recipe, and plays its `check`, which kills a process of its own. Then it starts the console seven times over one folder: the matter goes from the
+model to `claude-stub`, to `acp-stub` and back, and what each is sent is read from its log.
+`consumer-smoke --paths` packs only what those need and runs only them, in under a minute, and a marker this check has no run for
+fails it. It shows that the pages work from the packages, and nothing about a real model or a signed-in agent.
+
+**`consumer-smoke --candidate` runs everything and then keeps the very packages it ran** (**D435**), in `publish/candidate/<version>` with the recipe, the program of the page, a `nuget.config`, what to type
+in a new application, and `candidate.json`: the checksums, the commit and how many files differed from it, and what was run. The version is made of the content, so a cache never answers for
+other packages. It stamps nothing and leaves `publish/packages` alone, which `pack` empties.
+
+**`consumer-smoke --from <folder>` packs nothing and runs such a kept candidate** (**D436**): its packages, once every checksum in `candidate.json` holds, its recipe and its program. That is how packages made on
+one system are tried on another. **`--postgres` runs `takeover`, `restart` and `embedded` on PostgreSQL** in place of a SQLite file, with the page's one storage line and its package exchanged and nothing else.
+`LYNTAI_SMOKE_POSTGRES` is an Npgsql connection string whose user may create databases; each program gets a new one, named `lyntai_smoke_…`, and only those are dropped. What `restart` withdraws is looked
+for in every table, and before that found there. `import` stays on SQLite, which it is about. A run that breaks off may leave its database behind.
 
 **Being outside `verify` has a cost this entry did not state, and it was paid on 2026-09-17: the gate was
 BROKEN and nothing said so.** Its consumer app is a fixture written in the library's own public API, and the
@@ -1001,9 +1032,10 @@ Deprecation, as opposed to unlisting, is **web-UI only** — no API, so it is no
 Every `memory-*` command is out of `verify`: most take tens of minutes and several need a live model server,
 and every one but `memory-profile` is a measurement rather than a gate; that one runs in about two minutes and
 its unit test is what `verify` holds (below). What each one measures is in the command
-table in `CLAUDE.md`; what each one FOUND is in `docs/memory-measurements.md` §5. Two are retired from the
-roster — `memory-spacing` and `memory-reinforcement` answered their questions (**D53**, **D54**); the results
-stand in that record and the instruments are in git history.
+table in `CLAUDE.md`; what each one FOUND is in `docs/memory-measurements.md` §5. Four are retired from the
+roster because they answered their questions: `memory-spacing` and `memory-reinforcement` (**D53**, **D54**),
+`memory-consolidation` (**D168**) and `memory-affect` (**D169**). The results stand in that record and the
+instruments are in git history.
 
 Four of them are not one-factor sweeps and each is exceptional differently: `memory-sweep` is the
 {ranking × forgetting} 2×2; **`memory-scale`'s subject is COST**, so it generates plain entries and reports
@@ -1019,15 +1051,63 @@ names the evidence turn, so no reader and no judge can be credited or blamed. `m
 path, and `memory-longmemeval`'s `--extract` and `--layers` paths, call a chat model.
 
 **Two runs are compared PAIRED, through one result shape.** `memory-locomo` (its `--retrieval`, `--shots` and
-QA modes) and `memory-longmemeval` (the default and `--extract` paths) write one row per arm × question
+QA modes), `memory-longmemeval` (the default and `--extract` paths) and `memory-sweep` write one row per arm × question
 through `bench/Lyntai.Benchmarks/BenchResults.cs` into the gitignored `devtools/_bench-results/`, and
 `node devtools/dev.mjs bench-compare <a> <b>` pairs two files by (arm, question) and prints per-arm hit rates,
 the discordant counts and McNemar exact — the same arithmetic as `BenchStats.McNemarExact`, pinned by its
 test. `--layers` on either bench (`bench/Lyntai.Benchmarks/RecallLayers.cs`) writes a `recall-layers` file
 whose arms are `<arm>/candidate`, `<arm>/ranked` and `<arm>/answered`, from an `Explain` recall's pool, the
 reader's page and the reader's graded answer. `bench-compare` refuses a different metric always, and a different question set or configuration hash (the run's
-arguments plus its `LYNTAI_*` environment) unless told. Every other sweep still writes only its console table:
-wiring one first needs a question id stable across runs, which a sweep's generated trials do not yet carry.
+arguments plus its `LYNTAI_*` environment) unless told. A score both runs carry is compared too, as its mean paired difference with
+a 95% interval. A row's `commit` ends `+dirty` when `src`, `bench` or `tests` held uncommitted changes, and `+unknown` when git named the commit
+and could not say whether they did; with no answer at all the field is missing. The report says each: such a
+commit does not reproduce the run. `memory-locomo`'s retrieval rows also carry a hash of the page an arm returned, and `bench-compare` counts
+the pages that changed: an option that moved no page in any arm is reported as not measured, whatever its hit rates say. Every other sweep still
+writes only its console table: wiring one first needs a question id stable across runs.
+
+**One default-off option, off and on.** `memory-locomo --retrieval --with hub-correction=10` (or `mutual-nearest=<k>`,
+`max-incoming=<edges>`) turns that option on for the whole run (`bench/Lyntai.Benchmarks/ReadOption.cs`) and records it beside the
+configuration hash rather than in it, so `bench-compare` pairs it with the same command without the flag and names the option as the
+difference. It refuses two runs that differ in the option AND the commit. An arm the option cannot reach is the control: it must not move.
+
+**A long run is cut into parts that run side by side.** `--shard <i>/<n>` takes every n-th conversation of `memory-locomo --retrieval` or every
+n-th seed of `memory-sweep --seeds <k>`, and stays outside the configuration hash. A side of `bench-compare` is then the parts, joined by commas. It
+refuses a side with a part missing (unless `--allow-question-mismatch`), parts of different commits and parts of different options. One
+thread a part (`DOTNET_PROCESSOR_COUNT=1`) keeps several from competing. A write that takes over 4.5 s stops a `memory-locomo` or
+`memory-divergent` run, because the engine reads a 5 s pause as the end of a burst and would age that store differently.
+
+**Two builds side by side**, one of them older: `git worktree add devtools/_scratch/before <commit>`, copy today's `BenchResults.cs`, `BenchShard.cs`,
+`BenchCommit.cs`, `RecallLayers.cs`, `SweepDoubles.cs` and the bench's own file over it, and build each with
+`dotnet build bench/Lyntai.Benchmarks -c Release --artifacts-path devtools/_bench-build/<name>`. Run the `.exe` from the repository's root. Check that the
+older `Lyntai.Core` lacks a type the change added: two copies of one build would agree on everything.
+
+**`memory-sweep` pairs on its own unit**, a (seed, shape, class) replay: the arm is `<arm>/<class>` and the question
+`<shape>/s<seed>/<corpus hash>`, so a changed corpus refuses to pair. A paired run needs `--seeds <n>`, since the pilot otherwise sizes
+the grid from the numbers under comparison. It wires no embedder, so it refuses `--with`: a hub option would act on nothing there. While
+`ReinforceGain` ships at 0 its inert arms repeat its live ones, so `--live-only` runs half the grid; it is refused at any other gain.
+
+**An embedder needs no server.** `LYNTAI_ONNX_EMBED_MODEL_DIR=<directory>` names an ONNX export and every bench that asks for a real embedder
+runs it in its own process; it wins over `LYNTAI_LIVE_MODEL_URL`, and a directory it cannot read refuses the run. Every vector is kept under the
+gitignored `devtools/_embed-cache/`, keyed by the model's files, the backend's source and a hash of the text, so a repeat run, or another
+build of the same source, skips the native runtime's start (102 s on the machine of 2026-12-23). The text itself is never written there. A run says how many inputs were
+longer than the model's window.
+
+**`memory-divergent` is the instrument for a walk**, not for a page: what it reaches beyond its first page, over four measures (cosine
+above the store's, overlap with a pure-cosine top k, new records per entry reached, share landing on hubs), with each default-off option off
+and on in one run and the first page held as a guard. It needs an embedder and a corpus. `--dir docs` is a corpus: this repository's own decisions,
+fixes and archive, with each decision a record names linked to it. It changes with every entry written, so a run meant to be repeated reads a
+copy (`--dir devtools/_bench-data/<name>`). `--chunks <n>` and `--skip <n>` cut slices that share no entry. `--conversation <1..10>` is
+one LoCoMo conversation instead: its sessions are the ground, its evidence turns the answers, and no app link is made up for it.
+`--pool a.json,b.json` reads slices of one plan as one run and prints each slice's verdict under it;
+`--hub-correction`, `--mutual-nearest` and `--max-incoming` set the three values; `--inspect` prints the plan. `--smoke` runs a made-up
+corpus, marks its report as no evidence and names its files `divergent-smoke-*`. `--compare before.json after.json` pairs two saved runs.
+
+**Its verdicts.** `ProposeOn` and `KeepOff` read the numbers by a fixed rule, and `Undecided` covers mixed or too few pairs. **`Unmeasured`
+comes first**: each arm must be seen doing what it is named for, in its store (links refused, weight moved, reads taught) or in its walks, and an
+arm that was not gets the reason instead of a verdict. The guard rules out a first-page drop of more than 2% only from about 100
+answered questions on. The report leaves its conclusion blank for a person, since the rule reads one slice at a time and two slices can disagree.
+`--read <n>` writes a sheet for that person beside the report: `n` questions, ten of the entries the walks reached for each, and which
+arm reached a row only in the key at the end. It holds the corpus's own text, so it goes to its file and not to the console.
 
 **`memory-profile` is a deterministic gate rather than a sweep**: RV27's Track A runs a fixed case set against the
 projection over curated memory, scored per bucket and never as one figure, with no model and about two minutes

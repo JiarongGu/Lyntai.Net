@@ -239,6 +239,36 @@ public class McpToolHostTests
         await host.DisposeAsync();
     }
 
+    [Fact] // whoever waits for the port has it the moment it is let go, and that is no error of the host's
+    public async Task A_port_somebody_takes_at_once_does_not_fail_the_host_that_let_it_go()
+    {
+        for (var round = 0; round < 40; round++)
+        {
+            var host = await McpToolHost.StartAsync([], "t");
+            var port = new Uri(host.Url).Port;
+            using var closed = new CancellationTokenSource();
+            var taking = Task.Factory.StartNew(() =>
+            {
+                while (true)
+                {
+                    var next = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+                    try { next.Start(); return next; }
+                    catch (System.Net.Sockets.SocketException) when (!closed.IsCancellationRequested) { }
+                    catch (System.Net.Sockets.SocketException) { return null; }
+                }
+            }, TaskCreationOptions.LongRunning);
+            try
+            {
+                await host.DisposeAsync();
+            }
+            finally
+            {
+                await closed.CancelAsync();
+                (await taking)?.Stop();
+            }
+        }
+    }
+
     [Fact]
     public void An_endpoint_does_not_print_its_bearer_token()
     {

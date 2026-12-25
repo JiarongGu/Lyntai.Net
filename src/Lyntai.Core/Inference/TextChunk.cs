@@ -33,7 +33,10 @@ public sealed record TextChunk
 
     /// <summary>What the backend reported it billed, on the terminal chunk — a <see cref="TextChunkKind.Final"/>
     /// or an <see cref="TextChunkKind.Error"/> alike. The router's terminal adds every attempt it fell over from.
-    /// Null means nothing was reported.</summary>
+    /// Null means nothing was reported.
+    /// <para>A provider that already knows a figure may state it on an earlier chunk: the total so far, which the next
+    /// one replaces. The router counts the last of them when the stream ends with no terminal, and never passes one
+    /// on.</para></summary>
     public TextUsage? Usage { get; init; }
 
     public string? Detail { get; init; }

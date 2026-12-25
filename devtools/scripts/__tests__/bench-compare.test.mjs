@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { compareResults, formatP, formatReport, mcnemarExact, parseArgs, parseResults } from '../bench-compare.mjs';
+import { compareResults, formatP, formatReport, joinParts, mcnemarExact, pairedMean, parseArgs, parseResults } from '../bench-compare.mjs';
 
 const row = (arm, question, hit, extra = {}) => JSON.stringify({
   bench: 'memory-locomo', metric: 'evidence-hit@k', arm, question, hit, configuration: 'cfg1',
@@ -115,6 +115,115 @@ describe('compareResults', () => {
     const text = formatReport(compareResults(a, b)).join('\n');
     assert.match(text, /lyntai\s+3\s+66\.7% → 66\.7%\s+\+1 \/ -1\s+p=1\.000/);
     assert.match(text, /only in A: only-a/);
+  });
+});
+
+describe('pairedMean — BenchStats.PairedMeanInterval at 95%', () => {
+  it('is the mean of the differences with a sample-deviation interval', () => {
+    // mean 0.25, sample variance 0.25, so the half-width is 1.959964 * sqrt(0.25 / 4)
+    const r = pairedMean([1, 0, 0, 0]);
+    assert.equal(r.mean, 0.25);
+    assert.ok(Math.abs(r.high - (0.25 + 1.959964 * 0.25)) < 1e-12);
+    assert.ok(Math.abs(r.low - (0.25 - 1.959964 * 0.25)) < 1e-12);
+  });
+
+  it('says nothing with no pair and bounds nothing with one', () => {
+    assert.equal(pairedMean([]), null);
+    assert.deepEqual(pairedMean([0.5]), { n: 1, mean: 0.5, low: -Infinity, high: Infinity });
+  });
+});
+
+describe('one default-off option, off and on', () => {
+  const run = (extra, ...hits) => parseResults(
+    file(...hits.map(([hit, score], i) => row('RRF+Live/topical', `s${i}`, hit, { score, ...extra }))), 'x');
+  const off = run({ commit: 'abc1234' }, [true, 1], [false, 0.5], [true, 1]);
+
+  it('pairs on everything else and names the option as the difference', () => {
+    const on = run({ commit: 'abc1234', option: 'hub-correction=10' }, [true, 1], [true, 1], [true, 1]);
+    const r = compareResults(off, on);
+    assert.deepEqual(r.refusals, []);
+    assert.equal(r.arms[0].onlyB, 1);
+    assert.ok(Math.abs(r.arms[0].score.mean - 0.5 / 3) < 1e-12);
+    const text = formatReport(r).join('\n');
+    assert.match(text, /A: no option at abc1234\nB: hub-correction=10 at abc1234/);
+    assert.match(text, /score B - A, 95%/);
+    assert.doesNotMatch(text, /dirty/);
+  });
+
+  it('refuses when the commit moved too, unless told', () => {
+    const elsewhere = run({ commit: 'def5678', option: 'hub-correction=10' }, [true, 1], [true, 1], [true, 1]);
+    assert.match(compareResults(off, elsewhere).refusals.join('\n'), /option and commit both differ/);
+    assert.deepEqual(compareResults(off, elsewhere, { allowConfigMismatch: true }).refusals, []);
+  });
+
+  it('compares two commits under one option, and says when a commit does not name what ran', () => {
+    const later = run({ commit: 'def5678+dirty' }, [true, 1], [true, 1], [true, 1]);
+    const r = compareResults(off, later);
+    assert.deepEqual(r.refusals, []);
+    assert.match(formatReport(r).join('\n'), /\+dirty run had uncommitted code/);
+  });
+
+  it('says when git did not name what ran, rather than letting it pass for a clean commit', () => {
+    const unknown = /git did not say what code/;
+    for (const extra of [{ commit: 'abc1234+unknown' }, {}])
+      assert.match(formatReport(compareResults(off, run(extra, [true, 1], [true, 1], [true, 1]))).join('\n'), unknown);
+    assert.doesNotMatch(formatReport(compareResults(off, off)).join('\n'), unknown);
+  });
+
+  it('counts the pages the option changed, and names the arms it never reached', () => {
+    const paged = (extra, pages) => parseResults(file(...Object.entries(pages).flatMap(([arm, of]) =>
+      of.map((page, i) => row(arm, `q${i}`, true, { page, ...extra })))), 'x');
+    const before = paged({}, { '+sem': ['p1', 'p2'], vector: ['v1', 'v2'] });
+
+    const r = compareResults(before, paged({ option: 'hub-correction=10' }, { '+sem': ['p1', 'px'], vector: ['v1', 'v2'] }));
+    assert.deepEqual(r.arms.map((x) => [x.arm, x.changed, x.pages]), [['+sem', 1, 2], ['vector', 0, 2]]);
+    const text = formatReport(r).join('\n');
+    assert.match(text, /pages changed/);
+    assert.match(text, /every page unchanged: vector/);
+    assert.doesNotMatch(text, /measures nothing/);
+
+    const inert = compareResults(before, paged({ option: 'mutual-nearest=10' }, { '+sem': ['p1', 'p2'], vector: ['v1', 'v2'] }));
+    assert.match(formatReport(inert).join('\n'), /! mutual-nearest=10 changed no page in any arm, so this pair measures nothing about it/);
+    // a run saved before pages were kept can say neither
+    assert.doesNotMatch(formatReport(compareResults(off, off)).join('\n'), /page/);
+  });
+
+  it('lines every column up under its heading', () => {
+    const lines = formatReport(compareResults(
+      parseResults(file(row('a', 'q1', true, { score: 1 }), row('a-longer-arm', 'q1', false, { score: 0 })), 'a'),
+      parseResults(file(row('a', 'q1', false, { score: 0 }), row('a-longer-arm', 'q1', false, { score: 0 })), 'b')));
+    const [head, ...rows] = lines.slice(lines.findIndex((l) => l.startsWith('arm')));
+    const end = head.indexOf('McNemar exact') + 'McNemar exact'.length;
+    for (const line of rows.slice(0, 2)) assert.match(line.slice(0, end), /p=1\.000$/);
+  });
+});
+
+describe('a run split into parts', () => {
+  const part = (shard, questions, extra = {}) => ({
+    label: `part ${shard}`,
+    rows: parseResults(file(...questions.map((q) => row('lyntai', q, true, { shard, commit: 'abc1234', ...extra }))), `part ${shard}`),
+  });
+
+  it('joins the parts into the run they were split from', () => {
+    const side = () => joinParts([part('1/2', ['q1', 'q3']), part('2/2', ['q2'])]);
+    const r = compareResults(side(), side());
+    assert.deepEqual(r.refusals, []);
+    assert.equal(r.arms[0].paired, 3);
+  });
+
+  it('refuses a side with a part missing, even when the other side lacks the same one', () => {
+    const half = joinParts([part('1/3', ['q1']), part('3/3', ['q3'])]);
+    const r = compareResults(half, half);
+    assert.match(r.refusals.join('\n'), /A is not a whole run, part 2\/3 missing[\s\S]*B is not a whole run/);
+    assert.equal(compareResults(half, half, { allowQuestionMismatch: true }).arms[0].paired, 2);
+  });
+
+  it('refuses files that are not parts of one run', () => {
+    assert.throws(() => joinParts([part('1/2', ['q1']), part('2/2', ['q1'])]), /part 2\/2: lyntai \/ q1 is already in part 1\/2/);
+    assert.throws(() => joinParts([part('1/2', ['q1']), part('2/2', ['q2'], { option: 'hub-correction=10' })]), /their option differs/);
+    assert.throws(() => joinParts([part('1/2', ['q1']), part('2/2', ['q2'], { commit: 'def5678' })]), /their commit differs/);
+    const mixed = joinParts([part('1/2', ['q1']), part('2/3', ['q2'])]);
+    assert.match(compareResults(mixed, mixed).refusals.join('\n'), /parts of different splits: 1\/2, 2\/3/);
   });
 });
 

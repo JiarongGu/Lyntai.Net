@@ -86,7 +86,7 @@ SQLite indexes `(engine, task_key, scope, salience DESC)` because the FTS-merge 
 sub-query genuinely plans against it: its `WHERE` pins `grade = @authoritative` exactly, so its `ORDER BY`
 leads with `salience DESC` and nothing computed sits ahead of it. Postgres has no such sub-query, and both of
 its seed paths lead with the COMPUTED `(grade = @authoritative)` boolean, which no such prefix can satisfy —
-`ix_lyntai_memory_node_scope` already covers the equality part. An index nothing reads is not free
+`ix_lyntai_memory_node_scope_id` already covers the equality part. An index nothing reads is not free
 parallelism; it is write amplification on the hottest table in the schema, paid on every remember. Add one
 with the query that needs it.
 
@@ -164,6 +164,13 @@ difference between backends is a divergence; a different answer to "is the fact 
 (**D55**): every backend splits a query through `SearchTerms`, and a conformance fact that uses only a
 one-word query cannot tell the two apart.
 
+**Text a backend cannot spell is stored as U+FFFD, on every backend** (**D262**, **D359**). Postgres refuses a NUL and
+its driver a lone surrogate, where SQLite and the in-process stores take both, so a store that binds text as given
+throws on one backend alone — and a job whose error is refused never reaches a terminal state, so it runs again. Run
+every string through `Utf8Text.Scrub` (`src/Shared/Text`) on the write AND on the lookup, a query through `ScrubQuery`;
+a record several backends store whole has its own overload there. Left out: the graph store, a usage consumer and a
+job's worker id, which are stored as given, and the response cache, whose JSON escapes both.
+
 ## Don't "dedup" the Sqlite/Postgres stores — the parallelism is intentional
 
 The two relational backends mirror each other file-for-file, and what still differs between a pair is
@@ -171,7 +178,7 @@ The two relational backends mirror each other file-for-file, and what still diff
 
 | Pair | What stays per backend, and why it cannot be shared |
 |---|---|
-| `ConversationStore` | Postgres needs a **bounded retry loop** around the `MAX(seq)+1` insert; SQLite serializes writers and doesn't. A concurrency strategy, not a spelling. |
+| `ConversationStore` | Postgres takes a **per-thread advisory lock** before the `MAX(seq)+1` insert (**D325**); SQLite serializes writers and doesn't. A concurrency strategy, not a spelling. |
 | `KeyValueStore` | the prefix listing: SQLite's `LIKE` is case-INsensitive → `substr()` prefix match; Postgres's `LIKE` is case-sensitive but its ORDER BY is locale-dependent → `LIKE … ESCAPE` + `COLLATE "C"`. Opposite problems, opposite fixes, same contract. |
 | `UsageTracker` | the totals read and the per-consumer delete: `COLLATE NOCASE` vs `lower()`. |
 | `PromptVersionStore` | SQLite has no boolean type: `is_active = 1` vs `is_active` / `TRUE` / `FALSE`. |
@@ -211,6 +218,22 @@ record that owns it; each backend keeps its DIALECT note and a pointer. Two word
 adapters are drift by the definition this section uses for code, and `check-comments` bounds only a
 block's length.
 
+## Postgres: a condition on the engine or task is a place the planner may start
+
+A table's statistics do not know a task until the next `ANALYZE`, and the planner expects ONE row of a value it has not seen. So
+`WHERE id = @id AND engine = @engine`, or a join that checks a reached entry's task, can start from the engine or task and read all of it:
+correct, fast in a test, slow in a new tenant (**D416**). What follows, for a statement that already holds ids:
+
+- **Check the task, do not join on it**: a scalar subquery on the primary key, or `(engine = @engine) IS TRUE`, which no index serves.
+- **"The newest before this one" needs an index ending in the id, and an `ORDER BY` naming every column of it.** With equalities and
+  `ORDER BY id DESC LIMIT 1` alone the planner may walk the primary key back through every other tenant's rows.
+- **A side table looked up within a task carries the task.** No index spans two tables, so `lyntai_memory_node_meta` stores its entry's engine and
+  task, written by its trigger. Checked on the entry instead, a value many tasks share costs every one of theirs.
+- **A new index is a new place to start.** Read the plans of the statements it was not made for as well, with statistics fresh, stale and absent.
+- **Measure pages, not time**, and with rows of ANOTHER task written in between: `PostgresMemoryReadCostTests`.
+
+SQLite keeps no statistics and reads joins by its own rule, so neither store's spelling is the other's.
+
 ## Migrations
 
 FluentMigrator, numbered `yyyyMMddHHmm`, **never reused** (an unapplied duplicate number is silently
@@ -218,18 +241,22 @@ skipped). Use `dev.mjs new-migration` to get a unique monotonic number. **Backfi
 adds a structure** — a structure correct only for rows written after it shipped is a bug waiting for the
 first old row.
 
-**A fresh database applies 26 migrations on SQLite and 26 on POSTGRES, and the two sets differ,
+**A fresh database applies 28 migrations on SQLite and 29 on POSTGRES, and the two sets differ,
 deliberately:**
 `M202608152310_MemoryHeadlineSearch` adds a trigram index on `headline` so a recall can match an authored
 one without a sequential scan, and SQLite needs no counterpart because its FTS5 mirror has indexed
 `headline, content` since the graph store shipped. `M202610281422_VectorBlob` adds a binary column to
 `lyntai_vector` and fills it, and Postgres needs none because `PostgresVectorStore` keeps pgvector's own column
 in a table it creates itself. `M202611091017_MemorySubjectNodeIndex` indexes `lyntai_memory_subject(node_id)` for the
-cascade a node delete runs, and Postgres has none because its plan was not measured (**D296**).
+cascade a node delete runs (**D296**); Postgres gets that index and four more in `M202612240226_MemoryReadIndexes` (**D416**).
 `M202611151010_CuratedMetaPrefixIndex` re-keys Postgres's curated metadata index on `left(value, 256)`, because a
 btree entry there is refused past about 2.7 KB, and SQLite's takes one of any length. Migrations are
 per-backend projects; forcing the numbers to match would mean shipping a migration that does nothing.
 `check-counts` holds the first number.
+
+**A SQLite database from an earlier version is imported, not upgraded** (**D430**): `EarlierDatabase.NewDatabase` is the last migration a new
+database starts from, and one numbered above it upgrades in place as always. `SqliteDatabaseImport` copies every `lyntai_` table by its
+columns, so a new table comes by itself; name it in `Behind` when its rows mean nothing in another database, and in `Derived` when a trigger fills it.
 
 **Never renumber a shipped migration**: the number is recorded in `lyntai_version_info`, so a new one re-runs
 it against tables that already exist. Composite PKs and FKs go **inline at `Create.Table`** (SQLite has no

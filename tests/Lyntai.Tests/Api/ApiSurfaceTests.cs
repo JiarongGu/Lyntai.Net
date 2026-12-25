@@ -33,7 +33,6 @@ public class ApiSurfaceTests
         "Lyntai.Tools.Mcp",
         "Lyntai.Secrets.Dpapi",
         "Lyntai.Providers.Onnx",
-        "Lyntai.Generation",
     ];
 
     // anchor a known public type from each assembly so it's loaded + resolvable by simple name.
@@ -51,7 +50,6 @@ public class ApiSurfaceTests
         ["Lyntai.Tools.Mcp"] = typeof(Lyntai.Tools.Mcp.McpToolset).Assembly,
         ["Lyntai.Secrets.Dpapi"] = typeof(Lyntai.Secrets.DpapiSecretProtector).Assembly,
         ["Lyntai.Providers.Onnx"] = typeof(Lyntai.OnnxBuilderExtensions).Assembly,
-        ["Lyntai.Generation"] = typeof(Lyntai.Generation.Providers.OpenAiImageProvider).Assembly,
     };
 
     private static string BaselineDir => Path.GetFullPath(Path.Combine(

@@ -5,10 +5,10 @@ namespace Lyntai.Tests.Inference;
 
 public class BoundedProviderPoolTests
 {
-    private static ProviderKey Key(string value, string slot = "fake-generation") =>
+    private static ProviderKey Key(string value, string slot = "fake") =>
         ProviderKey.For(slot).With("v", value).Build();
 
-    private static BoundedProviderPool<FakeGenerationProvider> Pool(
+    private static BoundedProviderPool<FakeTextProvider> Pool(
         int? maxEntries = null, TimeSpan? idleTimeout = null, MutableClock? clock = null) =>
         new(new ProviderPoolOptions { MaxEntries = maxEntries, IdleTimeout = idleTimeout },
             clock is null ? null : clock.Get);
@@ -17,8 +17,8 @@ public class BoundedProviderPoolTests
     public void The_same_key_returns_the_same_instance()
     {
         var pool = Pool();
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
-        var second = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
+        var second = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         Assert.Same(first, second);
         Assert.Equal(1, pool.Statistics.Created);
@@ -34,12 +34,28 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool(idleTimeout: TimeSpan.FromSeconds(seconds), clock: defaultClock ? null : new MutableClock());
 
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
-        var second = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
+        var second = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         Assert.NotSame(first, second);
         Assert.Equal(2, pool.Statistics.Created);
         Assert.Equal(0, pool.Statistics.Reused);
+        // a dropped instance still has its key, or cooldown and admission fall back to the provider id
+        Assert.True(pool.TryGetKey(first, out var found));
+        Assert.Equal(Key("a"), found);
+    }
+
+    // "no reuse" is not "holds nothing": that is TransientProviderPool, and the two are not interchangeable
+    [Fact]
+    public void An_idle_timeout_of_zero_still_holds_the_last_instance_until_the_next_call()
+    {
+        var pool = Pool(idleTimeout: TimeSpan.Zero);
+        pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("fake"));
+
+        Assert.Equal(1, pool.Statistics.Live);
+        Assert.False(pool.Retire(Key("a")));
+        Assert.True(pool.Retire(Key("b")));
     }
 
     // The multi-configuration requirement: one backend id, several credentials, all live at once.
@@ -47,12 +63,12 @@ public class BoundedProviderPoolTests
     public void Several_configurations_of_one_backend_are_live_simultaneously()
     {
         var pool = Pool();
-        var tenantA = pool.GetOrAdd(Key("tenant-a"), () => new FakeGenerationProvider());
-        var tenantB = pool.GetOrAdd(Key("tenant-b"), () => new FakeGenerationProvider());
+        var tenantA = pool.GetOrAdd(Key("tenant-a"), () => new FakeTextProvider("fake"));
+        var tenantB = pool.GetOrAdd(Key("tenant-b"), () => new FakeTextProvider("fake"));
 
         Assert.NotSame(tenantA, tenantB);
-        Assert.Same(tenantA, pool.GetOrAdd(Key("tenant-a"), () => new FakeGenerationProvider()));
-        Assert.Same(tenantB, pool.GetOrAdd(Key("tenant-b"), () => new FakeGenerationProvider()));
+        Assert.Same(tenantA, pool.GetOrAdd(Key("tenant-a"), () => new FakeTextProvider("fake")));
+        Assert.Same(tenantB, pool.GetOrAdd(Key("tenant-b"), () => new FakeTextProvider("fake")));
         Assert.Equal(2, pool.Statistics.Live);
     }
 
@@ -60,23 +76,23 @@ public class BoundedProviderPoolTests
     public void Retire_drops_the_entry_so_the_next_call_rebuilds()
     {
         var pool = Pool();
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         Assert.True(pool.Retire(Key("a")));
         Assert.False(pool.Retire(Key("a")));
 
-        Assert.NotSame(first, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.NotSame(first, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
     }
 
     [Fact]
     public void RetireSlot_drops_every_configuration_of_that_backend_only()
     {
         var pool = Pool();
-        pool.GetOrAdd(Key("a", "a1111"), () => new FakeGenerationProvider { Id = "a1111" });
-        pool.GetOrAdd(Key("b", "a1111"), () => new FakeGenerationProvider { Id = "a1111" });
-        pool.GetOrAdd(Key("c", "comfyui"), () => new FakeGenerationProvider { Id = "comfyui" });
+        pool.GetOrAdd(Key("a", "openai"), () => new FakeTextProvider("openai"));
+        pool.GetOrAdd(Key("b", "openai"), () => new FakeTextProvider("openai"));
+        pool.GetOrAdd(Key("c", "ollama"), () => new FakeTextProvider("ollama"));
 
-        Assert.Equal(2, pool.RetireSlot("a1111"));
+        Assert.Equal(2, pool.RetireSlot("openai"));
         Assert.Equal(1, pool.Statistics.Live);
     }
 
@@ -85,12 +101,12 @@ public class BoundedProviderPoolTests
     public async Task A_retired_instance_is_still_usable_by_whoever_holds_it()
     {
         var pool = Pool();
-        var inFlight = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var inFlight = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         pool.Retire(Key("a"));
 
-        var result = await inFlight.GenerateAsync(new MediaRequest { Kind = "image", Prompt = "a cat" });
-        Assert.True(result.IsOk);
+        var reply = await inFlight.CompleteAsync(new TextRequest { Messages = [TextMessage.User("hi")] });
+        Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
     }
 
     // The pool disposes nothing, ever. Pinned so a "helpful" disposal fails here.
@@ -110,13 +126,13 @@ public class BoundedProviderPoolTests
     public void Least_recently_used_is_retired_at_the_entry_cap()
     {
         var pool = Pool(maxEntries: 2);
-        var a = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
-        pool.GetOrAdd(Key("b"), () => new FakeGenerationProvider());
-        pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());   // touch a, so b is now least recent
-        pool.GetOrAdd(Key("c"), () => new FakeGenerationProvider());   // evicts b
+        var a = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("fake"));
+        pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));   // touch a, so b is now least recent
+        pool.GetOrAdd(Key("c"), () => new FakeTextProvider("fake"));   // evicts b
 
         Assert.Equal(2, pool.Statistics.Live);
-        Assert.Same(a, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.Same(a, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
     }
 
     [Fact]
@@ -124,11 +140,11 @@ public class BoundedProviderPoolTests
     {
         var clock = new MutableClock();
         var pool = Pool(idleTimeout: TimeSpan.FromMinutes(10), clock: clock);
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         clock.Advance(TimeSpan.FromMinutes(11));
 
-        Assert.NotSame(first, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.NotSame(first, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
     }
 
     [Fact]
@@ -136,11 +152,11 @@ public class BoundedProviderPoolTests
     {
         var clock = new MutableClock();
         var pool = Pool(idleTimeout: TimeSpan.FromMinutes(10), clock: clock);
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         clock.Advance(TimeSpan.FromMinutes(9));
 
-        Assert.Same(first, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.Same(first, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
     }
 
     // the two spellings of "never" a TimeSpan has: MaxValue underflowed the cutoff and threw on every access,
@@ -151,11 +167,11 @@ public class BoundedProviderPoolTests
     {
         var clock = new MutableClock();
         var pool = Pool(idleTimeout: never, clock: clock);
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         clock.Advance(TimeSpan.FromDays(30));
 
-        Assert.Same(first, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.Same(first, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
         Assert.Equal(1, pool.Statistics.Created);
     }
 
@@ -167,7 +183,7 @@ public class BoundedProviderPoolTests
         var clock = new MutableClock();
         var pool = Pool(clock: clock);
         for (var i = 0; i < 200; i++)
-            pool.GetOrAdd(Key($"k{i}"), () => new FakeGenerationProvider());
+            pool.GetOrAdd(Key($"k{i}"), () => new FakeTextProvider("fake"));
 
         clock.Advance(TimeSpan.FromDays(30));
 
@@ -182,7 +198,7 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool(maxEntries: 0);
         for (var i = 0; i < 10; i++)
-            pool.GetOrAdd(Key($"k{i}"), () => new FakeGenerationProvider());
+            pool.GetOrAdd(Key($"k{i}"), () => new FakeTextProvider("fake"));
 
         Assert.Equal(10, pool.Statistics.Live);
     }
@@ -194,13 +210,13 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool();
         var built = 0;
-        var instances = new FakeGenerationProvider[32];
+        var instances = new FakeTextProvider[32];
 
         Parallel.For(0, instances.Length, i =>
             instances[i] = pool.GetOrAdd(Key("a"), () =>
             {
                 Interlocked.Increment(ref built);
-                return new FakeGenerationProvider();
+                return new FakeTextProvider("fake");
             }));
 
         Assert.Equal(1, built);
@@ -211,12 +227,12 @@ public class BoundedProviderPoolTests
     public void A_throwing_factory_leaves_the_existing_entry_intact()
     {
         var pool = Pool();
-        var existing = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider());
+        var existing = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake"));
 
         Assert.Throws<InvalidOperationException>(() =>
             pool.GetOrAdd(Key("b"), () => throw new InvalidOperationException("bad config")));
 
-        Assert.Same(existing, pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider()));
+        Assert.Same(existing, pool.GetOrAdd(Key("a"), () => new FakeTextProvider("fake")));
         Assert.Equal(1, pool.Statistics.Live);
     }
 
@@ -226,7 +242,7 @@ public class BoundedProviderPoolTests
         var pool = Pool();
 
         Assert.Throws<ArgumentException>(() =>
-            pool.GetOrAdd(Key("a", "a1111"), () => new FakeGenerationProvider { Id = "comfyui" }));
+            pool.GetOrAdd(Key("a", "openai"), () => new FakeTextProvider("ollama")));
 
         Assert.Equal(0, pool.Statistics.Live);
     }
@@ -236,13 +252,13 @@ public class BoundedProviderPoolTests
     [Fact]
     public void A_refused_instance_is_disposed_because_nothing_else_holds_it()
     {
-        var built = new DisposableProvider { Id = "comfyui" };
+        var built = new DisposableProvider { Id = "ollama" };
 
-        Assert.Throws<ArgumentException>(() => new BoundedProviderPool<DisposableProvider>().GetOrAdd(Key("a", "a1111"), () => built));
+        Assert.Throws<ArgumentException>(() => new BoundedProviderPool<DisposableProvider>().GetOrAdd(Key("a", "openai"), () => built));
         Assert.True(built.Disposed);
 
-        var transient = new DisposableProvider { Id = "comfyui" };
-        Assert.Throws<ArgumentException>(() => new TransientProviderPool<DisposableProvider>().GetOrAdd(Key("a", "a1111"), () => transient));
+        var transient = new DisposableProvider { Id = "ollama" };
+        Assert.Throws<ArgumentException>(() => new TransientProviderPool<DisposableProvider>().GetOrAdd(Key("a", "openai"), () => transient));
         Assert.True(transient.Disposed);
     }
 
@@ -251,7 +267,7 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool();
         var key = Key("a");
-        var instance = pool.GetOrAdd(key, () => new FakeGenerationProvider());
+        var instance = pool.GetOrAdd(key, () => new FakeTextProvider("fake"));
 
         Assert.True(pool.TryGetKey(instance, out var found));
         Assert.Equal(key, found);
@@ -266,7 +282,7 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool();
         var key = Key("a");
-        var instance = pool.GetOrAdd(key, () => new FakeGenerationProvider());
+        var instance = pool.GetOrAdd(key, () => new FakeTextProvider("fake"));
 
         pool.Retire(key);
 
@@ -280,9 +296,9 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool(maxEntries: 1);
         var key = Key("a");
-        var instance = pool.GetOrAdd(key, () => new FakeGenerationProvider());
+        var instance = pool.GetOrAdd(key, () => new FakeTextProvider("fake"));
 
-        pool.GetOrAdd(Key("b"), () => new FakeGenerationProvider());   // evicts "a" at the cap of 1
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("fake"));   // evicts "a" at the cap of 1
 
         Assert.True(pool.TryGetKey(instance, out var found));
         Assert.Equal(key, found);
@@ -293,7 +309,7 @@ public class BoundedProviderPoolTests
     {
         var pool = Pool();
 
-        Assert.False(pool.TryGetKey(new FakeGenerationProvider(), out _));
+        Assert.False(pool.TryGetKey(new FakeTextProvider("fake"), out _));
     }
 
     private sealed class DisposableProvider : Lyntai.Inference.IProviderIdentity, IDisposable

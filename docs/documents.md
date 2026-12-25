@@ -20,6 +20,7 @@ measured, and it stays a record of that moment. A *record* is append-only and re
 | `docs/memory-currency-study.md` | study | Daoris's requests LQ16 to LQ20 read against the memory engine: ending an entry by reference, write tools for an agent, candidates a write is shown, a writer's relation between entries, and a host's re-check; the rulings are D239 and D240 and the rows MC1 to MC5, which D241 amends and extends to MC9 | proposal; read for its reasoning; MC1 to MC5 are built (`docs/task-archive.md` Parts 419, 420, 422, 423 and 440), D241 orders and amends it, and D361 and D372 change what a tool write may state |
 | `docs/memory-currency-synthesis.md` | study | the synthesis of the two sealed proposals on memory a model-driven knowledge system keeps current: each of the brief's five questions answered once, each difference chosen with its reason and its rejection; the ruling is D241 and the rows MC1 to MC9 | proposal; round 1, built except MC8, which is open in `TASKS.md` Part 417 |
 | `docs/vnext-modular-capabilities.md` | study | the vNext RFC mapped item by item against what exists, and where the records win (D218) | proposal folded; the rulings are D220 and D221, VN2 is answered by D224, RV27's Track A and RV28 are built (`docs/task-archive.md` Parts 387 and 390), and what remains is Track B, behind D217's trigger, and a profile package, behind D221's gate (§8) |
+| `docs/value-review.md` | evidence | what each package and each part in doubt is for, what was measured about it, what the review of 2026-12-24 removed or kept, and what would change each answer: read it before proposing to remove a part or bring one back | a record of that day's working tree; the decisions it cites win |
 | `docs/model-tasks.md` | study | every model-backed seam by the SHAPE of the question it asks | current |
 | `docs/deployment-shapes.md` | study | the same evidence cut by the shape of the deployment | current |
 | `docs/glossary.md` | contract | the namespace map and the vocabulary a rename must keep | current |
@@ -27,9 +28,11 @@ measured, and it stays a record of that moment. A *record* is append-only and re
 | `docs/AOT.md` | contract | trimming and Native AOT status, per package | current |
 | `docs/guide.md` | method | the consuming story | current |
 | `docs/agent-sessions.md` | method | an external agent running its own tool loop through `IAgentSession`: the CLI, protocol and HTTP doors, accounts, retries, pools and the usage reading | current |
-| `docs/generation.md` | method | the media generation guide | current |
-| `samples/Lyntai.ImagePipeline/README.md` | method | how a host runs the image-pipeline sample; `docs/generation.md` says what it stands on (D230) | current |
 | `samples/Lyntai.Dreaming/README.md` | method | the dreaming recipe: lookup, wander and dream over one store, review, approval and withdrawal (D398, D399) | current |
+| `samples/Lyntai.OpenMatters/README.md` | method | the open-matters recipe: what someone said is unsettled, brought back in a later session until it is settled, and what that has not been shown to do (D415) | current |
+| `samples/Lyntai.Companions/README.md` | method | the companions library: what was said is kept once, each companion's understanding names every line that shaped it, a correction says whose is worth another look, and events may be told again (D425, D427) | current |
+| `samples/Lyntai.EmbeddedAssistant/README.md` | method | an assistant inside an application you already have: how to install it from packages, a whole program to start from, the story its check plays, and what that has not been shown to do | current |
+| `samples/Lyntai.OpenMatters/WANDER.md` | method | the wander recipe: how something felt and how that changed, found again by topic through a lens of the engine's own walk, and what that has not been shown to do (D169, D391) | current |
 | `llms.txt` | contract | the index of these documents written for language models; its agent rules equal README's (D197) | current |
 | `docs/extensions-ai.md` | method | composing with `Microsoft.Extensions.AI` and Agent Framework: the two recipes the suite runs, and what they do not carry | current |
 | `docs/GATES.md` | method | what each gate is for and the numbers it holds | current |
@@ -40,7 +43,7 @@ measured, and it stays a record of that moment. A *record* is append-only and re
 | `docs/task-archive.md` | record | the closed backlog, one Part per task | current |
 | `docs/FIXES.md` | record | the fix log | current |
 | `CHANGELOG.md` | record | per-release detail | current |
-| `docs/ROADMAP.md` | record | one line per version | current |
+| `docs/ROADMAP.md` | record | what Lyntai is for, where each part stands, the order of what comes next and what each step has to show; then one line per version | current |
 | `docs/superpowers/INDEX.md` | record | the tracked list of specs and plans, whose records live untracked in `local/superpowers/` | current |
 | `docs/AGENTS.md` | method | this folder's room: its conventions, traps and checks (`docs/CLAUDE.md` imports it) | current |
 
@@ -54,4 +57,5 @@ and the banner exempts it from the retired-term, count and sample checks.
 | Document | Kind | For | Where it stands |
 |---|---|---|---|
 | `docs/archive/memory-measurements-retired.md` | evidence | the memory record's sections whose every result is superseded or retracted, moved whole and still listed in its index (D400) | superseded or retracted, kept as evidence |
+| `docs/archive/generation.md` | evidence | the media generation guide as it stood when the platform left (D422): how each backend was measured, what a failed request billed, how a render was kept from being bought twice | superseded, kept as evidence |
 | `docs/archive/memory-currency-proposal.md` | study | Lyntai's sealed round-1 proposal on memory a model-driven knowledge system keeps current: the retirement channel, what a model does alone, memory shared across repositories, records as memory, and the order | archive: sealed round 1, settled by the synthesis (**D241**); the rows it names are built except MC8 (`TASKS.md` Part 417), which runs from the synthesis |

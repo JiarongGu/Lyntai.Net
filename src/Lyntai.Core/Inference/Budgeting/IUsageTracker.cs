@@ -2,8 +2,8 @@ using Lyntai.Inference;
 namespace Lyntai.Inference.Budgeting;
 
 /// <summary>Accumulates token/cost usage per consumer and globally — ONE ledger for every door: the text front
-/// door (<c>AddUsageBudget</c>), the media router (<c>AddMediaUsageBudget</c>) and the generic router's
-/// governance record into it and read it to enforce caps; the app can query totals
+/// door and the generic router's governance (both <c>AddUsageBudget</c>)
+/// record into it and read it to enforce caps; the app can query totals
 /// (what have I spent?) or reset them at a billing-window boundary. The built-in
 /// <see cref="InMemoryUsageTracker"/> is the default — register your own <see cref="IUsageTracker"/>
 /// before <c>AddUsageBudget</c> to persist/share spend across processes. ASYNC by contract:
@@ -13,8 +13,8 @@ namespace Lyntai.Inference.Budgeting;
 public interface IUsageTracker
 {
     /// <summary>Record one call's spend under a consumer tag. The currency is the shape-neutral
-    /// <see cref="ProviderUsage"/>, because this ledger serves EVERY kind — the per-shape reports project
-    /// into it (<see cref="TextUsage.ToProviderUsage"/>, <see cref="MediaUsage.ToProviderUsage"/>).</summary>
+    /// <see cref="ProviderUsage"/>, because this ledger serves EVERY kind — a per-shape report projects
+    /// into it (<see cref="TextUsage.ToProviderUsage"/>).</summary>
     ValueTask RecordAsync(string consumer, ProviderUsage usage, CancellationToken ct = default);
 
     /// <summary>Accumulated totals for <paramref name="consumer"/>, or the global total across all
@@ -27,7 +27,9 @@ public interface IUsageTracker
     ValueTask ResetAsync(string? consumer = null, CancellationToken ct = default);
 }
 
-/// <summary>A snapshot of accumulated usage.</summary>
+/// <summary>A snapshot of accumulated usage: the sum of what was REPORTED. A recorded call whose
+/// <see cref="ProviderUsage.CostUsd"/> is null counts in <see cref="Calls"/> and adds nothing to
+/// <see cref="CostUsd"/>, so the total is the least that was spent.</summary>
 public sealed record UsageTotals(long InputTokens, long OutputTokens, double CostUsd, long Calls)
 {
     public static readonly UsageTotals Empty = new(0, 0, 0, 0);

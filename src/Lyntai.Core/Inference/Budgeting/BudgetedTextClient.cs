@@ -10,8 +10,9 @@ namespace Lyntai.Inference.Budgeting;
 /// Decorates the front door with token/cost governance: before each call it checks the applicable
 /// accumulated total against the configured caps and, if a cap is reached, REFUSES without hitting a
 /// provider (a <see cref="ProviderVerdict.Refused"/> reply / an Error stream chunk). After a call it records the
-/// reported usage, whatever the verdict: a failed reply or an Error chunk that carries usage was billed. Wired by <c>AddUsageBudget()</c>. The ceiling is soft — the call that crosses a cap
-/// still runs (its cost isn't known until it returns); the next one is refused.
+/// reported usage once, whatever the verdict: a failed reply or an Error chunk that carries usage was billed, and so
+/// were the attempts of a call that was cancelled or a stream left early. Wired by <c>AddUsageBudget()</c>. The ceiling
+/// is soft — the call that crosses a cap still runs (its cost isn't known until it returns); the next one is refused.
 /// <para>The soft check-and-record is NOT atomic across a call, so under concurrency the cap can overshoot by
 /// the combined cost of the calls in flight when it is crossed, not "one call past the cap". For a hard ceiling
 /// set <see cref="BudgetOptions.ReserveCostUsd"/> (or <see cref="BudgetOptions.ReserveTokens"/>) over a tracker
@@ -29,15 +30,19 @@ public sealed class BudgetedTextClient(
         if (admission.Refusal is { } reason)
             return new TextResponse("", ProviderVerdict.Refused, Detail: reason);
 
+        var spend = new CallSpend(req.Spend);
+        var settled = false;
         try
         {
-            var reply = await Inner.CompleteAsync(req, ct).ConfigureAwait(false);
-            await admission.SettleAsync(reply.Usage?.ToProviderUsage()).ConfigureAwait(false);
+            var reply = await Inner.CompleteAsync(req with { Spend = spend }, ct).ConfigureAwait(false);
+            var billed = reply.Usage ?? spend.Total; // a layer beneath may answer in its own words, without the usage
+            settled = true;
+            await admission.SettleAsync(billed?.ToProviderUsage()).ConfigureAwait(false);
             return reply;
         }
         finally
         {
-            await admission.SettleAsync(null).ConfigureAwait(false);
+            if (!settled) await admission.SettleUnansweredAsync(spend.Total?.ToProviderUsage()).ConfigureAwait(false);
         }
     }
 
@@ -51,25 +56,31 @@ public sealed class BudgetedTextClient(
             yield break;
         }
 
+        var spend = new CallSpend(req.Spend);
+        var settled = false;
         try
         {
-            await foreach (var chunk in Inner.StreamAsync(req, ct).ConfigureAwait(false))
+            await foreach (var chunk in Inner.StreamAsync(req with { Spend = spend }, ct).ConfigureAwait(false))
             {
-                // a failed stream that reported usage was billed, so an Error terminal settles as a Final does
+                // a failed stream that reported usage was billed, so an Error terminal settles as a Final does, before
+                // it is handed over: a caller reading the ledger on the terminal finds the call there
                 if (chunk is { Kind: TextChunkKind.Final or TextChunkKind.Error, Usage: not null })
+                {
+                    settled = true;
                     await admission.SettleAsync(chunk.Usage.ToProviderUsage()).ConfigureAwait(false);
+                }
                 yield return chunk;
             }
         }
         finally
         {
-            await admission.SettleAsync(null).ConfigureAwait(false);
+            // the inner stream is disposed by now, so its last attempt has been counted
+            if (!settled) await admission.SettleUnansweredAsync(spend.Total?.ToProviderUsage()).ConfigureAwait(false);
         }
     }
 
     /// <summary>Admit or refuse a call for <paramref name="consumer"/> — delegated to the ONE
-    /// <see cref="BudgetGate"/> the media router and the generic router's governance share, with token caps
-    /// binding because a text call is token-metered.</summary>
+    /// <see cref="BudgetGate"/> the generic router's governance shares.</summary>
     private ValueTask<BudgetAdmission> AdmitAsync(string consumer, CancellationToken ct) =>
-        BudgetGate.AdmitAsync(options.Budget, tracker, consumer, includeTokens: true, _logger, ct);
+        BudgetGate.AdmitAsync(options.Budget, tracker, consumer, _logger, ct);
 }

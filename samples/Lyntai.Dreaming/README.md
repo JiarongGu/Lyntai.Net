@@ -36,8 +36,12 @@ Both records ran the full-row recipe with the `Hard` check, and the benches behi
    contradiction or a misattribution, a claim that states about one thing what the sources say about another,
    rejects the entry, and a summary may leave details out unless it deletes the originals it folds. `Hard`
    audits every assertion and any editorial reason, and a merge must keep every original's fact and reason.
-   `Off` makes no separate check. An association needs no check, and under the default recipe it states the use
-   it enables (`DreamRecipe.LinkUse`). A claim with no stated
+   `Off` makes no separate check. At both levels a request, approval or decision made for one occasion and
+   stated as a rule for others is a misattribution. An association needs no support. Under the default recipe
+   it states the use it enables (`DreamRecipe.LinkUse`), and when other entries are being checked, the links that fit
+   the same call are judged too: one that contradicts its sources, or takes two mentions for one event, place or
+   person that no source says are one, is rejected. Links never add a call, so a window that proposes only links
+   has none of them judged. A claim with no stated
    support marks the whole entry as an intuition for the reader to weigh.
    A fold that deletes its originals must state each source's fact and any reason the source gave for it,
    checked so at every level, and `Off` refuses it.
@@ -48,7 +52,9 @@ Both records ran the full-row recipe with the `Hard` check, and the benches behi
    to include those strings in its prompt. A fourth accepted rule refuses publication. A revision needs
    fresh acceptance. Use `await journal.SetContextAsync(book, snapshot.Revision, keys)` to choose
    again from the approved output keys, or pass `[]` to clear the selection. Reopen on a false result.
-   The plan may be empty or another writer may have won.
+   The plan may be empty or another writer may have won. When you approve nothing, call
+   `await journal.KeepProgressAsync(plan)` instead: it records what the dream read, so the next one reads on
+   rather than asking for the same windows again. It changes no entry, and undo takes the record back.
 5. After restart or publication, `var snapshot = await journal.ReadAsync(book)` gives the originals,
    projected `Entries` and approved `History`. Use `var graph = await snapshot.BuildAsync()` for
    `RecallAsync`, `ExpandAsync` and `WalkAsync` under the same task and scope. Reuse that graph until the inputs or selection
@@ -128,22 +134,42 @@ them, and a link must state the use it enables. Notes, events and log entries ca
 `DreamSourcePolicy.Related`, the source keys (`note/12`, `event/7`) a host already relates to each, or their rows
 list only links an earlier dream made. The measured default had 7,510 such edges. `DreamRecipe.Checked` is
 the full-row recipe over every source. The flags combine for a host that measures its own variant;
-`LinkedRows` without `CompactRows` and `NearestOnly` without `Increment` are refused.
+`LinkedRows` without `CompactRows`, `NearestOnly` without `Increment` and `BothEnds` without `NearestOnly` are refused.
 The bound was measured at 200 rows, 240,000 bytes, 80 calls and 4,096 tokens, not at the limits below.
 At those limits a window holds two or three new entries and a dream at most about a dozen; the rest
 stay unread for the next dream. Raise the limits with a model that takes the larger prompts.
 Whether any dream beats the originals is not shown: D399 holds the evidence and what stays open.
+
+**Read recent entries before the backlog is done.** By default windows start at the oldest unread source, so a
+book with a backlog reaches today's entries last. Keep one book and pass
+`new DreamOptions("reflect") { Recipe = DreamRecipe.Incremental | DreamRecipe.BothEnds }`: windows take turns, one
+taking the newest unread sources, newest first, the next starting with the oldest as the default does. Each new
+entry still brings its three nearest read neighbours. The turn and the unread list are saved with each approved
+generation, so they survive a restart, and undo restores both.
+- One dream reads both ends when `MaxCalls` covers two windows: four calls when each is one proposal call and one
+  check, six when earlier intuitions are reviewed too. With less, the ends take turns from dream to dream, and an end
+  the limit cut short goes first in the next one.
+- A 12-row window holds about three new entries once their neighbours are read. Give the newest windows room for
+  what arrives between two dreams; what does not fit stays unread and is reached from either end later.
+- A recent entry meets a related old one only once one of the two has been read. The later one then brings the
+  other as its neighbour.
+- "Recent" is a source's `CreatedAt`. An old note edited today waits at its old date, and an import dated today
+  counts as recent.
+- What this costs or gains in answers is unmeasured (D418).
 
 **Arrange the page.** `graph.RecallAsync(query, new DreamArrangement { Blend = new(MemoryLenses.Lookup, 1, Lead: true) })`
 opens a `wander` page with lookup's top hit, the arrangement every dreaming record since the sequence replay
 (2026-12-18) was read with. Giving a
 lookup page's place to wander measured no gain. An entry both rankings hold is shown once. Without an
 arrangement the page is the query's own ranking. `graph.AssociationsOf(hit.Reference)` lists a hit's dreamed
-links with the text the dream gave them, its stated use included, without opening it; the reader arm that
+links with the text the dream gave them, without opening it. What follows `Suggested by the dream:` is the dream's
+own advice, not something a source said (links approved before that label carry `Use:`); the reader arm that
 showed them measured inside noise.
 
-**Budget and routing.** Omit the options for exact merges only. Rebuilds precede ordinary windows. Under
-`Increment` the unread sources, new, edited or deferred, seed windows oldest first; without it new originals
+**Budget and routing.** Omit the options for exact merges only; what is unread stays unread for a dream with a
+client. Rebuilds precede ordinary windows. Under
+`Increment` the unread sources, new, edited or deferred, seed windows oldest first, or from both ends under
+`BothEnds`; without it new originals
 seed first, then `Deferred` keys.
 Grouping uses shared words, event order, selected graph links including threads and the graph store's
 lexical index. It skips stored `resembles` edges and makes no embedding calls.
@@ -166,8 +192,8 @@ and prompt budgets, an additive pass also compares prior intuitions in a window 
 and independently supported proposals. A later dream can revise an intuition. Only a new original
 can confirm it in this comparison. Review every proposed verdict. A missed pairing, unavailable
 review or ambiguous result supplies no verdict.
-Exact duplicates retain their text without a model. Direct links add no searchable text and need only
-endpoint validation. A failed window leaves the other proposals available for review.
+Exact duplicates retain their text without a model. Direct links add no searchable text and need two valid
+endpoints; a check already being made can still refuse one. A failed window leaves the other proposals available for review.
 The [agent bench](../../bench/Lyntai.Benchmarks/DreamAgentBench.cs) selects a strong route at the host,
 using `AddCodexCliProvider` with `-c model_reasoning_effort=high` and a single candidate
 `codex-cli` with model `gpt-6.3-astra`. The deployment can change the model. The tier records the observed

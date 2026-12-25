@@ -4,7 +4,7 @@ using Lyntai.Agents;
 namespace Lyntai.Providers.Acp;
 
 /// <summary>What one ACP agent says in the places the protocol leaves to its agents — an update's <c>_meta</c>, an
-/// error's <c>data</c>, the prompt answer's <c>_meta</c> — read as the neutral vocabulary. The door reads the
+/// error's <c>data</c>, the prompt answer's <c>_meta</c>, a notification of its own — read as the neutral vocabulary. The door reads the
 /// protocol's own fields itself; a reader is how it learns an agent's extensions, so a third agent is taught by
 /// registering one with <c>AddAcpAgentSession</c> and never by a fork. The shipped readers are in
 /// <see cref="AcpExtensionReaders"/>.
@@ -20,6 +20,17 @@ public interface IAcpExtensionReader
     /// <returns>Null when the update says nothing this reader knows, which leaves whatever this reader held from an
     /// earlier update as it was.</returns>
     AcpUpdateReading? ReadUpdate(JsonElement update, TimeProvider time) => null;
+
+    /// <summary>Read a notification of the agent's own, any method but <c>session/update</c>, in the order the agent wrote it among
+    /// the rest and from the first line of the process: a session may not be open yet, and an agent may name another of its sessions in it.
+    /// <para>In a turn the events join that turn's. Between a kept run's turns, and while it opens, they are on
+    /// <see cref="IAcpAgentRun.BetweenTurns"/>; a one-turn session yields what came during its open before <see cref="SessionStarted"/>.</para></summary>
+    /// <param name="method">The method as the agent wrote it.</param>
+    /// <param name="parameters">Its <c>params</c>, of any kind, and <see cref="JsonValueKind.Undefined"/> where there are none. It is
+    /// gone when this returns: an event that keeps it clones it, as <see cref="AcpExtensionNotification"/> does.</param>
+    /// <param name="time">The clock a sentence's time is read against.</param>
+    /// <returns>Null when the method is not one this reader knows. One no reader knows is counted in <see cref="SessionEnded.Unread"/>.</returns>
+    AcpUpdateReading? ReadNotification(string method, JsonElement parameters, TimeProvider time) => null;
 
     /// <summary>Read a JSON-RPC error the agent answered a request with, for the failure it states as a field.</summary>
     /// <param name="error">The response's <c>error</c> object: <c>code</c>, <c>message</c> and <c>data</c>. The
@@ -37,7 +48,7 @@ public interface IAcpExtensionReader
     AcpStatedFailure? ReadTurnEnd(JsonElement answer, TimeProvider time) => null;
 }
 
-/// <summary>What one reader took from one update.</summary>
+/// <summary>What one reader took from one update or notification.</summary>
 /// <param name="Events">Events to yield now, after the ones the door read from the same update. A
 /// <see cref="SessionStarted"/> or <see cref="SessionEnded"/> is dropped: a session starts when the door opens it
 /// and ends once, by the door.</param>

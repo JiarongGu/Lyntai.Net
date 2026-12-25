@@ -24,13 +24,23 @@ internal sealed class AcpExtensionSet
 
     public void ReadUpdate(JsonElement update, List<AgentStreamEvent> events)
     {
-        for (var i = 0; i < _readers.Count; i++)
-        {
-            if (Guard(() => _readers[i].ReadUpdate(update, _time)) is not { } reading) continue;
-            if (!reading.KeepsFailure) _held[i] = reading.Failure;
-            if (reading.Events is null) continue;
-            events.AddRange(reading.Events.Where(e => e is not (SessionStarted or SessionEnded)));
-        }
+        for (var i = 0; i < _readers.Count; i++) Take(i, Guard(() => _readers[i].ReadUpdate(update, _time)), events);
+    }
+
+    /// <summary>False when no reader knows the method.</summary>
+    public bool ReadNotification(string method, JsonElement parameters, List<AgentStreamEvent> events)
+    {
+        var known = false;
+        for (var i = 0; i < _readers.Count; i++) known |= Take(i, Guard(() => _readers[i].ReadNotification(method, parameters, _time)), events);
+        return known;
+    }
+
+    private bool Take(int reader, AcpUpdateReading? reading, List<AgentStreamEvent> events)
+    {
+        if (reading is null) return false;
+        if (!reading.KeepsFailure) _held[reader] = reading.Failure;
+        events.AddRange((reading.Events ?? []).Where(e => e is not (SessionStarted or SessionEnded)));
+        return true;
     }
 
     public IEnumerable<AgentFailure> ReadError(JsonElement error) =>

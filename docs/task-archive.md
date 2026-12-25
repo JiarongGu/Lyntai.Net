@@ -7328,7 +7328,7 @@ metadata is threaded by what is stored, and a null thread value joins no thread;
 name through every door and `wander` over an older release's untyped edge; the docs on the linking seam and re-linking say what the
 code does. The lookup tool still finds its similarity through the channel named `semantic`, since a rank carries no channel kind.
 D2 is **D397**: every store fills `GraphNeighbour.KindDegree` and a traversal policy reads it as `MemoryTraversalEdge.ToKindDegree`,
-no default moved. D4 stays open as `TASKS.md` Part 541.
+no default moved; the count was taken out again on 2026-12-24, before a release. D4 stays open as `TASKS.md` Part 541.
 
 - The review's deferred minors.
 - D2: the reached entry's links of the kind it was reached by, on the traversal edge.
@@ -7494,3 +7494,23 @@ when endorsed (**D406**); each said once in `docs/memory.md` and the first in th
 `MemoryRecallReachTests`. A review pass added the blend's view, the `MemoryViewQuery` docs and the judged arm.
 
 - Make every engine agree on a non-positive `Limit`, and say what `Scope` and an authoritative entry's edges mean.
+
+## Part 558 — media generation leaves the library (2026-12-24)
+
+✅ done 2026-12-24 — **Outcome:** the `Lyntai.Generation` package, Core's media contracts and orchestration, the six backends, the
+image-pipeline sample and their tests are removed (**D422**, which says what stayed and why). README, the roadmap and the guide now give
+agent sessions, MCP and memory equal room, and say what an application on 3.5.3 does. The pool, factory and cooldown tests that ran on a
+fake media provider run on a text one. The guide to generation is kept as evidence in `docs/archive/generation.md`.
+
+- Retire the dedicated media-generation business, with no shim, migrator or successor package.
+- **Closed unfinished:** `TASKS.md` Part 33's last line, the Hugging Face route of fal's wire. Nobody ran it, and there is no code left to
+  confirm.
+
+## Part 559 — a turn's end is told once its run is over (2026-12-25)
+
+✅ done 2026-12-25 — **Outcome:** from `TASKS.md` Part 560. Both kept runs now complete `IAgentRun.Ended` before they end an open turn, and the interface promises it. The race was reproduced in the
+first of a hundred runs on each door. Its cause and test: `docs/FIXES.md`, 2026-12-25. `consumer-smoke --paths`, where it was seen, was not run again.
+
+- [ ] **A turn's end can be read before its run's.** `AcpAgentRun.Over` and the Claude run's end the open turn first and complete `IAgentRun.Ended` after it, so a host that <!-- item: state=startable -->
+  looks at `run.Ended` right after the turn, as the `session` program does, can still send into a run that is over (`run-over`, `NeverSent`). Seen once in `consumer-smoke --paths` on 2026-12-25 with all its programs at once
+  (`DIE_EARLY`), and in none of 120 runs of that program alone. The order to hold: once a turn that ended with its run says so, `Ended` is complete.

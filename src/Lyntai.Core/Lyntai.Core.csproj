@@ -3,7 +3,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>Lyntai.Core</PackageId>
-    <Description>Lyntai core: every domain's contracts and engines — LLM provider abstraction with routing + streaming-aware fallback, the media generation platform, prompt registry, scoring/eval and run traces, long-term memory (named engines over a decaying graph), durable jobs, the tool loop, guards, the secret vault, storage domain interfaces, and DI wiring (AddLyntai). Depends only on the DI and Logging abstractions — adapters live in separate Lyntai.* packages.</Description>
+    <Description>Lyntai core: every domain's contracts and engines — LLM provider abstraction with routing + streaming-aware fallback, prompt registry, scoring/eval and run traces, long-term memory (named engines over a decaying graph), durable jobs, the tool loop, guards, the secret vault, storage domain interfaces, and DI wiring (AddLyntai). Depends only on the DI and Logging abstractions — adapters live in separate Lyntai.* packages.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,9 +11,12 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
-  <!-- Linked source, as in the storage packages: the one UTF-8 byte order the in-process stores sort by. -->
+  <!-- Linked source, as in the storage packages: the one UTF-8 byte order the in-process stores sort by, and the
+       one scrub of text a backend cannot spell, for the in-process vector store; and the one sum of two spends,
+       which the basic providers link too. -->
   <ItemGroup>
-    <Compile Include="..\Shared\Text\Utf8Ordinal.cs" Link="Shared\Text\Utf8Ordinal.cs" />
+    <Compile Include="..\Shared\Text\*.cs" LinkBase="Shared\Text" />
+    <Compile Include="..\Shared\Inference\*.cs" LinkBase="Shared\Inference" />
   </ItemGroup>
 
   <ItemGroup>

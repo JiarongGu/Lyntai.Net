@@ -36,6 +36,26 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
   </ItemGroup>
 
+  <!-- What the kept vectors of `SweepDoubles` are keyed by: the source that computes one, by content alone. A build id moves
+       with the output folder and with every edit to Core, and each move re-embedded every text. -->
+  <Target Name="HashEmbeddingCode" BeforeTargets="GetAssemblyAttributes">
+    <ItemGroup>
+      <_EmbeddingSource Include="..\..\src\Lyntai.Providers.Onnx\*.cs;..\..\src\Lyntai.Core\Text\*.cs" />
+    </ItemGroup>
+    <GetFileHash Files="@(_EmbeddingSource)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_EmbeddingHashed" />
+    </GetFileHash>
+    <Hash ItemsToHash="@(_EmbeddingHashed->'%(Filename) %(FileHash)')">
+      <Output TaskParameter="HashResult" PropertyName="_EmbeddingCode" />
+    </Hash>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>EmbeddingCode</_Parameter1>
+        <_Parameter2>$(_EmbeddingCode)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <!-- MemoryPolicySweep.cs reuses these two files VERBATIM (compile-time link, not a second copy) rather
        than re-deriving the mutation-tested corpus generator and recall-quality metric — a sweep over a
        drifted copy would measure something else entirely. Linked as FILES rather than a ProjectReference to
@@ -51,6 +71,10 @@
     <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\RecordCorpus.cs" Link="Corpus\RecordCorpus.cs" />
     <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\RecordQuestions.cs" Link="Corpus\RecordQuestions.cs" />
     <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\DreamTrial.cs" Link="Corpus\DreamTrial.cs" />
+    <!-- memory-divergent: the walk metrics and the paired comparison, pure and tested in the test project. -->
+    <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\DivergentReading.cs" Link="Corpus\DivergentReading.cs" />
+    <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\DivergentComparison.cs" Link="Corpus\DivergentComparison.cs" />
+    <Compile Include="..\..\tests\Lyntai.Tests\Memory\Corpus\DivergentClaims.cs" Link="Corpus\DivergentClaims.cs" />
     <!-- memory-corpus with the profile flag (VN2): the two profile options, test-only and built on public store
          interfaces alone, linked so the bench runs the code the scenario tests pin rather than a copy. -->
     <Compile Include="..\..\tests\Lyntai.Tests\Memory\Prototype\ProfileModel.cs" Link="Prototype\ProfileModel.cs" />

@@ -6,7 +6,7 @@ namespace Lyntai.Tests.Inference;
 
 /// <summary>A candidate id is matched CASE-INSENSITIVELY, in the LLM router as everywhere else.
 ///
-/// <para>Every other id lookup in the tree works this way — <c>MediaRouter</c>, <c>ProviderPoolGuard</c>,
+/// <para>Every other id lookup in the tree works this way — <c>ProviderPoolGuard</c>,
 /// <c>IToolRegistry</c>, <c>IJobHandlerRegistry</c>, <c>BoundedProviderPool</c>. An ordinal <c>TextRouter</c>
 /// would be a REACHABLE gap, not a theoretical one: <c>ProviderPoolGuard</c> deliberately accepts a pool slot
 /// whose case differs from the provider's own <c>Id</c>, so such an instance would be validated, built and

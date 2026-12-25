@@ -53,6 +53,13 @@ public sealed class ProcessRunException(string command, int exitCode, string std
     public string StdErrTail { get; } = stdErrTail;
 }
 
+/// <summary>A buffered run the caller cancelled, with what the child had printed: a CLI that already printed its result
+/// was billed for it. The text is not public, so a logger that dumps an exception's properties never writes it.</summary>
+internal sealed class RunCancelledException(string stdOut, CancellationToken ct) : OperationCanceledException(ct)
+{
+    internal string StdOut { get; } = stdOut;
+}
+
 /// <summary>A streamed process exceeded its per-call timeout and was killed (entire tree).</summary>
 public sealed class ProcessTimeoutException(string command, TimeSpan timeout)
     : Exception($"{command} timed out after {timeout}");
@@ -61,11 +68,15 @@ public sealed class ProcessTimeoutException(string command, TimeSpan timeout)
 /// CLI spawn hygiene in one place (design §6): <c>UseShellExecute=false</c>, <c>ArgumentList</c> only
 /// (prompts carry newlines/metacharacters — never a shell), prompt over stdin, BOM-less UTF-8 both
 /// directions, resolved-path cache (where.exe/which, prefer .cmd/.exe/.ps1), a <c>.ps1</c> launcher shim
-/// hosted in PowerShell (CreateProcess can't exec it directly), Kill(entireProcessTree) on cancel/timeout.
-/// The tree is the child and each descendant reached through a living parent: off Windows, a process whose parent
-/// already exited, or one that left for its own session, is beyond it. This makes the default runner work for the
+/// hosted in PowerShell (CreateProcess can't exec it directly). This makes the default runner work for the
 /// common Windows CLI shims out of the box — a BYO <see cref="IProcessRunner"/> is only needed for a genuinely
 /// different launch policy (sandbox, remote, …).
+/// <para><b>A run that is cancelled, timed out or abandoned ends the child and everything started under it.</b> On
+/// Windows that includes a process whose own parent already exited, and the system ends them all if the host process
+/// dies during the run; one started to break away from its job is reached only through a living parent. Off Windows
+/// every descendant is reached only that way, and nothing ends them with the host.</para>
+/// <para><b>A child that ends by itself, whatever its exit code, leaves running what it started</b>, unless one of
+/// those still holds the child's stdout or stderr: then the run waits a short silence and ends them.</para>
 /// </summary>
 public sealed class ProcessRunner : IProcessRunner
 {
@@ -96,6 +107,7 @@ public sealed class ProcessRunner : IProcessRunner
         CancellationToken ct = default)
     {
         using var process = Start(command, args, workingDirectory, environment);
+        using var tree = ProcessTree.Hold(process);
 
         // stderr is diagnostic — drain it concurrently to the end (it completes when the child exits)
         var stderr = new PipeCapture();
@@ -104,7 +116,7 @@ public sealed class ProcessRunner : IProcessRunner
 
         using var killCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         // killing the child breaks the pipes, so a stalled read/write unblocks with EOF/IOException
-        using var killReg = killCts.Token.Register(() => KillTree(process));
+        using var killReg = killCts.Token.Register(tree.Kill);
 
         // Two independent backstops feed the single kill signal, tagged (first-writer-wins) so the result
         // can name WHY it fired. Stored as int for a lock-free Interlocked set from the timer callbacks:
@@ -144,14 +156,15 @@ public sealed class ProcessRunner : IProcessRunner
                 onRead: () => { if (inactivityTimeout is not null) idleCts.CancelAfter(inactivityTimeout.Value); }, // re-arm for THIS read
                 killed: () => killCts.IsCancellationRequested);
             if (await DrainedAsync(stdoutPump, exited, stdout).ConfigureAwait(false)) await stdoutPump.ConfigureAwait(false);
-            else KillTree(process); // the child is gone and a grandchild still holds the pipe: what was read stands
-            var stderrText = await ObserveStdinAndReapAsync(process, stdinTask, stderr, exited,
+            else tree.Kill(); // the child is gone and a grandchild still holds the pipe: what was read stands
+            var stderrText = await ObserveStdinAndReapAsync(tree, stdinTask, stderr, exited,
                 reArm: () => { if (inactivityTimeout is not null) idleCts.CancelAfter(inactivityTimeout.Value); },
                 killed: () => killCts.IsCancellationRequested).ConfigureAwait(false);
 
             if (killCts.IsCancellationRequested)
             {
-                ct.ThrowIfCancellationRequested(); // caller cancel propagates; only a timeout is reported as a result
+                // caller cancel propagates; only a timeout is reported as a result
+                if (ct.IsCancellationRequested) throw new RunCancelledException(stdout.ToString(), ct);
 
                 // …but a kill that FIRED is not a kill that BEAT the child: one that exited 0 as the timer
                 // fired holds a complete, already-billed stdout, and reporting a stall would make the router
@@ -163,17 +176,18 @@ public sealed class ProcessRunner : IProcessRunner
                     return new ProcessResult(-1, stdout.ToString(), stderrText, kind);
                 }
             }
+            tree.LeaveRunning();
             return new ProcessResult(process.ExitCode, stdout.ToString(), stderrText);
         }
         finally
         {
             // any abnormal exit (a non-pipe read fault) must not leave the child running
-            try { if (!process.HasExited) KillTree(process); } catch { /* already gone */ }
+            try { if (!process.HasExited) tree.Kill(); } catch { /* already gone */ }
         }
     }
 
     /// <summary>Did the kill BEAT the child, or did the child finish first? A kill request on its own does
-    /// not mean a timeout: <c>KillTree</c> is a no-op against a process that has already gone, so a child
+    /// not mean a timeout: the kill is a no-op against a process that has already gone, so a child
     /// exiting <c>0</c> as the clock fires leaves the flag set and the run entirely successful. ONE function
     /// for <c>RunAsync</c> and <c>StreamLinesAsync</c>, so the two paths cannot answer differently; internal and
     /// unit-tested through the truth table, because the race it settles cannot be driven deterministically from
@@ -284,6 +298,7 @@ public sealed class ProcessRunner : IProcessRunner
         InactivityPause? pause = null) where T : class
     {
         using var process = Start(command, args, workingDirectory, environment);
+        using var tree = ProcessTree.Hold(process);
 
         // only the 500-char TAIL is ever reported (ProcessRunException) — drain stderr bounded, so a
         // child spewing MBs of diagnostics while streaming can't grow the parent's memory with it.
@@ -296,7 +311,7 @@ public sealed class ProcessRunner : IProcessRunner
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         // killing the tree unblocks a pending read/write with EOF/IOException — no cancellable read needed
-        using var killOnCancel = timeoutCts.Token.Register(() => KillTree(process));
+        using var killOnCancel = timeoutCts.Token.Register(tree.Kill);
         // the absolute ceiling (RunAsync's backstop, mirrored): armed ONCE; firing feeds the same kill
         // path as the inactivity clock, so a chatty child that never finishes is bounded too. It tags itself
         // on the way through (RunAsync tags both clocks into stopReason; only this one is taggable here), so
@@ -319,25 +334,36 @@ public sealed class ProcessRunner : IProcessRunner
             // through consumer dwell — killing a healthy stream under a slow reader.
             var observeStdin = false;
             // The window is armed only while a read is pending and no pause is held (a held pause is the CALLER waiting, so a
-            // silent child is not a dead one). A pause opening or closing re-arms from the state as it is NOW, converging
-            // however the two threads interleave: the arm is repeated until the pause reads the same before and after it.
+            // silent child is not a dead one). A pause opens and closes on another thread than the reads, so the state is read
+            // and the clock set under one lock: whichever comes last sets it from the state as it then is. Unlocked, a pause's
+            // late stop could land on the arm of the read after it, and a child silent from there was never ended.
+            var window = new object();
             var reading = false;
-            void Rearm()
+            void SetReading(bool pending)
             {
-                if (inactivityTimeout is null || !Volatile.Read(ref reading)) return;
-                while (true)
+                lock (window)
                 {
-                    var paused = pause?.IsPaused == true;
-                    timeoutCts.CancelAfter(paused ? Timeout.InfiniteTimeSpan : inactivityTimeout.Value);
-                    if ((pause?.IsPaused == true) == paused) break;
+                    reading = pending;
+                    SetClock();
                 }
-                // a read that ended while this ran has stopped the clock for the consumer: leave it stopped
-                if (!Volatile.Read(ref reading)) timeoutCts.CancelAfter(Timeout.InfiniteTimeSpan);
             }
 
-            using var pauseWatch = pause?.Subscribe(Rearm);
-            Volatile.Write(ref reading, true);
-            Rearm();   // arm for the first read
+            void PauseChanged()
+            {
+                lock (window)
+                {
+                    if (reading) SetClock();   // between reads and after the last, the clock is not the pause's to set
+                }
+            }
+
+            void SetClock()
+            {
+                if (inactivityTimeout is not null)
+                    timeoutCts.CancelAfter(reading && pause?.IsPaused != true ? inactivityTimeout.Value : Timeout.InfiniteTimeSpan);
+            }
+
+            using var pauseWatch = pause?.Subscribe(PauseChanged);
+            SetReading(true);   // arm for the first read
             // a live stdin has its own token: a child that exits leaves the sequence it was reading unfinished,
             // and the writer must not outlive the child waiting on it
             using var writerCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token);
@@ -345,7 +371,7 @@ public sealed class ProcessRunner : IProcessRunner
             var stdinTask = stdinLines is null
                 ? WriteStdinAsync(process, stdin, onStdinProgress, timeoutCts.Token)
                 : WriteStdinLinesAsync(process, stdinLines, onStdinProgress, writerCts.Token,
-                    onFault: fault => { producerFault ??= fault; KillTree(process); },
+                    onFault: fault => { producerFault ??= fault; tree.Kill(); },
                     killing: () => ct.IsCancellationRequested || timeoutCts.IsCancellationRequested, exited);
 
             while (!timedOut && !timeoutCts.IsCancellationRequested)
@@ -353,11 +379,9 @@ public sealed class ProcessRunner : IProcessRunner
                 T? item;
                 try
                 {
-                    Volatile.Write(ref reading, true);
-                    Rearm();                                                                                // arm for this read
-                    item = await ReadBoundedAsync(readOne(process), exited, process).ConfigureAwait(false);
-                    Volatile.Write(ref reading, false);
-                    if (inactivityTimeout is not null) timeoutCts.CancelAfter(Timeout.InfiniteTimeSpan); // stop the clock while the consumer works
+                    SetReading(true);    // arm for this read
+                    item = await ReadBoundedAsync(readOne(process), exited, tree).ConfigureAwait(false);
+                    SetReading(false);   // stop the clock while the consumer works
                 }
                 catch (Exception) when (timeoutCts.IsCancellationRequested)
                 {
@@ -377,7 +401,7 @@ public sealed class ProcessRunner : IProcessRunner
             // then run the shared observe-stdin/remove tail below.
             Volatile.Write(ref observeStdin, true);
             if (stdinLines is not null) writerCts.Cancel();
-            var stderrText = await ObserveStdinAndReapAsync(process, stdinTask, stderr, exited,
+            var stderrText = await ObserveStdinAndReapAsync(tree, stdinTask, stderr, exited,
                 reArm: () => { if (inactivityTimeout is not null) timeoutCts.CancelAfter(inactivityTimeout.Value); },
                 killed: () => timeoutCts.IsCancellationRequested).ConfigureAwait(false);
 
@@ -392,6 +416,7 @@ public sealed class ProcessRunner : IProcessRunner
                 var fired = Volatile.Read(ref hitMaxDuration) ? maxDuration : inactivityTimeout;
                 throw new ProcessTimeoutException(command, fired ?? maxDuration ?? TimeSpan.Zero);
             }
+            tree.LeaveRunning();
             if (process.ExitCode != 0)
                 throw new ProcessRunException(command, process.ExitCode, Tail(stderrText));
         }
@@ -400,7 +425,7 @@ public sealed class ProcessRunner : IProcessRunner
             // early enumerator abandonment (consumer breaks out of await foreach) resumes HERE with
             // the child still running: kill it, or it keeps generating with nothing left to remove it.
             // On the normal path the process has already exited and this is a no-op.
-            try { if (!process.HasExited) KillTree(process); } catch { /* already gone */ }
+            try { if (!process.HasExited) tree.Kill(); } catch { /* already gone */ }
         }
     }
 
@@ -475,16 +500,17 @@ public sealed class ProcessRunner : IProcessRunner
         {
             using var p = System.Diagnostics.Process.Start(psi);
             if (p is null) return null;
+            using var tree = ProcessTree.Hold(p);
             // BOTH pipes are drained asynchronously so WaitForExit(5000) bounds the whole call. Reading
             // stdout synchronously put the only bound BEHIND an unbounded read: a locator hung by a dead
             // network drive on PATH (or an AV hook) froze the first CLI-provider call forever, ahead of
             // every inactivity clock RunAsync arms and with no token in this chain to break out. (Still
             // redirected rather than inherited: an inherited handle would print the locator's miss line
             // into the consuming app's own console.)
-            var outTask = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
-            var errTask = p.StandardError.ReadToEndAsync(CancellationToken.None);
+            var outTask = Drain(p.StandardOutput);
+            var errTask = Drain(p.StandardError);
             var exited = p.WaitForExit(5000);
-            if (!exited) KillTree(p);
+            if (!exited) tree.Kill();
             // Bounded observe of both drains: after a clean exit they complete at EOF, after the kill the
             // broken pipes complete them — and a grandchild keeping a pipe open must not re-open the hang
             // this bound exists to close. stderr is diagnostic only either way.
@@ -507,6 +533,11 @@ public sealed class ProcessRunner : IProcessRunner
         {
             return null;
         }
+
+        // A thread of its own, not the pool's: in a host with no pool thread free, a pooled read starts after the bound below
+        // and an installed command reads as absent.
+        static Task<string> Drain(StreamReader pipe) => Task.Factory.StartNew(
+            pipe.ReadToEnd, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     private static System.Diagnostics.Process Start(
@@ -679,7 +710,7 @@ public sealed class ProcessRunner : IProcessRunner
 
     /// <summary>Wait for a pipe's reader to finish. True when it reached EOF; false when the child had exited and
     /// the pipe then stayed silent for <see cref="DrainBound"/> — a grandchild is holding it, and the caller gives up
-    /// on the read and kills the tree, which ends the holder only where the kill reaches it (Windows). A pipe still
+    /// on the read and kills the tree, which ends the holder only where the kill reaches it. A pipe still
     /// producing after the exit is drained for as long as it does.</summary>
     private static async Task<bool> DrainedAsync(Task pump, Task exited, PipeCapture capture)
     {
@@ -696,7 +727,7 @@ public sealed class ProcessRunner : IProcessRunner
     /// <summary>One read of the streamed core, bounded the same way: a read still pending
     /// <see cref="DrainBound"/> after the child exited ends the tree and reads as EOF.</summary>
     private static async Task<T?> ReadBoundedAsync<T>(ValueTask<T?> started, Task exited,
-        System.Diagnostics.Process process) where T : class
+        ProcessTree tree) where T : class
     {
         var read = started.AsTask();
         if (!read.IsCompleted)
@@ -705,7 +736,7 @@ public sealed class ProcessRunner : IProcessRunner
             if (!read.IsCompleted && await Task.WhenAny(read, Task.Delay(DrainBound)).ConfigureAwait(false) != read)
             {
                 _ = read.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                KillTree(process);
+                tree.Kill();
                 return null;
             }
         }
@@ -765,7 +796,7 @@ public sealed class ProcessRunner : IProcessRunner
     /// the caller's OWN inactivity clock — the two run shapes deliberately keep their distinct clock
     /// topologies (buffered dual-clock with tagged reasons vs streamed single-clock) — and
     /// <paramref name="killed"/> reports the caller's kill state so a fired clock is never re-armed.</summary>
-    private static async Task<string> ObserveStdinAndReapAsync(System.Diagnostics.Process process,
+    private static async Task<string> ObserveStdinAndReapAsync(ProcessTree tree,
         Task stdinTask, PipeCapture stderr, Task exited, Action reArm, Func<bool> killed)
     {
         if (!killed()) reArm();
@@ -773,14 +804,8 @@ public sealed class ProcessRunner : IProcessRunner
 
         if (!killed()) reArm();
         await exited.ConfigureAwait(false);
-        if (!await DrainedAsync(stderr.Completion, exited, stderr).ConfigureAwait(false)) KillTree(process);
+        if (!await DrainedAsync(stderr.Completion, exited, stderr).ConfigureAwait(false)) tree.Kill();
         return stderr.ToString();
-    }
-
-    private static void KillTree(System.Diagnostics.Process process)
-    {
-        try { process.Kill(entireProcessTree: true); }
-        catch { /* already exited */ }
     }
 
     private const int StdErrTailChars = 500;

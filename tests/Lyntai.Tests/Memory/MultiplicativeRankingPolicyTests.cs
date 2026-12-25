@@ -124,6 +124,19 @@ public class MultiplicativeRankingPolicyTests : MemoryRankingPolicyContractFacts
         Assert.Equal(2, ranked.Count);
     }
 
+    /// <summary>A floor of 0 is a bound, not a bypass: a store reporting a negative relevance scores below it.
+    /// Skipping the floor when it is 0 would return such an entry.</summary>
+    [Fact]
+    public void A_zero_floor_still_drops_a_negatively_scored_candidate()
+    {
+        var policy = new MultiplicativeRankingPolicy(new MultiplicativeRankingOptions { RelativeFloor = 0 });
+
+        var ranked = policy.Rank(
+            [Candidate(1, relevance: -0.5), Candidate(2, relevance: 0.5), Candidate(3, relevance: 0)], in Context);
+
+        Assert.Equal([2L, 3], ranked.Select(r => r.Candidate.Node.Id).ToArray());
+    }
+
     [Fact]
     public void The_shipped_defaults_are_pinned()
     {

@@ -104,6 +104,10 @@ internal static class MemoryLocomoBench
         int.TryParse(Environment.GetEnvironmentVariable("LYNTAI_READER_WINDOW_CHARS"), out var v) ? v : 85_000;
     private const int Seed = 12345;
 
+    /// <summary>Just under the window of <see cref="Lyntai.Memory.Interference.BurstDampenedAgePolicy"/>, the engine's default:
+    /// a whole ingestion is one burst to it unless a write waits longer than this.</summary>
+    internal static readonly TimeSpan StalledWrite = TimeSpan.FromSeconds(4.5);
+
     private static readonly string[] CategoryNames =
         ["", "multi-hop", "temporal", "open-domain", "single-hop", "adversarial(excluded)"];
 
@@ -115,7 +119,11 @@ internal static class MemoryLocomoBench
     internal sealed record Question(string ConvId, string Text, string Gold, int Category,
         IReadOnlyList<string> Evidence, string Id);
 
-    internal sealed record Turn(string Speaker, string Text, string Date, string DiaId);
+    internal sealed record Turn(string Speaker, string Text, string Date, string DiaId)
+    {
+        /// <summary>The turn as every bench over this corpus stores it, so they share one set of kept vectors.</summary>
+        internal string Written => $"[{Date}] ({DiaId}) {Speaker}: {Text}";
+    }
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -139,6 +147,18 @@ internal static class MemoryLocomoBench
         {
             Console.Error.WriteLine("memory-locomo: --verdict and --retrieval are different studies - run "
                 + "one or the other. --verdict needs a reader; --retrieval measures retrieval with none.");
+            return 1;
+        }
+
+        // `--with hub-correction=10` turns ONE default-off option on for the whole run (`ReadOption`); the same command
+        // without it is the other half of the pair `bench-compare` reads. Refused here, before an embedder is asked.
+        // `--shard 2/3` runs one part of the conversations, joined with the other parts by `bench-compare`.
+        ReadOption? with;
+        BenchShard? shard;
+        try { (with, shard) = (ReadOption.Parse(args), BenchShard.Parse(args)); }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"memory-locomo: {ex.Message}");
             return 1;
         }
 
@@ -308,10 +328,15 @@ internal static class MemoryLocomoBench
 
         var (conversations, questions) = Load(path);
         var sampled = Stratify(questions, take);
+        if (shard is not null) conversations = [.. conversations.Where((_, i) => shard.Holds(i))];
 
         PrintPreamble(chat?.Model ?? "(none - retrieval only)", vectorProvider,
             conversations.Count, questions.Count, sampled.Count, arms,
             retrievalOnly || shotsOnly || ranksOnly, composition);
+
+        if (with is not null) Console.WriteLine($"Option on: {with.Spec} (every other default stands)\n");
+        if (shard is not null)
+            Console.WriteLine($"Part {shard.Spec}: {string.Join(", ", conversations.Select(c => c.Id))}. Every table below is of this part alone.\n");
 
         // Printed even at 0, so a run says which arm it is rather than leaving the reader to infer it from
         // the absence of a flag — the same reason the LongMemEval preamble prints its variant unconditionally.
@@ -414,8 +439,8 @@ internal static class MemoryLocomoBench
         // 800 lines, and a writer held open across the run is one more thing to get wrong on a throw.
         var dumped = new List<string>();
         var results = new BenchResults("memory-locomo",
-            retrievalOnly || shotsOnly ? "evidence-hit@k" : judged ? "judge" : "exact-match", args);
-        var layers = args.Contains("--layers") ? new RecallLayers("memory-locomo-layers", args) : null;
+            retrievalOnly || shotsOnly ? "evidence-hit@k" : judged ? "judge" : "exact-match", args, with?.Spec, shard);
+        var layers = args.Contains("--layers") ? new RecallLayers("memory-locomo-layers", args, with?.Spec, shard) : null;
         var candidateOf = new Dictionary<(string Arm, string Question), bool>();
 
         // ONE probe across every conversation, because the ladder's rates are over the whole sample. It is
@@ -472,14 +497,14 @@ internal static class MemoryLocomoBench
             // clone works" is the partial scan this repository files under precision-without-provenance.
             var cloneChecked = false;
 
-            // ONE PRISTINE STORE PER ARM, and this is a correctness requirement rather than tidiness.
+            // NO ARM READS A STORE ANOTHER READ, and this is a correctness requirement rather than tidiness.
             // A recall REINFORCES what it returns, so three arms sharing a store would each mutate the decay
             // state the next one reads. That is not hypothetical: it moved this table's own numbers between
             // runs (lyntai 10.0% -> 5.5%) when a fourth arm was added, with the seed and the data unchanged.
             // Turning reinforcement off would isolate them more cheaply, but it also measures a
-            // configuration nobody ships and whose own doc calls it the worst arm for recall quality - so
-            // the cost of a fresh ingestion per arm is paid instead. Embeddings are cached across arms, so
-            // what is actually repeated is the SQLite and graph work.
+            // configuration nobody ships and whose own doc calls it the worst arm for recall quality. So every
+            // question reads a private COPY of the ingested store, and arms that would write the same store
+            // share the one they are copied from (`IngestedStores`).
             // EVERY ARM HERE KEEPS RETRIEVABILITY ON, and that is the point rather than an oversight.
             // `RetrievabilityWeight = 0` measures this engine with its defining feature switched off, so
             // any score it reaches says only that a disabled decay model behaves like a vector index.
@@ -947,9 +972,21 @@ internal static class MemoryLocomoBench
                 FieldArms.Named("+sem+rel-only+pool32"),
             ];
 
+            // The correction acts on the vector channel's ranking, so where no arm has that channel both halves of the
+            // pair would be one configuration and the comparison would read as a null.
+            if (with?.HubCorrection is not null && configs.All(c => c.SemanticK is null))
+            {
+                Console.Error.WriteLine($"memory-locomo: {with.Spec} acts on the vector channel, and no arm of this mode "
+                    + "has one. Run --retrieval, whose +sem arms do.");
+                return 1;
+            }
+
             // The dia_id rides along in the CONTENT so an evidence hit is checkable without a model. It is
             // in the text every arm reads, so none is advantaged.
-            var texts = turns.Select(t => $"[{t.Date}] ({t.DiaId}) {t.Speaker}: {t.Text}").ToList();
+            var texts = turns.Select(t => t.Written).ToList();
+            // The QUERIES are warmed with the turns, before anything is timed: whichever arm ran first would otherwise pay for
+            // every embed, and the ms column would be measuring arm ORDER rather than retrieval work.
+            await vectorProvider.WarmAsync(texts.Concat(mine.Select(q => q.Text)));
             var vectorIndex = new List<(string Text, float[] Vector)>();
             foreach (var text in texts) vectorIndex.Add((text, await vectorProvider.EmbedAsync(text)));
 
@@ -958,10 +995,9 @@ internal static class MemoryLocomoBench
             var byDiaId = new Dictionary<string, string>(StringComparer.Ordinal);
             for (var i = 0; i < turns.Count; i++) byDiaId[turns[i].DiaId] = texts[i];
 
-            // Warm the QUERY embeddings before anything is timed. The vector backend cache is shared across arms,
-            // so whichever arm ran first would otherwise pay for every embed and the ms column would be
-            // measuring arm ORDER rather than retrieval work.
-            if (shotsOnly) foreach (var q in mine) await vectorProvider.EmbedAsync(q.Text);
+            // null is the engine's own default set
+            var linking = with?.HubLimit is { } limit ? ReadOption.DefaultLinking(limit) : null;
+            using var stores = new IngestedStores();
 
             var recalled = new Dictionary<(string Arm, string Question), List<string>>();
             foreach (var (arm, options, ranking, verification, semanticK) in configs)
@@ -971,8 +1007,8 @@ internal static class MemoryLocomoBench
                 // are not independent trials — `shot-1` moved 30.0% to 28.0% between two runs differing only
                 // in how much a LATER shot expanded. Copying a migrated file is what makes a per-question
                 // store affordable where re-ingesting every question is not.
-                using var template = new MemoryPolicySweep.SweepDb();
-                var vectors = new InMemoryVectorStore();
+                // `--shots` prices each recall, so its stores keep the wait for the disk a deployment pays.
+                var (template, vectors, idToDia) = await stores.ForAsync(options, durable: !retrievalOnly, IngestAsync);
 
                 // null leaves the engine on its own default pair (lexical + subject), which is the shipped
                 // wiring this benchmark measures; a width registers the vector channel BESIDE them. `+fuse`
@@ -982,23 +1018,9 @@ internal static class MemoryLocomoBench
                     ? [new LexicalSeedSource()]
                     : semanticK is { } k
                         ? [new LexicalSeedSource(), new SubjectSeedSource(),
-                            new SemanticSeedSource([vectorProvider], vectors, new SemanticSeedOptions { K = k })]
+                            new SemanticSeedSource([vectorProvider], vectors,
+                                new SemanticSeedOptions { K = k, HubCorrection = with?.HubCorrection })]
                         : null;
-
-                var ingest = new GraphMemoryEngine("locomo", new SqliteMemoryGraphStore(template.Factory), options: options, seams: new GraphMemorySeams
-                    {
-                        Providers = [vectorProvider],
-                        Vectors = vectors,
-                        Ranking = ranking,
-                        Verification = verification,
-                        SeedSources = seeds,
-                    });
-
-                // entry id -> dia_id, so `--layers` can read an explained recall's candidates as evidence
-                var idToDia = new Dictionary<string, string>(StringComparer.Ordinal);
-                for (var i = 0; i < texts.Count; i++)
-                    idToDia[(await ingest.RememberAsync(new MemoryWrite(convId, "session", texts[i]))).Reference.Id]
-                        = turns[i].DiaId;
 
                 // The vector store is deliberately SHARED across questions: RememberAsync is the only thing
                 // that writes it, so it is read-only once ingestion is done, and re-embedding per question
@@ -1012,6 +1034,7 @@ internal static class MemoryLocomoBench
                             Ranking = ranking,
                             Verification = verification,
                             SeedSources = seeds,
+                            Linking = linking,
                         });
 
                 // CONTROL, added for docs/task-archive.md Part 233: a semantic width of 20 moved
@@ -1188,9 +1211,36 @@ internal static class MemoryLocomoBench
                         millis[name] = millis.GetValueOrDefault(name) + clock.Elapsed.TotalMilliseconds;
                         var shotHit = q.Evidence.Any(e => body.Any(g => g.Contains($"({e})", StringComparison.Ordinal)));
                         if (shotHit) correct[key] = correct.GetValueOrDefault(key) + 1;
-                        results.Add(name, q.Id, shotHit, latencyMs: clock.Elapsed.TotalMilliseconds);
+                        results.Add(name, q.Id, shotHit, latencyMs: clock.Elapsed.TotalMilliseconds, page: body);
                     }
                 }
+            }
+
+            // Everything a write reads: the options and the linking set. No ranking, seed or verdict seam is passed, so an arm
+            // cannot come to depend on one here without its store ceasing to be shareable.
+            async Task<Dictionary<string, string>> IngestAsync(MemoryPolicySweep.SweepDb db, InMemoryVectorStore into, GraphMemoryOptions? options)
+            {
+                var ingest = new GraphMemoryEngine("locomo", new SqliteMemoryGraphStore(db.Factory), options: options, seams: new GraphMemorySeams
+                    {
+                        Providers = [vectorProvider],
+                        Vectors = into,
+                        Linking = linking,
+                    });
+
+                // entry id -> dia_id, so `--layers` can read an explained recall's candidates as evidence
+                var idToDia = new Dictionary<string, string>(StringComparer.Ordinal);
+                var clock = Stopwatch.StartNew();
+                for (var i = 0; i < texts.Count; i++)
+                {
+                    clock.Restart();
+                    idToDia[(await ingest.RememberAsync(new MemoryWrite(convId, "session", texts[i]))).Reference.Id]
+                        = turns[i].DiaId;
+                    if (clock.Elapsed > StalledWrite)
+                        throw new InvalidOperationException($"memory-locomo: write {i + 1} of {convId} took {clock.Elapsed.TotalSeconds:F1}s. "
+                            + "The engine reads a pause that long as the end of a burst and ages the store differently, so this run would "
+                            + "not pair with one that did not stall. Run it again on a quieter machine.");
+                }
+                return idToDia;
             }
 
             if (shotsOnly)
@@ -1211,7 +1261,7 @@ internal static class MemoryLocomoBench
                         chars[arm] = chars.GetValueOrDefault(arm) + got.Sum(g => g.Length);
                         var hit = q.Evidence.Any(e => got.Any(g => g.Contains($"({e})", StringComparison.Ordinal)));
                         if (hit) correct[key] = correct.GetValueOrDefault(key) + 1;
-                        results.Add(arm, q.Id, hit, latencyMs: clock.Elapsed.TotalMilliseconds);
+                        results.Add(arm, q.Id, hit, latencyMs: clock.Elapsed.TotalMilliseconds, page: got);
                     }
 
                     var fullKey = ("full", q.Category);
@@ -1265,7 +1315,7 @@ internal static class MemoryLocomoBench
                         returned[arm] = returned.GetValueOrDefault(arm) + got.Count;
                         var hit = q.Evidence.Any(e => got.Any(g => g.Contains($"({e})", StringComparison.Ordinal)));
                         if (hit) correct[key] = correct.GetValueOrDefault(key) + 1;
-                        results.Add(arm, q.Id, hit);
+                        results.Add(arm, q.Id, hit, page: got);
                     }
                 }
                 Console.WriteLine($"  {convId}: {turns.Count} turns x {configs.Length} arm(s) ingested, "
@@ -1470,6 +1520,33 @@ internal static class MemoryLocomoBench
         return 0;
     }
 
+    /// <summary>One conversation's ingested stores, one for each configuration that can change a WRITE. Arms that differ only in how
+    /// they read are copied from the same one, which is what an ingestion per arm used to repeat.</summary>
+    private sealed class IngestedStores : IDisposable
+    {
+        private readonly List<(GraphMemoryOptions? Options, MemoryPolicySweep.SweepDb Db, InMemoryVectorStore Vectors,
+            Dictionary<string, string> IdToDia)> _kept = [];
+
+        internal async Task<(MemoryPolicySweep.SweepDb Db, InMemoryVectorStore Vectors, Dictionary<string, string> IdToDia)> ForAsync(
+            GraphMemoryOptions? options, bool durable,
+            Func<MemoryPolicySweep.SweepDb, InMemoryVectorStore, GraphMemoryOptions?, Task<Dictionary<string, string>>> ingest)
+        {
+            var at = _kept.FindIndex(k => Equals(k.Options, options));
+            if (at < 0)
+            {
+                var (db, vectors) = (new MemoryPolicySweep.SweepDb(durable), new InMemoryVectorStore());
+                _kept.Add((options, db, vectors, []));
+                at = _kept.Count - 1;
+                _kept[at] = (options, db, vectors, await ingest(db, vectors, options));
+            }
+
+            var kept = _kept[at];
+            return (kept.Db, kept.Vectors, kept.IdToDia);
+        }
+
+        public void Dispose() => _kept.ForEach(k => k.Db.Dispose());
+    }
+
     /// <summary>Cosine top-k over the SAME vector backend — the naive-RAG arm, with no graph, decay, salience or
     /// ranking policy in the path. It is the ablation the arm table rests on, so it deliberately shares the
     /// vector backend instance rather than building a second one.</summary>
@@ -1610,8 +1687,8 @@ internal static class MemoryLocomoBench
     /// <summary>The truncation footer, empty when nothing was cut. A run that truncated and did not say so
     /// would be claiming to have embedded text it did not.</summary>
     private static string TruncationNote() =>
-        SweepDoubles.OpenAiCompatibleVectorProvider.Truncated is var cut and > 0
-            ? $", {cut} input(s) truncated to {SweepDoubles.OpenAiCompatibleVectorProvider.MaxInputChars} chars"
+        SweepDoubles.TruncatedInputs is var cut and > 0
+            ? $", {cut} input(s) truncated"
             : "";
 
     private static string? ArgValue(string[] args, string name)

@@ -7,7 +7,6 @@ using Lyntai.Storage.Postgres;
 using Lyntai.Storage.Postgres.Migrations;
 using Lyntai.Tests.Fakes;
 using Lyntai.Tests.Jobs;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Lyntai.Tests.Storage;
@@ -356,9 +355,8 @@ public sealed class PostgresStorageTests(PostgresFixture pg)
     {
         Skip.IfNot(pg.Available, pg.InitError ?? "Postgres/Docker unavailable");
 
-        await using var container = new PostgreSqlBuilder("pgvector/pgvector:pg16").Build();
-        await container.StartAsync();
-        var cs = container.GetConnectionString();
+        await using var database = await ThrowawayPostgres.StartAsync();
+        var cs = database.ConnectionString;
 
         MigrationRunnerService.MigrateUp(cs, StorageFeature.Score | StorageFeature.Conversation);
         var factory = new PostgresConnectionFactory(cs);

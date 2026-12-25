@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Lyntai.Agents;
 using Lyntai.Inference;
@@ -27,12 +28,22 @@ namespace Lyntai.Providers.Acp;
 /// before the process is killed; the cancellation then propagates, as on the CLI doors.</para>
 /// <para><b>Permission requests</b> follow <see cref="AgentSessionOptions.ToolPolicy"/>: read-only rejects each,
 /// write allows each once, never for good, unless a write turn has an <see cref="IAcpPermissionApprover"/>, which
-/// answers each instead. The client offers the agent no filesystem and no terminal.</para></summary>
+/// answers each instead. One that is nobody's to answer (another session's, or after a stop) is cancelled either way. The client
+/// offers the agent no filesystem and no terminal.</para>
+/// <para><b>A mode, a model and an effort</b> are set in that order before the prompt, each judged by what the agent then says,
+/// so the prompt runs under what was asked or is not sent. <see cref="AgentSettingsChanged"/> tells what moved.</para></summary>
 public sealed class AcpAgentSession : IAgentSession
 {
     /// <summary>How long a cancelled turn waits for the agent's answer to <c>session/cancel</c> before the process
     /// is killed, unless the constructor says otherwise.</summary>
     public static readonly TimeSpan DefaultCancelGrace = TimeSpan.FromSeconds(5);
+
+    /// <summary>The <see cref="SessionEnded.Subtype"/> of an open refused because the agent speaks another version of the protocol:
+    /// no option was refused, and none changed would open it.</summary>
+    public const string ProtocolVersionSubtype = "protocol-version";
+
+    // a timer's due time is a uint of milliseconds (about 49.7 days)
+    private static readonly TimeSpan MaxCancelGrace = TimeSpan.FromDays(49);
 
     private static readonly string ClientVersion =
         typeof(AcpAgentSession).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0";
@@ -50,6 +61,9 @@ public sealed class AcpAgentSession : IAgentSession
     private readonly IAcpPermissionApprover? _permissions;
     private readonly AcpPermissionWait _permissionWait;
     private readonly AcpChildSessions _childSessions;
+    private readonly bool _listedModelsOnly;
+    private readonly string? _sessionMeta;
+    private readonly AgentDoor _door;
 
     /// <param name="runner">Process execution — BYO to sandbox, audit or remote the spawn. It must implement
     /// <see cref="IProcessRunner.ExchangeLinesAsync(string, IReadOnlyList{string}, IAsyncEnumerable{string}, TimeSpan?, TimeSpan?, string?, IReadOnlyDictionary{string, string?}?, CancellationToken)"/>, which the shipped <see cref="ProcessRunner"/> does.</param>
@@ -63,7 +77,9 @@ public sealed class AcpAgentSession : IAgentSession
     /// (<c>CLAUDE_CONFIG_DIR</c>, <c>CODEX_HOME</c>), which a turn's <see cref="AgentSessionOptions.Account"/> sets.
     /// Null for an agent whose variable is not known: a turn that names an account is then refused.</param>
     /// <param name="cancelGrace">How long a cancelled turn waits for the agent before the process is killed;
-    /// null = <see cref="DefaultCancelGrace"/>.</param>
+    /// null = <see cref="DefaultCancelGrace"/>. <see cref="Timeout.InfiniteTimeSpan"/> leaves a run's stop
+    /// (<see cref="IAgentRun.StopAsync"/>) to the host, which ends it by disposing the run; the dispose itself, a cancelled open and
+    /// a cancelled one-turn stream stay bounded by the default.</param>
     /// <param name="logger">Optional diagnostics.</param>
     /// <param name="time">The clock a usage reading is stamped from; null = the system clock.</param>
     /// <param name="accountVariables">The other variables the agent reads for a key or a gateway's address, which an
@@ -79,7 +95,12 @@ public sealed class AcpAgentSession : IAgentSession
     /// the approver's wait needs an approver and a runner whose <see cref="IProcessRunner.CanPauseInactivity"/> is true.</param>
     /// <param name="childSessions">Whether a child agent is read as a session of its own (<see cref="AcpChildSessions"/>); the default
     /// declares nothing and reads a child by the call that spawned it.</param>
+    /// <param name="listedModelsOnly">Refuse a model the agent does not list, before anything is set. False, the default, sends an
+    /// unlisted id: an agent may take an alias it does not list, and its answer decides.</param>
+    /// <param name="sessionMeta">The host's own <c>_meta</c> for the session's open, sent as given and copied here; null = none. What
+    /// an agent reads from it is the agent's and the host's: nothing here interprets it.</param>
     /// <exception cref="ArgumentException">The approver's wait with no approver.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A negative <paramref name="cancelGrace"/>, or one longer than 49 days.</exception>
     /// <exception cref="InvalidOperationException">The approver's wait on a runner that cannot be told to pause its inactivity
     /// window, which would end a turn the person is still deciding.</exception>
     public AcpAgentSession(
@@ -96,10 +117,17 @@ public sealed class AcpAgentSession : IAgentSession
         IEnumerable<IAcpExtensionReader>? extensions = null,
         IAcpPermissionApprover? permissionApprover = null,
         AcpPermissionWait permissionWait = AcpPermissionWait.HalfTheWindow,
-        AcpChildSessions childSessions = AcpChildSessions.None)
+        AcpChildSessions childSessions = AcpChildSessions.None,
+        bool listedModelsOnly = false,
+        JsonObject? sessionMeta = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        CheckCancelGrace(cancelGrace);
         _childSessions = childSessions;
+        _listedModelsOnly = listedModelsOnly;
+        _sessionMeta = sessionMeta?.ToJsonString();
+        _door = AcpAgentDoor.Describe(AcpAgentDoor.DoorId, accountHomeVariable, null, accountVariables, permissionApprover is not null, permissionWait,
+            AcpKeptRun.None, childSessions).Doors[0];
         if (permissionWait != AcpPermissionWait.HalfTheWindow)
         {
             if (permissionApprover is null)
@@ -124,9 +152,18 @@ public sealed class AcpAgentSession : IAgentSession
         _time = time ?? TimeProvider.System;
     }
 
+    internal static void CheckCancelGrace(TimeSpan? grace)
+    {
+        if (grace is { } given && given != Timeout.InfiniteTimeSpan && (given < TimeSpan.Zero || given > MaxCancelGrace))
+            throw new ArgumentOutOfRangeException(nameof(grace), given, "A cancel's grace is counted by a timer: zero to 49 days, or infinite for a stop the host bounds.");
+    }
+
+    // what bounds the waits a host does not end itself: a dispose, a cancelled open and a cancelled one-turn stream
+    private TimeSpan LeavingGrace => _cancelGrace == Timeout.InfiniteTimeSpan ? DefaultCancelGrace : _cancelGrace;
+
     /// <summary>Run one turn and stream what the agent does.</summary>
     /// <param name="options">The turn. Its <see cref="AgentSessionOptions.WorkingDirectory"/> is the session's
-    /// <c>cwd</c> (made absolute; the current directory when null). A blank resume token, an unusable MCP server
+    /// <c>cwd</c> (made absolute by the runner, <see cref="IProcessRunner.ResolveWorkingDirectory"/>). A blank resume token, an unusable MCP server
     /// and an account with no usable home or an entry the agent does not read, or one on an agent whose home
     /// variable is unknown, refuse the turn
     /// before anything is spawned.</param>
@@ -148,7 +185,7 @@ public sealed class AcpAgentSession : IAgentSession
         // a held request is the person's wait: its clock is the approver's, so the runner's window is paused while one is held
         var pause = _permissionWait == AcpPermissionWait.AsLongAsApproverHolds ? new InactivityPause() : null;
         var reader = new AcpAgentReader(options, cwd, ClientVersion, outbox.Writer, _time, _extensions, _permissions, inactivity, _logger, pause,
-            childSessions: _childSessions != AcpChildSessions.None);
+            childSessions: _childSessions != AcpChildSessions.None, listedModelsOnly: _listedModelsOnly, sessionMeta: _sessionMeta);
         reader.Start();
 
         // the runner is cancelled by this source and never by the caller's token, so a cancelled turn gets to say
@@ -156,7 +193,7 @@ public sealed class AcpAgentSession : IAgentSession
         using var kill = new CancellationTokenSource();
         using var onCancel = ct.Register(() =>
         {
-            if (reader.TryCancel()) kill.CancelAfter(_cancelGrace);
+            if (reader.TryCancel()) kill.CancelAfter(LeavingGrace);
             else kill.Cancel();
         });
 
@@ -186,7 +223,8 @@ public sealed class AcpAgentSession : IAgentSession
         try
         {
             await foreach (var evt in CliAgentLoop.RunLinesAsync(
-                lines, endAtTerminal: true, reader.Read, reader.Unread, _logger, "acp", announcesBeforeWrite: true, () => watch.Written, () => reader.PromptAnswered, ct).ConfigureAwait(false))
+                lines, endAtTerminal: true, reader.Read, reader.Unread, _logger, "acp", announcesBeforeWrite: true, () => watch.Written, () => reader.PromptAnswered, ct,
+                held: () => reader.TakeHeld()).ConfigureAwait(false))
             {
                 // a cancelled caller never receives the agent's answer to its cancel as if it were a result
                 ct.ThrowIfCancellationRequested();
@@ -250,14 +288,33 @@ public sealed class AcpAgentSession : IAgentSession
 
         refusal = null;
         launch = new AcpLaunch(
-            tokens, Path.GetFullPath(options.WorkingDirectory ?? Directory.GetCurrentDirectory()), _options.ResolveAgentTimeout(options.TimeoutSeconds),
+            tokens, _runner.ResolveWorkingDirectory(options.WorkingDirectory), _options.ResolveAgentTimeout(options.TimeoutSeconds),
             AgentAccounts.Merge(AgentAccounts.MergeTurn(_environment, options.Environment), accountEnvironment));
         return true;
     }
 
-    /// <summary>Open a run kept across turns on this door's agent (<see cref="AcpAgentRun"/>). A refusal made before a spawn, a
-    /// runner that cannot pause its inactivity window, and an open the agent fails are each a run already ended.</summary>
-    internal async Task<IAgentRun> OpenRunAsync(
+    /// <summary>Open a run kept across turns on this session's agent, for a host whose runner, approver or readers belong to one run:
+    /// it builds a session for that run and needs no container. It is what a registration's
+    /// <see cref="IAgentRunProvider.OpenRunAsync"/> opens, with the same refusals, but two: the session knows no provider's id, so
+    /// whose <see cref="AgentSessionOptions.Account"/> it is stays the host's to check, and no record of the agent is named, so a word
+    /// on a busy run is refused (<see cref="AgentRunSubtypes.Busy"/>).</summary>
+    /// <param name="options">What the session opens with, read as <see cref="IAgentRunProvider.OpenRunAsync"/> reads it.</param>
+    /// <param name="run">What the host sets for the run itself; null = none.</param>
+    /// <param name="ct">Cancels the open: the process is killed and the call throws.</param>
+    /// <returns>The run, idle; or already ended, with the reason, when the open was refused or failed. Either is an
+    /// <see cref="IAcpAgentRun"/>, which carries what the agent adds beside the protocol.</returns>
+    /// <exception cref="ArgumentException">A <see cref="AgentRunOptions.WokenTurnQuiet"/> a timer cannot count.</exception>
+    public Task<IAgentRun> OpenRunAsync(AgentSessionOptions options, AgentRunOptions? run = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return KeptRuns.Unhonourable(_door, options) is { } refused
+            ? Task.FromResult(AcpAgentRun.AlreadyOver(refused))
+            : OpenAdmittedAsync(options, run, queuedWords: false, ct);
+    }
+
+    /// <summary>Open a run whose options the door was already asked about. A refusal made before a spawn, a runner that cannot pause
+    /// its inactivity window, and an open the agent fails are each a run already ended.</summary>
+    internal async Task<IAgentRun> OpenAdmittedAsync(
         AgentSessionOptions options, AgentRunOptions? run, bool queuedWords, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -266,8 +323,8 @@ public sealed class AcpAgentSession : IAgentSession
             return AcpAgentRun.AlreadyOver(CliAgentLoop.Refused("runner-unsupported",
                 "a run is idle between turns and its process's inactivity window must be paused meanwhile, and this IProcessRunner cannot be told to (CanPauseInactivity is false)."));
 
-        var host = new AcpAgentRun.Host(_runner, launch!, _arguments, _cancelGrace, _time, _extensions, _permissions, _permissionWait, _logger, ClientVersion,
-            _childSessions != AcpChildSessions.None);
+        var host = new AcpAgentRun.Host(_runner, launch!, _arguments, _cancelGrace, LeavingGrace, _time, _extensions, _permissions, _permissionWait, _logger,
+            ClientVersion, _childSessions != AcpChildSessions.None, _listedModelsOnly, _sessionMeta);
         return await AcpAgentRun.OpenAsync(host, options, run ?? new AgentRunOptions(), queuedWords, ct).ConfigureAwait(false);
     }
 }

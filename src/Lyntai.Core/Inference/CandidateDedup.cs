@@ -5,15 +5,8 @@ namespace Lyntai.Inference;
 /// misconfigured list that re-prepends the primary never retries it. Internal: a router
 /// implementation detail, not consumer surface (tests reach it via InternalsVisibleTo).
 ///
-/// <para>The generation router shares this through the generic <c>Dedup&lt;T&gt;</c> rather than growing its own
-/// copy, for the same reason both domains share <see cref="DeadHostTracker"/>: "the same backend named twice is
-/// one candidate" is list bookkeeping over a pair of strings, not an LLM concept, and a second copy would be a
-/// second set of bugs. The generic overload exists because generation dedups the RESOLVED pair — the provider
-/// instance an id actually selected, and the model after the candidate's override has been applied to the
-/// request — which is not an <see cref="ProviderCandidate"/> at all.</para>
-///
 /// <para><b>The provider-id half compares case-INSENSITIVELY</b>, matching how every other id in the tree is
-/// matched (<c>MediaRouter</c>, <c>ProviderPoolGuard</c>, <c>IToolRegistry</c>,
+/// matched (<c>ProviderPoolGuard</c>, <c>IToolRegistry</c>,
 /// <c>IJobHandlerRegistry</c>, <c>BoundedProviderPool</c>) and how <see cref="Lyntai.Inference.TextRouter"/> resolves one.
 /// Otherwise <c>[openai, OpenAI]</c> would survive dedup as two candidates that both select the one provider
 /// — re-attempting a backend that just failed, and inflating the count that
@@ -22,20 +15,13 @@ namespace Lyntai.Inference;
 /// endpoint.</para></summary>
 internal static class CandidateDedup
 {
-    public static IReadOnlyList<ProviderCandidate> Dedup(IEnumerable<ProviderCandidate> candidates) =>
-        Dedup(candidates, c => (c.ProviderId, c.Model));
-
-    /// <summary>Dedup any sequence on the (provider id, model) pair <paramref name="key"/> projects out —
-    /// first wins, order preserved. The caller chooses WHICH pair: the candidate as written, or the pair it
-    /// resolved to.</summary>
-    public static IReadOnlyList<T> Dedup<T>(
-        IEnumerable<T> items, Func<T, (string ProviderId, string? Model)> key)
+    public static IReadOnlyList<ProviderCandidate> Dedup(IEnumerable<ProviderCandidate> candidates)
     {
         var seen = new HashSet<(string ProviderId, string? Model)>(PairComparer.Instance);
-        var result = new List<T>();
-        foreach (var item in items)
+        var result = new List<ProviderCandidate>();
+        foreach (var candidate in candidates)
         {
-            if (seen.Add(key(item))) result.Add(item);
+            if (seen.Add((candidate.ProviderId, candidate.Model))) result.Add(candidate);
         }
         return result;
     }

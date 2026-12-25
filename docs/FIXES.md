@@ -7,6 +7,598 @@ to `.agents/knowledge/pitfalls.md`; the release-facing line goes to `CHANGELOG.m
 
 ---
 
+## 2026-12-25 — on Linux a killed application went on holding the work, and two machines of one name could both do it
+
+**Symptom.** Found with the takeover program of the guide on packed packages, on Linux over PostgreSQL. Killed under a parent that collects nobody, as the first process of a container may be, the
+application was "at work on it" for ever, and whoever went on was refused. By reading, not seen: a turn at work on another server of the same name would be taken for one whose process is gone.
+
+**Root cause.** `TurnProcess.Look` asked whether the number is taken and when it started, and an ended process answers both until it is collected. `OwnSpace` told systems apart by the number of the
+process namespace, which is a constant for the first one and is handed out alike by every kernel.
+
+**Fix.** A process in state `Z` or `X` is gone. The system is named beside the namespace (**D436**).
+
+**Verify.** `SessionContextTurnTests`: `A_process_that_ended_and_was_never_collected_holds_nothing` (Linux alone) failed before. `Two_systems_of_one_name_do_not_share_the_numbers_of_their_processes` and
+`A_system_that_was_started_again_is_the_same_one_and_its_id_is_not_written_down` pin the name, which is new. From packed packages: the killed application is followed at once, its letters sent once; a second system, made by another boot id, is refused.
+
+**Introduced by.** The turn's holder (**D431**), the same day. No release has it.
+
+## 2026-12-25 — off Windows, letting go of the tool host could fail a turn that had gone well
+
+**Symptom.** Three MCP tests of one Linux run failed with `HttpListenerException : Address already in use`, out of `McpToolHost.DisposeAsync`. An agent that is served the application's tools ends every turn there.
+
+**Root cause.** It stopped its listener and then closed it. Off Windows `HttpListener` is .NET's own, whose close takes its prefixes away a second time and binds the port again to do so. Whoever
+had taken the port in between made that throw.
+
+**Fix.** The listener is closed once, on this path and on the one after a failed start.
+
+**Verify.** `McpToolHostTests.A_port_somebody_takes_at_once_does_not_fail_the_host_that_let_it_go` failed on Linux before.
+
+**Introduced by.** `647dac330` (2026-08-04), the tool host's first version. Every release from 2.0.1 on has it.
+
+## 2026-12-25 — after PostgreSQL was started again a running turn could not be asked to hand over, or held the work although it had ended
+
+**Symptom.** Found the same way, with the server stopped and started under a working agent. `AskToHandOverAsync` waited for ever. Where the step answered while the server was away, the turn broke, its
+application lived on, and every other process saw it at work.
+
+**Root cause.** `WatchAsync` stopped looking at the first read that failed. `LetGoAsync` tried once to write that the turn is over, and other processes know it from the record alone.
+
+**Fix.** The watch goes on, and warns once each time the store goes away. The end is tried again until the store takes it, and is not written into a thread that was deleted since (**D436**).
+
+**Verify.** `A_store_that_was_away_for_a_moment_leaves_a_turn_that_can_still_be_asked` and `The_end_of_a_turn_the_store_would_not_take_is_said_once_it_does_and_not_in_a_thread_that_was_deleted` each failed
+before. With a real server, stopped at once and started again: the hand-over is heard, and another process sees the work free some seconds after the server is back.
+
+**Introduced by.** The turn's holder (**D431**), the same day. No release has it.
+
+## 2026-12-25 — a step that was done could be done again by whoever went on with the message
+
+**Symptom.** Found with an application of its own on packed packages. Seven loans were written down for one message, the process was killed, and the next one was told of five. An agent whose call
+was given up after two seconds made it again: two questions stood on the screen, two yeses, and the loan was written down twice. No question said that the thing had been done.
+
+**Root cause.** The recipe's brief took the last five finished steps, whichever message they were for. What an earlier turn had done reached the model and not the person who approves. Nothing
+kept a second question back while the first was open.
+
+**Fix.** Every step done for the message at hand is told. `DeskTools.AskAsync` puts one question at a time on a desk and says what was done, or had its yes, before (**D435**).
+
+**Verify.** `-- check` of the sample, "The same thing is not done twice without a word": four checks, each of which failed before the change. `consumer-smoke`'s `embedded` program hands a message over
+after its tool has acted, and the question the next agent causes has to say so. A signed-in `claude` (Haiku), handed a message after one of three loans, made the other two.
+
+**Introduced by.** The sample's first versions, the same day and the day before. No release has them.
+
+## 2026-12-25 — the embedded recipe did not build outside this repository, and the release check passed
+
+**Symptom.** Copied beside an application that installs the packages, the recipe failed with 62 errors. In an application published trimmed it built, let its tool act, and died before the reply was
+kept, then again at every start.
+
+**Root cause.** Its project named `Lyntai.Core` by a path into this repository. `consumer-smoke` compiled the recipe's sources from where they lie and never touched that project. The recipe
+wrote what it keeps with the reflection serializer, which a trimmed application does not have, and no analyzer looked at it.
+
+**Fix.** The project builds against the package wherever the repository is not beside it. What it keeps is written by generated code, and the trim and AOT warnings are errors in it (**D435**).
+
+**Verify.** `consumer-smoke` copies the recipe beside each application that uses it and builds that. By hand: the version given by property, by central versions, and not at all, which stops with what to
+set; a self-contained single file over SQLite; and a trimmed one over file storage, through a message, a hand-over to an agent and back.
+
+**Introduced by.** The recipe's first version, the day before. No release has it.
+
+## 2026-12-25 — a second run the person refused settled the first, and a sixth cut-off step was never told
+
+**Symptom.** Found by reading the embedded recipe while another maker's agent was let into it. A tool was cut off, the model called it again, and the person said no. The next turn was no longer
+told that nobody knew the end of the first call. With more than five steps cut off, the oldest were told to nobody.
+
+**Root cause.** `Assistant` took any result under the tool's name for a second run, and a refusal is a result. The brief took the last five of the unanswered steps, as it does of the answered ones, though a step with no
+answer is never cut (**D429**).
+
+**Fix.** Only a call the application ran settles an earlier one, which `SessionContextEntry.Tool` now says. Every unanswered step is told. A call of the loop's own that was announced and never run is not one of them.
+
+**Verify.** `-- check` of the sample: "a second run that was refused leaves the first one in doubt", "each step nobody knows the end of is told, however many", "a call nobody had said yes to is not told as started". Each fails with
+the old rule put back. In the same run a check that had failed in 4 of 16 runs was made certain: it had taken for granted that a model whose application closes has not finished its answer.
+
+**Introduced by.** The sample's first versions, the same day and the day before. No release has them.
+
+## 2026-12-25 — a message posted while a turn found nothing left was never asked
+
+**Symptom.** Found by reading, while the embedded sample was moved onto `SessionContextLog.Open`. A second worker looked for more and found nothing. Whoever posted a request at that
+moment was refused as `work-held`, relied on the one at work to look again, and it had left.
+
+**Root cause.** A turn with no words takes the work first and looks for something to do second, and it said `nothing-left` while it still held the work. The rule "the one at work looks after
+its own turn" had no turn to look after.
+
+**Fix.** `SessionContextLog` lets go, looks once more, and only then says that nothing is left; what was posted meanwhile it asks itself. The store numbers both events, so a request whose poster was
+refused is always there for that look.
+
+**Verify.** `One_posted_while_a_turn_finds_nothing_left_is_asked_by_that_turn` posts at that very moment, and `That_nothing_is_left_is_said_once_the_work_is_free`. Both failed before the change.
+
+**Introduced by.** **D432**, the same day. No release has it.
+
+## 2026-12-25 — a turn that ended with its run was told before the run was over
+
+**Symptom.** Seen once in `consumer-smoke --paths` (`DIE_EARLY`): the agent died, the host read the turn's end, saw `IAgentRun.Ended` still open, and sent its next words into a run that was
+over (`run-over`, `NeverSent`).
+
+**Root cause.** `AcpAgentRun.Over` and `ClaudeCliAgentRun.Over` ended the open turns first and completed `Ended` last, after closing their channels and, on the Claude door, deleting a file.
+
+**Fix.** `Ended` completes together with the cause, before any turn's end, and the interface says so. The Claude run deletes its MCP document before that, so it is still gone once `Ended` completes.
+
+**Verify.** `A_turn_that_ended_with_its_run_is_told_once_the_run_is_over` for both doors: a thread that spins on the turn's end reads `Ended` at once, a hundred runs each. Both failed in the first run before the
+change.
+
+**Introduced by.** The kept runs' first versions. No release has them.
+
+## 2026-12-25 — an import could delete the database it was to read, and publish a damaged one
+
+**Symptom.** Found in review of `SqliteDatabaseImport`, before any release. An old database called `<new>.old-copy` or `<new>.importing` was deleted before it was read, and the
+import then said it was in use. Any file of those names went the same way, and two imports into one path deleted each other's work.
+
+**Root cause.** The import worked under two fixed names beside the new path and cleared them first, taking whatever was there for its own leavings. Three more ways to lose
+data came out while it was tested:
+- a `-wal` left beside the new name by a deleted database was read into the new one, which then held the other's tables and passed `integrity_check`
+- on Linux two imports at once could both succeed, the later over the earlier, because `File.Move` looks and then renames
+- on a full disk the journal was not written into the new file as its connection closed, nothing said so, and a malformed file was published
+
+**Fix.** Every import makes a folder with a random name beside the new path and deletes only that. A journal beside the new name is refused, as is a name SQLite gives a file beside
+the other database. The journal is written in by a checkpoint that reports. Outside Windows the file gets its name by `link`, which never replaces. A folder that cannot be deleted
+is named in `SqliteImportResult.NotDeleted`, and no longer turns a finished import into an error.
+
+**Verify.** `SqliteDatabaseImportTests`, on Windows and in a Linux container; nine cases failed before the change. By hand: the last step alone, four at once on Linux, went wrong in 893
+of 4,001 rounds with `File.Move` and in none now; on 31 disks of growing size a copy without the checkpoint published a malformed file, and the import as written never did.
+
+**Introduced by.** The import's first version, the same day. No release has it.
+
+## 2026-12-25 — a step cut off half way left no trace, so the next turn could run it again
+
+**Symptom.** Found by asking what `samples/Lyntai.EmbeddedAssistant` knows after a stop in the middle of a tool. The tool had acted, the person
+pressed stop, and the next turn's brief said nothing of it. A process that died there left the same silence.
+
+**Root cause.** `Assistant.AskAsync` wrote a call down when its result came back. A cancelled loop yields no result and a dead process writes nothing, so
+the one case in which nobody knows whether the tool acted was the one with no record.
+
+**Fix.** The call is written down when the loop announces it, which is before the tool runs, and its answer replaces that entry (`SessionContextLog` since **D429**). A call with no answer is told to
+the next turn as one whose end is not known, and `DeskTools.StartedBefore` lets the host's question to the person say so. The same tool
+answering later closes it. A tool's error is recorded too.
+
+**Verify.** `-- check` of the sample: a stop after the act, and a process of its own that kills itself after the act. The three checks failed before the
+change. `consumer-smoke --paths` plays them from the packages.
+
+**Introduced by.** The sample's first version (2026-12-24). No release has it.
+
+## 2026-12-25 — a forgotten text stayed readable in the SQLite file
+
+**Symptom.** Found by the memory path of `consumer-smoke`, which searches the files after its last process has exited. `ForgetAsync` had run, no
+reading found the entry, and `facts.db` still held its whole sentence and its source.
+
+**Root cause.** SQLite leaves a deleted row's bytes in its page unless `secure_delete` is on, and FTS5 marks a deleted entry and keeps its words until the
+segments merge. The tests of a complete removal asked every reader and never the file.
+
+**Fix.** `SqliteConnectionFactory` sets the pragma, and `SqliteForget` merges the index in the forget's transaction (**D428**).
+
+**Verify.** `SqliteForgetResidueTests`, for the graph and the keyword store: the row's words and the index's are in the file before the forget and in
+neither place after it, and `integrity_check` passes. `consumer-smoke --paths` searches the file from outside.
+
+**Introduced by.** The SQLite stores' first versions; every release has it.
+
+## 2026-12-25 — a prompt to a run whose open had failed did not say why
+
+**Symptom.** Found by the agent path of `consumer-smoke`. A signed-out agent refused the open, and the program, which reads its turns, was told `Fatal`
+and "the run is over." instead of `Access` and "Authentication required".
+
+**Root cause.** A run refused before its spawn answered a prompt with its own refusal; one that ended after it, on either door, answered with a fixed
+sentence. Only `IAgentRun.Ended` held the reason.
+
+**Fix.** `KeptRuns.Over` builds every such refusal from the run's end: its failure and words, `NeverSent`, the verdict still `Unsupported`.
+
+**Verify.** `AcpAgentRunTests` and `ClaudeCliAgentRunTests`, one case each, and the path itself on the stand-in as a process.
+
+**Introduced by.** The kept runs' first version. No release has it.
+
+## 2026-12-24 — the ACP door ran a prompt on another model than was asked, and answered requests that were nobody's to answer
+
+**Symptom.** Found by playing 38 recorded and written sessions through a host's own driver and through this door. An agent whose mode brings a model of
+its own ran the prompt on that model, and the turn ended a success. A permission request naming another session was approved. A `Deny` to an agent
+offering only `reject_always` was kept by the agent as a rule. A request held when a kept run's turn ended got no answer.
+
+**Root cause.** The model was set before the mode and never read again; every setting was judged by what the open had offered. The reader passed its own
+session id on whatever the request named, and answered by policy wherever no approver was asked, the handshake included. `Deny` listed
+`reject_always` as its second choice.
+
+**Fix.** `AcpAgentReader` keeps the settings as last stated (`AcpSettings`) and sets mode, model and effort in that order, each judged at its own
+step and once more before the prompt; `IsOursToGive` decides which request is a question at all; an answer reaches an option that lasts only by
+naming it (**D423**).
+
+**Verify.** `AcpSessionSemanticsTests`: the first 19 cases were written against the old reader and all failed, each on the behaviour above.
+
+**Introduced by.** The door's first version. No release has it.
+
+## 2026-12-24 — a cancelled run left running a process whose own parent had already exited, and a dead host left everything
+
+**Symptom.** Reported from use on Windows: a child started a process, which started another and exited; the run was cancelled and the last one kept
+running. Reproduced with processes that end by themselves: it survived a cancelled stream, an abandoned one, a cancelled live-stdin run and
+a silent buffered one. Ending the host process left the child running as well.
+
+**Root cause.** `ProcessRunner` ended a run with `Process.Kill(entireProcessTree: true)` alone, which finds descendants by the ids of living parents, so one
+exited process in between hides all below it. Nothing tied a child to the host's own life.
+
+**Fix.** `ProcessTree` (internal) holds each child in a Windows job object: a kill ends the walk's finds and then the job, the system ends the job
+if the host dies, and a child that ends by itself has its job let go (**D424**). Off Windows nothing changes (**D376**).
+
+**Verify.** `ProcessTreeTests`, eight cases over real processes: the five that end a run fail against the previous runner with the process still
+alive, the two for a child that ends by itself pass on both, and the eighth closes the handle. A separate probe ended the host from outside:
+child and descendant survived before and are gone after.
+
+**Introduced by.** The runner's first version; every release has it.
+
+## 2026-12-24 — a Dreaming pass without a model marked the whole backlog as read
+
+**Symptom.** None reported; found while testing how a backlog is read. `DreamAsync(book)` without options merges exact duplicates only. Once
+that plan was applied, the next dream with a client read nothing: 60 unread notes, no window.
+
+**Root cause.** `DreamPlanner.PlanAsync` filled `Deferred` only when options were given, so the generation listed every source as an input with none
+deferred, which is how a source is recorded as read.
+
+**Fix.** A pass without options defers what was unread before it, and keeps the turn of `DreamRecipe.BothEnds` (**D418**).
+
+**Verify.** `DreamingBothEndsTests.A_pass_without_a_model_leaves_the_backlog_and_the_turn_to_the_next_dream`, which fails with the old line restored.
+
+**Introduced by.** `DreamRecipe.Increment`, in no release.
+
+## 2026-12-24 — an old remark opened by its reference came back with its session's neighbours and none of what it was related to
+
+**Symptom.** A host of the `samples/Lyntai.OpenMatters` wander recipe, with a lens following only the relations it states and `"story"` as the
+recipe's key, over an engine that threads whole sessions by `"thread"`: `FromAsync` filled its 40 places with the session.
+
+**Root cause.** `FromAsync`'s first pass asked for the two thread kinds by `MemoryExpansion.IncludedKinds`, which replaces the lens's choice. It took a
+kind of link for "its own thread", which holds only while the engine threads by the recipe's own key and the lens admits those links.
+
+**Fix.** `FeelingWander.FromAsync`: both passes follow what the lens follows, and the first keeps only entries with the opened entry's value under the
+recipe's key. That pass lifts the engine's `ExpandCharBudget`, or other threads would spend it before being left out.
+
+**Verify.** `FeelingWanderTests`, three added: `Words_from_a_long_old_session_…` and `What_the_hosts_own_key_groups_…` failed in all six cases before the
+change; `A_hosts_budget_on_an_expansion_…` fails without the lifted budget. The default lens's cases pass unchanged.
+
+**Introduced by.** The recipe as first written, uncommitted and in no release.
+
+## 2026-12-24 — a text call that ended without an answer left nothing on the ledger, whatever it had been billed
+
+**Symptom.** None reported; the first case was left open by the routed-embed entry below, then reproduced. A completion or a stream cancelled after a
+backend had billed and failed recorded nothing, with a hold and without one. So did a cancelled HTTP resend, a cancelled batch of a split embed, a
+CLI cancelled between its result line and its exit, and a stream its reader left early. A ledger that failed on the way out replaced the
+caller's cancel with its own exception, on the text, routed and media doors.
+
+**Root cause.** Usage travelled only on a reply or a terminal chunk, so a call with neither had nowhere to put it, and `BudgetedTextClient` settled
+null in its `finally`. That `finally` also awaited the ledger while the cancel was unwinding. On the stream door the router asked the next
+backend without looking at the token, so a cancelled caller could pay for one more attempt.
+
+**Fix.** Usage leaves such a call by the two routes **D350** describes: `CallSpend` between the router and the layer that settles, `UsageOnThrow` from a
+provider. `BudgetAdmission.SettleUnansweredAsync` logs a ledger that fails, and the stream door checks the token before each attempt. A buffered
+CLI stopped by its clock after its result line now carries that usage on the `Timeout` reply, and an abandoned stream's trace step has
+what was reported instead of `usage=unreported`.
+
+**Verify.** `UnansweredCallSpendTests`. 33 of its first 42 cases failed before the change; the other nine are controls: an answered call, an
+unreported figure, a ledger that fails on an answered call. The cases where a ledger fails were checked again by removing the guard. Fakes, a
+scripted HTTP handler and a `node` child stand in for every backend; neither SQL ledger nor the full `verify` has been run with it.
+
+**Introduced by.** Not a regression: the budget has recorded only what a reply carried since it was written. Awaiting the ledger in a `finally` came
+with `93b19b12b` (2026-10-24, not in a release).
+
+## 2026-12-24 — on Postgres a memory read or delete by id could visit a whole task, engine or table
+
+**Symptom.** None reported; looked for after the SQLite entry below. On 80,000 entries in 1,543 tasks: with statistics that had not seen the task yet, the
+neighbours of 20 entries read 44,387 pages (49 ms), or 1,212,772 (258 ms) on a database never analysed, where 1,137 suffice, and typed links passed
+8 s. With fresh statistics too, finding the entry written before a new one in a quiet task walked 70,000 entries of other
+tasks (10 ms, on every write), and deleting one entry scanned all 120,000 subject rows (17 ms).
+
+**Root cause.** Four, all of one shape: a condition on the engine or task was open to the planner as a place to start. An unseen task or engine is
+estimated at one row, so it began there, and even a read or a reinforcement by primary key did. `ORDER BY id DESC LIMIT 1` with no index ending in the id
+walked the primary key. `lyntai_memory_subject` had no index leading with `node_id` for the cascade, nor one leading with the task. The metadata index
+led with the key and value, so a value other tasks share was read through all of theirs.
+
+**Fix.** `PostgresMemoryGraphStore`, the shared `MemoryGraphSql` and `GraphSupersedeSql`, and `M202612240226_MemoryReadIndexes` (**D416**). A new
+engine's 20 neighbours now read 1,369 pages, the preceding entry about 45, by a metadata value too, and a delete about 50.
+
+**Verify.** `PostgresMemoryReadCostTests`: fourteen reads and deletes, each measured in pages before and after 5,000 unrelated entries arrive, with and without
+fresh statistics. Ten of the first twelve fail on the old store; a read by id and one scope's seeds pass there at that size. The two for a thread
+reopened or new to the task fail on the metadata index as it was. The old and new stores returned the
+same rows for 18 shapes of read, on one database and on a populated one after the migration. The Postgres and SQLite store contracts pass; the full `verify` has not been run with it.
+
+**Introduced by.** The neighbour, typed-link and preceding reads as in the entry below, none released. The subject table's missing index and the by-id
+statements are older and in 3.5.3.
+
+## 2026-12-24 — a memory read that starts from named entries visited every entry of the task on SQLite
+
+**Symptom.** Found measuring the lens work: `memory-sweep` gave the same rows as before it for about 100 CPU-seconds a part against 70. On one
+LoCoMo conversation's store padded to 20,369 entries, the neighbour query over a frontier of 20 took 64.3 ms against 3.6 ms for the query it replaced.
+
+**Root cause.** The store keeps no planner statistics, and SQLite then prefers the index with the most equality terms. In `NeighboursAsync` and
+`LinksAmongAsync` that was the node table's `(engine, task_key)`, so it read every entry of the task and probed each for an edge. In
+`PrecedingAsync` an `@scope IS NULL OR` beside the other terms ruled the scope index out, so every linked write read the task too.
+
+**Fix.** `src/Lyntai.Storage.Sqlite/SqliteMemoryGraphStore.cs`: `CROSS JOIN`, SQLite's way to state the join order, starts both from the edges, and
+the scope term is written only when a scope is asked for. The rows are the same. A preceding read with no scope and no metadata key still reads
+the task's index: 1.2 ms at 20,369 entries. The Postgres store had the same joins and its own faults: the entry above.
+
+**Verify.** `MemoryGraphReadCostTests` counts SQLite's own instructions before and after 200 unrelated entries join the task. All three cases failed
+first, then with 400 (1,313 → 7,713 for the neighbours). Three sweep parts then took 74, 65 and 72 CPU-seconds, and every LoCoMo page
+was unchanged (`docs/memory-measurements.md` §5). The full `verify` has not been run with it.
+
+**Introduced by.** `681a0ad4f` (2026-11-28, the neighbour read), `5abfe29b9` (2026-10-30, the typed links) and `56fa40af5` (2026-11-28, the
+preceding read), none of them in a release.
+
+## 2026-12-24 — a bench run waited on git for minutes, and could record a dirty tree as clean
+
+**Symptom.** A `memory-locomo` part started from a background job stood still with a `git.exe` child at no CPU: 160 s of wall time where the same
+part run directly took 10 s, and no `commit` in its rows.
+
+**Root cause.** `BenchResults` started git with the bench's own standard input. When the host has a read pending on that pipe, git waits on the handle
+inside the kernel until the read ends. The code also had no limit, redirected a standard error nobody read, and took a failed `git status` for
+a clean tree. `ClaudeCliChat` started its process the same way.
+
+**Fix.** `bench/Lyntai.Benchmarks/BenchCommit.cs` asks git through Core's `ProcessRunner`, which gives the child its own input and closes it, reads both
+outputs and ends it at 30 s. It asks once a process, and a status it could not read is `+unknown`, never clean. `ClaudeCliChat` goes through the
+same runner, with a limit of 10 minutes.
+
+**Verify.** `BenchCommitTests` and the new case in `bench-compare.test.mjs`. Every result file written with it since records its commit.
+`ClaudeCliChat` has only been compiled: running it needs a signed-in CLI.
+
+**Introduced by.** `e3220b425` (2026-10-24, the commit in a row) and `f8ccc0e72` (2026-09-04, `ClaudeCliChat`); neither ships.
+
+## 2026-12-24 — a cancel dropped what a routed embed or rerank had already been billed
+
+**Symptom.** None reported; found by reading, then reproduced. An embed or a rerank whose first backend billed and failed, and whose call was then
+cancelled or threw, left nothing on the ledger, with a hold and without one.
+
+**Root cause.** `ProviderRouter` handed the attempts' sum back beside the answer, so a call that ended with no answer had no sum, and its `finally`
+settled null.
+
+**Fix.** Each attempt's usage is added as the attempt comes back, and the `finally` is the only settlement. The rule for adding two spends, which
+`TextUsage`, `ProviderUsage` and the HTTP chat engine each spelled, is one linked source, `src/Shared/Inference/UsageMath.cs`.
+
+The text door had the same gap, and so had usage read inside an attempt that was itself cancelled: the entry above on a text call that ended
+without an answer.
+
+**Verify.** `A_routed_call_settles_what_its_attempts_billed_once_however_it_ends`: its six cancelled and thrown cases failed first.
+`A_routed_call_whose_attempts_reported_nothing_records_nothing_however_it_ends` holds the other side. The full `verify` has not been run with it.
+
+**Introduced by.** `10fcbe2cc` (2026-09-19, first in 3.2.0).
+
+## 2026-12-24 — Postgres refused a job's error that ended in half an emoji, and the job ran again
+
+**Symptom.** None reported; found by reading, then reproduced at the store. Postgres refused a job, a trace, a score or a vector whose text held a
+lone surrogate (`EncoderFallbackException`) or a NUL (`22021`); SQLite and the in-memory store took both. That a refused `FailAsync` leaves the
+job Running until its lease lapses and it is claimed again is read from `JobRunner.ApplyAsync` and the claim, not reproduced end to end.
+
+**Root cause.** **D262** and **D359** scrubbed the stores that hold what a person or a model wrote and left these four out until one of them had to
+hold such text. They did already: `HttpBody.Head` and `HttpArtifacts` cut an error at a fixed length, which can split a pair.
+
+**Fix.** All four scrub at the write and the lookup on every backend through the shared `Utf8Text`, and each contract says a host's own store does the
+same. The two cuts still split a pair, and the graph store still takes such text as given.
+
+**Verify.** `Text_a_job_carries_is_scrubbed`, `An_error_no_backend_can_spell_still_ends_the_job` and three `Text_no_backend_can_spell_is_stored_as_U_FFFD`.
+Of the six new facts on Postgres five failed first.
+
+**Introduced by.** `6c6e5d80e` and `500979cba` (2026-07-18), the stores' first versions.
+
+## 2026-12-24 — a copied thread directory brought a deleted thread back
+
+**Symptom.** None reported; found by reading, then reproduced. With a thread's directory copied by hand in a file store, deleting the thread removed one
+of the two, and the next start loaded the other. A copied message or prompt revision was read twice.
+
+**Root cause.** The key-value store takes two files holding one key as one record. The conversation and prompt stores kept the last directory they loaded
+and forgot the first, and never compared ids within one.
+
+**Fix.** A thread remembers every directory that holds it and a delete removes them all; of two files holding one message or one revision, the later
+by name is read.
+
+**Verify.** `A_hand_made_copy_of_a_thread_is_one_thread_and_a_delete_takes_the_copy_too`, `A_hand_made_copy_of_a_message_is_one_message` and
+`A_hand_made_copy_of_a_prompt_is_one_history_and_a_save_after_it_stays_active` failed first.
+
+**Introduced by.** `bfbfb4e7f` (2026-09-23, first in 3.3.0).
+
+## 2026-12-24 — the response cache could store one backend's reply under another route's key
+
+**Symptom.** None reported; found by reading, then reproduced. With a live route moved from A to B between two reads and back again, a
+caller on A was answered with B's reply until the entry expired. Three more ways gave the same result: a named client without the route's
+provider stored its own candidates' reply under that route, with no concurrency needed; a default order edited during a call; and a
+decorator inside the cache that changed `Consumer`.
+
+**Root cause.** `CachingTextClient` read the route for its key and `TextRouter` read it again to serve the call, and nothing told the cache
+what the router had used. The key said what was expected and not what happened.
+
+**Fix.** The cache hands what it read to the router on an internal member of the request (`src/Lyntai.Core/Inference/Caching/KeyedRouting.cs`).
+The router serves from it and marks a call it served over anything else, which is then not stored; it clears the member before a
+provider sees the request. The key itself is unchanged (**D176**). Comparing with a second read after the call was rejected, because it
+cannot see a route that moved and came back.
+
+**Verify.** Five facts in `LiveModelRoutingTests` and one in `ResponseCacheCandidateTests`; all but
+`A_provider_that_routes_the_request_it_was_handed_reads_the_route_afresh`, which guards the new hand-over, failed first. The full `verify` has not been run with it.
+
+**Introduced by.** `5d33d707c` (2026-09-24, first in 3.3.0), which put the route in the key; the edited default order by `38fefd4ce` (2026-09-27, 3.5.0).
+
+## 2026-12-24 — a second tracing scope on one recorder overwrote the first one's scores
+
+**Symptom.** None reported; found by reading, then reproduced on SQLite: after two scopes on one recorder only `run-1#0` was left, holding the
+second call's score. Eight scopes open at once all wrote `run-1#0`.
+
+**Root cause.** The `n` of `{SessionId}#{n}` was a counter of the scope, and a score store keeps one result per session and scorer.
+
+**Fix.** `TextCallTracing` counts per recorder, in a table that holds the recorder weakly (**D193**). A count kept by session id was rejected: it
+would grow for ever and change what a re-run replaces. Two recorders given one session id still both start at `#0`, as a trace saved under
+that id is replaced too.
+
+**Verify.** `A_recorder_used_in_two_scopes_one_after_the_other_keeps_both_calls_scores`, `Nested_scopes_number_each_recorders_calls_on_its_own` and
+`Scopes_open_at_once_on_one_recorder_never_share_a_score_id` failed first.
+
+**Introduced by.** `9eaf41bdf` (2026-09-27, first in 3.5.0).
+
+## 2026-12-24 — usage a backend stated was dropped when its call failed, and a trace's zero could mean "nobody said"
+
+**Symptom.** None reported; found by reading the path a usage takes from the wire to the ledger. An embed or a rerank that fell over or was retried
+was billed for its last attempt alone, so a budget over them ran late. A trace step's cost of 0 and its `model=` both read as facts.
+
+**Root cause.** Each layer kept usage on its success path. `ProviderRouter` settled the returned response, where the text router has added every
+attempt since **D350**; `HttpVectorTransport` dropped the earlier batches of a failed embed; both HTTP transports dropped the usage of an
+answer they could not use; and `CliProviderEngine` dropped a result line's usage when the process then faulted on a stream. A trace step's numbers are
+not nullable, so an unreported one is stored as 0. A message the `claude` CLI makes itself names its model `<synthetic>`, and the reader took it.
+
+**Fix.** Each of those keeps what it read. `ProviderRouter` records every attempt's sum as one call, and leaves the response its own attempt's
+figure. The step's `Detail` says `usage=unreported` or `cost=unreported`, and `requested-model=`. Every CLI and protocol
+reader now takes a frame's usage once, as `WireUsage`, whose counts are null where the wire was silent.
+
+**Verify.** `The_ledger_counts_every_attempt_behind_one_call_once`, `A_batch_that_fails_carries_what_the_earlier_batches_spent`,
+`An_unusable_answer_carries_the_usage_it_stated`, `A_process_fault_after_the_result_line_keeps_its_usage_on_the_error_chunk`,
+`A_zero_nobody_reported_is_said_to_be_unreported` and `A_message_the_CLI_made_itself_never_replaces_the_model_in_UsageFinal`. They
+were written after the change and not run against the old code, so they show the behaviour and not that it was once wrong.
+
+**Introduced by.** The router's ledger by `10fcbe2cc` (2026-09-19, first in 3.2.0), the CLI stream by `51429518e` (2026-08-04), the model by `8d60de690` (2026-07-19).
+
+## 2026-12-24 — a tool call on the ACP door never carried its arguments
+
+**Symptom.** None reported; found by reading a host's own logs. A `ToolCall` from `claude-agent-acp` held `"rawInput":{}` and a title such as
+`Terminal`, so a host saw that a command ran and never which. Of 51,102 calls in 917 recorded turns (0.109.1 and its era, most of them claude,
+some of another model behind the same adapter, codex-acp and grok), 37,335 were yielded without their last arguments.
+
+**Root cause.** `AcpAgentReader` yielded a call at its first frame and read nothing from a `tool_call_update` that had not finished. The adapter opens a
+call as the model names the tool and sends the arguments, growing, in updates that state no status; the finishing update repeats none of
+them. The door was built and tested on frames read from the protocol, where a call comes whole.
+
+**Fix.** `src/Lyntai.Providers.Basic/Acp/AcpHeldCalls.cs`: a call opened with an empty `rawInput` is held, its updates laid over it, and yielded once:
+at its own progress or permission request, at a `usage_update` or the next call of the same parent once some arguments have come, or at the
+turn's end. No clock decides it. "Any other frame settles it" was tried on the records first and cut 171 calls short, by another call's
+result or a subagent's frame. A process that dies with a call held yields it before the terminal (`CliAgentLoop`, `AcpAgentRun`), so the delivery stays
+`Uncertain`.
+
+**Verification.** `AcpRecordReplayTests` reads such logs through the real reader, opt-in by `LYNTAI_ACP_RECORDS`: over all of them 0 calls lost an
+argument, each was yielded once and before its result, p50 0.013 s and p99 1.8 s after its last argument (39 s at most), and every ending
+read as before, through the one-turn door's reader and a kept run's alike. Eleven new facts
+in `AcpAgentSessionTests` and `AcpAgentRunTests` failed first. No live agent was run, and the full `verify` has not been.
+
+**Introduced by.** `c96b88ce` (AG8), which is in no release.
+
+## 2026-12-24 — an ACP turn's terminal carried the account's address
+
+**Symptom.** None reported; found in the same logs. `SessionEnded.Unread` listed `auth/status_update` and `_auth/status_update` on 907 of 917
+turns, and the sample of the second is the notice's text: the account's mail address, organisation and plan. A host that logs the
+terminal logged them.
+
+**Root cause.** The reader notes every notification that is no `session/update` as unread. The adapters send this one unasked, and it was in no frame
+the door was built on.
+
+**Fix.** `AcpAgentReader.ReadFrame`: both names are known notices that say nothing of a turn, as `available_commands_update` is.
+
+**Verification.** `An_agents_account_notice_is_not_put_on_the_terminal_as_an_unread_frame` failed first; the replay above asserts that no unread
+sample of any recorded turn holds a mail address.
+
+**Introduced by.** `fcfadd2e` (AG32), which is in no release.
+
+## 2026-12-24 — a kept run's dispose could return too early, or never
+
+**Symptom.** Found by reading, reproduced on a stand-in for both doors. A second `DisposeAsync` returned at once while the first still waited for the
+process, so a host that ends a run from two places could exit over a live agent. And a dispose whose process the kill did not end waited for it
+without bound, which holds the host's own exit; a cancelled open did the same.
+
+**Root cause.** The second call saw the flag and returned. After the kill, the wait for the pump had no limit, and `ProcessRunner` swallows a kill that
+fails.
+
+**Fix.** `KeptRuns.GoneAsync`: after its kill a run waits one more grace and then ends, its `Diagnostic` saying that the process may still run. A later
+dispose waits for the run's end.
+
+**Verification.** Five facts in `AcpAgentRunTests` and `ClaudeCliAgentRunTests` failed first. No real process that survives its kill was found to try it on.
+
+**Introduced by.** `b872fc57` (AG46), and `4a3df58c` (AG51) for the CLI door, neither in a release.
+
+## 2026-12-24 — a lapsed Claude plan read as fatal, and a model's answer could read as a limit
+
+**Symptom.** Found in the same logs. The prompt error "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is
+past due" read `Fatal`, so an account pool held nothing and would pick that account again. Two other turns were answered with code -32603, no `data`, and
+the model's whole last message as the error's words (942 and 1,627 characters); neither happened to name a limit, but one that did would have read as
+one, and held an account that was well.
+
+**Root cause.** The sentence was in no table. And `AcpFailure.FromError` reads the error's words wherever no field spoke, on the ground that an error's
+words are the agent's; here they are the model's.
+
+**Fix.** `ProviderVerdictClassifier`: the sentence is a `Limit` of cause `Credit` an owner must clear, as `billing_error` and "out of credits" are.
+`AcpFailure.IsAnswer`: words longer than 400 characters that repeat the end of what the turn streamed are not classified. A short
+one still is, since the agent streams its own limit sentence too, so a short answer sent as an error can still be misread.
+
+**Verification.** Three cases failed first (`AgentFailureSentenceTests`, `ProviderVerdictClassifierTests`, `AcpAgentSessionTests`); in the replay the one recorded
+turn went from `Failed` to `RateLimited` and the rest read as before.
+
+**Introduced by.** `c96b88ce` (AG8) for the second, which is in no release; the first was never read.
+
+## 2026-12-23 — the walk's instrument could give a verdict on an option that had done nothing
+
+**Symptom.** `memory-divergent` had only ever run its smoke. Pointed at a real corpus and embedder it showed six faults: `--dir docs` read 364 of
+964 records and did not say so; an embedder on disk could not be used without a server; `mutual-nearest=10` refused 0 of 542 links and
+still got a verdict; a first page with no question lost was reported as a drop of at most 0.0%, from as few as 40 questions; too
+few pairs could read as `KeepOff`; and "new ground per step", where the adopter had asked for new ground per entry walked, moved with how fast a walk
+filled up.
+
+**Root cause.** The arms were checked by construction, never by what they did. The corpus loader knew one of the two layouts such records are
+kept in. The guard's interval was the plain paired one, whose width is zero when no pair disagrees.
+
+**Fix.** `tests/Lyntai.Tests/Memory/Corpus/`: `DivergentClaims` checks each arm against its store and its walks, and an arm that fails is
+`Unmeasured`; the guard uses the Agresti–Min interval; too few pairs are `Undecided`; the judged measure is per entry. `bench/Lyntai.Benchmarks/`:
+`MemoryCorpusBench.Load` reads both layouts and the run prints what it read, `SweepDoubles` embeds in process, the limits default to 5,
+a fault the engine passes over stops the run, and `bench-compare` counts the pages an option changed.
+
+**Verification.** Two real slices with every arm seen acting, and the same command twice with no walk different
+(`docs/memory-measurements.md` §5, `divergent-options-docs-n176`). `DivergentReadingTests` and `RecordCorpusTests` pin the rules. The full
+`verify` has not been run with it.
+
+**Introduced by.** The loader's gap by `a48d499b` (2026-10-27). The rest was in an instrument that is not yet committed.
+
+## 2026-12-23 — a pause closing as a line arrived could leave the next read with no inactivity window
+
+**Symptom.** None observed; found by reading. A run whose pause closed (a kept run's next send, an answered permission request) in the
+same moment as a line arrived could go on with no window, so an agent that then went silent was never ended.
+
+**Root cause.** `ProcessRunner.StreamCoreAsync` set its clock from two threads without a lock. The pause's re-arm ended by asking whether a
+read was still pending and, if none was, stopping the clock. The reading thread could begin its next read and arm it between that question and
+that stop, and the late stop then took away the new read's arm.
+
+**Fix.** `src/Lyntai.Core/Processes/ProcessRunner.cs`: the state is read and the clock set under one lock, by the reads and by the pause alike.
+What the window counts, and its length, are unchanged.
+
+**Verification.** By reading, and by the targeted run of 2026-12-23: `ClaudeCliAgentRunTests` and the process-timing tests together, 32 in all, passed (the
+raw log is kept by whoever handed the work over, not here). The full `verify` has not run with it. The interleaving has no seam a test could hold it at, so
+no new test pins it; the pause facts in `ProcessRunnerTests` hold the behaviour it must keep.
+
+**Introduced by.** `f92f6037` (AG38), which is in no release.
+
+## 2026-12-23 — two kept-run tests let the agent answer before its line was recorded
+
+**Symptom.** Two intermittent failures in `ClaudeCliAgentRunTests` under a concurrent run, as handed over; no log of either was kept, so which
+tests failed is read from the two its author then changed: `A_send_after_a_stop_is_refused_until_both_the_answer_and_the_turns_end_are_in` and
+`The_cli_speaking_with_no_turn_running_refuses_a_send_until_its_result_and_is_unread_on_the_next_turn`.
+
+**Root cause.** The tests, not the run. The scripted CLI records a written line on a task of its own, while the test said the turn's `result`
+as soon as `SendAsync` returned. On a busy machine the turn ended first, and the assertion on the lines written then read a list without the last
+one. The stop test also ran its 5 s stop grace on the real clock, which a starved pool can use up.
+
+**Fix.** `tests/Lyntai.Tests/Providers/ClaudeCliAgentRunTests.cs`: both wait for the line to be recorded before the `result` is said, and the
+stop test's grace is on a manual clock. No assertion and no wait was loosened.
+
+**Verification.** The race is plain in the code and closed by the order. The class passed with the change in the targeted run
+of 2026-12-23 (32 tests in all with the process-timing ones, the entry above). The concurrent re-run, the load the failures came under, was stopped
+partway, with no failure in what had run and neither of these two reached; the full `verify` has not run with it.
+
+**Introduced by.** `4a3df58c` (AG51).
+
+## 2026-12-23 — an installed CLI read as absent when the host's thread pool had no thread free
+
+**Symptom.** `AddClaudeCliProviderTests.Registered_provider_serves_through_the_router_by_id`, one of the nine `TASKS.md` watches, failed in
+4 of 21 runs of the Claude test classes and outside `verify`: once beside two sweeps, three times with none running. Once the test printed the
+reply's detail it read `no live candidate (all skipped: claude-cli: provider reports unavailable)`, after 2 s, with `node` installed.
+
+**Root cause.** `ProcessRunner.RunLocator` read the locator's output with `ReadToEndAsync`, which on a redirected Windows pipe is a
+blocking read on a pool thread, then gave the reads 2 s once `where.exe` had exited. In a host with every pool thread taken the read
+had not started by then, so an answer already in the pipe was dropped and the command read as not found. The next lookup asks again, which is
+why it failed one caller at a time. A shipped host can meet it wherever its first availability check runs on a starved pool.
+
+**Fix.** `src/Lyntai.Core/Processes/ProcessRunner.cs`: each pipe is read on a thread of its own. Both bounds stay as they were.
+
+**Verification.** `CommandLookupUnderLoadTests` takes every pool thread and looks `node` up: null after 2 s before the fix, found in 117 ms after. The
+hanging-locator test still passes, and the provider test passed in 20 of 20 runs, five at a time.
+
+**Introduced by.** `6ee293a6`, which moved the reads off the caller's thread so a hung locator could be bounded (the 2026-08-17 entry below).
+
 ## 2026-12-20 — Private project names, and a private-LAN address, sat in the public history; it was rewritten
 
 **Symptom.** The names of three private sibling projects and one private work project were in this public repository's history: in
@@ -3180,7 +3772,7 @@ for image→video, and the result looked plausible". ComfyUI kept it for 26 days
 tree, because nothing generalised the cure.
 
 **Fix.** Stop declaring the capability, and refuse rather than drop. `SupportsInputs` is no longer set
-(`src/Lyntai.Generation/ComfyUiProvider.cs`), so `Supports` filters the backend out of input-carrying
+(`src/Lyntai.Generation/ComfyUiProvider.cs`), so `Supports` filters the backend out of input-carrying <!-- link-ok: the path of its day; the package left with D422 -->
 requests and the router routes elsewhere; and `SubmitCoreAsync` now returns a `Failed` operation naming the
 workflow-graph route if an input arrives anyway, which is reachable by a caller holding the provider
 directly and bypassing the router. Nothing is posted, so nothing is billed. The flag bought the backend

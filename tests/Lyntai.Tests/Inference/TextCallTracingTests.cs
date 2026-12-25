@@ -85,9 +85,39 @@ public class TextCallTracingTests
         Assert.Equal("chat", step.Label);
         Assert.Equal((3, 5, 0.01), (step.InputTokens, step.OutputTokens, step.CostUsd));
         Assert.True(step.DurationMs >= 0);
-        Assert.Contains("Ok", step.Detail, StringComparison.Ordinal);
-        Assert.Contains("m1", step.Detail, StringComparison.Ordinal);
-        Assert.DoesNotContain("the reply", step.Detail, StringComparison.Ordinal);   // RecordText is off by default
+        Assert.Equal("verdict=Ok; requested-model=m1", step.Detail);   // all reported, and RecordText is off by default
+    }
+
+    [Fact] // the candidate's own model outranks the request's, and no reply says which one answered
+    public async Task The_model_a_step_names_is_labelled_as_the_requested_one()
+    {
+        var provider = Answering();
+        using var sp = Build(provider, b => b
+            .UseDefaultCandidates(new ProviderCandidate("p", "m2")).AddTextCallTracing());
+
+        await sp.GetRequiredService<ITextClient>().CompleteAsync(Req());
+
+        Assert.Equal("m2", Assert.Single(provider.Calls).Model);
+        var step = Assert.Single(Assert.Single(sp.GetRequiredService<CapturingTraceStore>().Saved).Steps);
+        Assert.Contains("; requested-model=m1", step.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("; model=", step.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory] // a step's numbers are not nullable, so its detail tells an unreported 0 from a reported one
+    [InlineData(true, 0.0, "")]
+    [InlineData(true, null, "; cost=unreported")]
+    [InlineData(false, null, "; usage=unreported")]
+    public async Task A_zero_nobody_reported_is_said_to_be_unreported(bool counted, double? cost, string said)
+    {
+        var provider = new FakeTextProvider("p");
+        provider.Replies.Enqueue(new TextResponse("r", ProviderVerdict.Ok, counted ? new TextUsage(3, 5, CostUsd: cost) : null));
+        using var sp = Build(provider, b => b.AddTextCallTracing());
+
+        await sp.GetRequiredService<ITextClient>().CompleteAsync(Req());
+
+        var step = Assert.Single(Assert.Single(sp.GetRequiredService<CapturingTraceStore>().Saved).Steps);
+        Assert.Equal(0d, step.CostUsd);
+        Assert.Equal($"verdict=Ok; requested-model=m1{said}", step.Detail);
     }
 
     [Fact]
@@ -159,6 +189,7 @@ public class TextCallTracingTests
         // the hit billed nothing, so its step carries no usage: the trace's totals are the one call's
         var hit = Assert.Single(saved[1].Steps);
         Assert.Equal((0L, 0L, 0d), (hit.InputTokens, hit.OutputTokens, hit.CostUsd));
+        Assert.EndsWith("; usage=unreported", hit.Detail, StringComparison.Ordinal);
         Assert.Equal((3L, 5L), (saved[0].TotalInputTokens, saved[0].TotalOutputTokens));
     }
 
@@ -215,6 +246,82 @@ public class TextCallTracingTests
         var steps = (await sp.GetRequiredService<ITraceService>().GetAsync("run-1"))!.Steps;
         Assert.Equal(["run-1#0", "run-1#1"], steps.Select(s => s.Detail!.Split("scores=")[1]));
     }
+
+    // ---- a call's score id belongs to the RECORDER, whatever scopes the calls ran in -----------------------
+
+    [Fact]
+    public async Task A_recorder_used_in_two_scopes_one_after_the_other_keeps_both_calls_scores()
+    {
+        using var db = new Storage.TempDb();
+        var scores = new Lyntai.Storage.Sqlite.SqliteScoreStore(db.Factory);   // the real UPSERT on (session, scorer)
+        var traces = new CapturingTraceStore();
+        var provider = new FakeTextProvider("p");
+        provider.Replies.Enqueue(new TextResponse("short", ProviderVerdict.Ok));
+        provider.Replies.Enqueue(new TextResponse("a much longer reply", ProviderVerdict.Ok));
+        using var sp = BuildWith(traces, provider, b => b.AddScorer(_ => LengthScorer()).AddTextCallTracing(), scores: scores);
+        var client = sp.GetRequiredService<ITextClient>();
+        var recorder = sp.GetRequiredService<ITraceService>().Begin("run-1", "batch");
+
+        using (TextCallTracing.Into(recorder)) await client.CompleteAsync(Req());
+        using (TextCallTracing.Into(recorder)) await client.CompleteAsync(Req());
+        await recorder.CompleteAsync();
+
+        Assert.Equal([("run-1#0", 0.05), ("run-1#1", 0.19)], (await scores.ExportAsync()).Select(e => (e.SessionId, e.Score)));
+        Assert.Equal(["run-1#0", "run-1#1"], Assert.Single(traces.Saved).Steps.Select(s => s.Detail!.Split("scores=")[1]));
+    }
+
+    [Fact]
+    public async Task Nested_scopes_number_each_recorders_calls_on_its_own()
+    {
+        using var sp = Build(Answering(), b => b.AddScorer(_ => LengthScorer()).AddTextCallTracing());
+        var client = sp.GetRequiredService<ITextClient>();
+        var service = sp.GetRequiredService<ITraceService>();
+        var (one, two) = (service.Begin("run-1", "batch"), service.Begin("run-2", "batch"));
+
+        using (TextCallTracing.Into(one))
+        {
+            await client.CompleteAsync(Req());
+            using (TextCallTracing.Into(two))
+            {
+                await client.CompleteAsync(Req());
+                using (TextCallTracing.Into(one)) await client.CompleteAsync(Req());
+            }
+            await client.CompleteAsync(Req());
+        }
+
+        Assert.Equal(["run-1#0", "run-2#0", "run-1#1", "run-1#2"],
+            sp.GetRequiredService<CapturingScoreStore>().Saved.Select(s => s.Session));
+    }
+
+    [Fact]
+    public async Task Scopes_open_at_once_on_one_recorder_never_share_a_score_id()
+    {
+        const int calls = 8;
+        var (waiting, allIn) = (0, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        var scores = new CapturingScoreStore();
+        var services = new ServiceCollection();
+        services.AddSingleton<ITraceStore>(new CapturingTraceStore()).AddSingleton<IScoreStore>(scores);
+        services.AddLyntai(b => b
+            .AddBridgeProvider("p", async (_, _) =>
+            {
+                if (Interlocked.Increment(ref waiting) == calls) allIn.SetResult();   // every scope is open by now
+                await allIn.Task;
+                return new TextResponse("reply", ProviderVerdict.Ok);
+            })
+            .UseDefaultCandidates("p").AddScorer(_ => LengthScorer()).AddTextCallTracing());
+        using var sp = services.BuildServiceProvider();
+        var client = sp.GetRequiredService<ITextClient>();
+        var recorder = sp.GetRequiredService<ITraceService>().Begin("run-1", "batch");
+
+        await Task.WhenAll(Enumerable.Range(0, calls).Select(async _ =>
+        {
+            using (TextCallTracing.Into(recorder)) await client.CompleteAsync(Req());
+        }));
+
+        Assert.Equal(Enumerable.Range(0, calls).Select(n => $"run-1#{n}"), scores.Saved.Select(s => s.Session).Order());
+    }
+
+    private static FakeScorer LengthScorer() => new("len", score: c => new ScoreResult(c.Output!.Length / 100.0));
 
     [Fact]
     public async Task A_throwing_trace_store_leaves_the_reply_intact()
@@ -286,6 +393,20 @@ public class TextCallTracingTests
         await foreach (var _ in sp.GetRequiredService<ITextClient>().StreamAsync(Req())) break;
 
         Assert.Single(Assert.Single(sp.GetRequiredService<CapturingTraceStore>().Saved).Steps);
+    }
+
+    [Fact] // no terminal chunk arrived to carry it, and "unreported" would be untrue
+    public async Task A_stream_abandoned_half_way_is_traced_with_the_usage_already_stated()
+    {
+        var provider = Answering();
+        provider.StreamScript = _ => [TextChunk.Content("ab") with { Usage = new TextUsage(2, 1) }, TextChunk.Content("cd"), TextChunk.Final()];
+        using var sp = Build(provider, b => b.AddTextCallTracing());
+
+        await foreach (var _ in sp.GetRequiredService<ITextClient>().StreamAsync(Req())) break;
+
+        var step = Assert.Single(Assert.Single(sp.GetRequiredService<CapturingTraceStore>().Saved).Steps);
+        Assert.Equal((2, 1), (step.InputTokens, step.OutputTokens));
+        Assert.DoesNotContain("usage=unreported", step.Detail);
     }
 
     [Fact]

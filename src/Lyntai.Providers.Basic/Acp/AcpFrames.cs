@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lyntai.Agents;
+using Lyntai.Inference;
 
 namespace Lyntai.Providers.Acp;
 
@@ -49,13 +50,14 @@ internal static class AcpFrames
     });
 
     /// <summary><c>session/new</c>, or <c>session/load</c> / <c>session/resume</c> when <paramref name="sessionId"/>
-    /// names the conversation to continue.</summary>
-    public static string Open(int id, string method, string? sessionId, string cwd, JsonArray mcpServers)
+    /// names the conversation to continue. <paramref name="meta"/> is the host's own <c>_meta</c>, sent as given.</summary>
+    public static string Open(int id, string method, string? sessionId, string cwd, JsonArray mcpServers, string? meta = null)
     {
         var parameters = new JsonObject();
         if (sessionId is not null) parameters["sessionId"] = sessionId;
         parameters["cwd"] = cwd;
         parameters["mcpServers"] = mcpServers;
+        if (meta is not null) parameters["_meta"] = JsonNode.Parse(meta);
         return Request(id, method, parameters);
     }
 
@@ -68,11 +70,16 @@ internal static class AcpFrames
             ["sessionId"] = sessionId, ["configId"] = configId, ["value"] = value,
         });
 
-    public static string Prompt(int id, string sessionId, IEnumerable<string> blocks) => Request(id, "session/prompt", new JsonObject
+    public static string Prompt(int id, string sessionId, IEnumerable<string> blocks, IReadOnlyList<TextAttachment>? images = null) => Request(id, "session/prompt", new JsonObject
     {
         ["sessionId"] = sessionId,
-        ["prompt"] = new JsonArray([.. blocks.Select(text =>
-            (JsonNode)new JsonObject { ["type"] = "text", ["text"] = text })]),
+        ["prompt"] = new JsonArray([
+            .. blocks.Select(text => (JsonNode)new JsonObject { ["type"] = "text", ["text"] = text }),
+            .. (images ?? []).Select(image => (JsonNode)new JsonObject
+            {
+                ["type"] = "image", ["mimeType"] = image.MediaType, ["data"] = Convert.ToBase64String(image.Data!),
+            }),
+        ]),
     });
 
     // the extension's own request: the prompt's content blocks, and an idle session asked to leave the words to the client, which
@@ -83,6 +90,10 @@ internal static class AcpFrames
         ["prompt"] = new JsonArray((JsonNode)new JsonObject { ["type"] = "text", ["text"] = words }),
         ["_meta"] = new JsonObject { ["steering"] = new JsonObject { ["idleBehavior"] = "promptRequired" } },
     });
+
+    /// <summary>A request of the host's own, its parameters as given.</summary>
+    public static string Extension(int id, AcpExtensionRequest request) =>
+        Request(id, request.Method, request.ParametersJson is { } json ? JsonNode.Parse(json) : null);
 
     public static string Cancel(string sessionId) =>
         Notification("session/cancel", new JsonObject { ["sessionId"] = sessionId });
@@ -106,25 +117,27 @@ internal static class AcpFrames
     }.ToJsonString();
 
     /// <summary>The <c>mcpServers</c> a turn hands the agent, or null with the reason one cannot be rendered. Stdio
-    /// is the protocol's baseline; HTTP needs the agent's <c>mcpCapabilities.http</c>.</summary>
+    /// is the protocol's baseline; HTTP needs the agent's <c>mcpCapabilities.http</c>, and SSE its <c>sse</c>.</summary>
     public static JsonArray? McpServers(IReadOnlyList<AgentMcpServer> servers, AcpCapabilities agent, out string? refusal)
     {
         refusal = null;
         var rendered = new JsonArray();
         foreach (var server in servers)
         {
-            if (server.Transport == McpTransport.Http)
+            if (server.Transport != McpTransport.Stdio)
             {
-                if (!agent.McpHttp)
+                var kind = server.Transport == McpTransport.Sse ? "sse" : "http";
+                if (!(server.Transport == McpTransport.Sse ? agent.McpSse : agent.McpHttp))
                 {
-                    refusal = $"MCP server '{server.Name}' is Http, and the agent does not state mcpCapabilities.http.";
+                    refusal = $"MCP server '{server.Name}' is {server.Transport}, and the agent does not state mcpCapabilities.{kind}.";
                     return null;
                 }
 
                 var headers = new JsonArray();
                 if (server.AuthToken is { Length: > 0 } token)
                     headers.Add((JsonNode)new JsonObject { ["name"] = "Authorization", ["value"] = $"Bearer {token}" });
-                rendered.Add((JsonNode)new JsonObject { ["type"] = "http", ["name"] = server.Name, ["url"] = server.Url, ["headers"] = headers });
+                foreach (var (name, value) in server.Headers) headers.Add((JsonNode)new JsonObject { ["name"] = name, ["value"] = value });
+                rendered.Add((JsonNode)new JsonObject { ["type"] = kind, ["name"] = server.Name, ["url"] = server.Url, ["headers"] = headers });
                 continue;
             }
 
@@ -140,10 +153,12 @@ internal static class AcpFrames
         return rendered;
     }
 
-    private static string Request(int id, string method, JsonNode parameters) => new JsonObject
+    private static string Request(int id, string method, JsonNode? parameters)
     {
-        ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters,
-    }.ToJsonString();
+        var frame = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method };
+        if (parameters is not null) frame["params"] = parameters;
+        return frame.ToJsonString();
+    }
 
     private static string Notification(string method, JsonNode parameters) => new JsonObject
     {

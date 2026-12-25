@@ -609,20 +609,20 @@ public sealed class LyntaiBuilder
     /// <summary>Set by <see cref="AddAgentRetry"/>; <c>AddLyntai</c> wraps the agent sessions when it is present.</summary>
     internal AgentRetryOptions? AgentRetry { get; private set; }
 
-    /// <summary>Bound the hand-over brief <see cref="AgentBriefComposer"/> composes, within
-    /// <see cref="AgentBriefOptions"/>. The composer is registered with the default bound even if this is never
-    /// called, since it holds no state and spends nothing; repeating the call re-applies its options.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><c>MaxCharacters</c> is under 1.</exception>
-    public LyntaiBuilder AddAgentBrief(Action<AgentBriefOptions>? configure = null)
+    /// <summary>Set the bounds of the session contexts <see cref="SessionContextLog"/> keeps and hands on. The log is registered with
+    /// the defaults even if this is never called; it needs a storage backend that keeps conversations when it is first resolved.
+    /// Repeating the call re-applies its options.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A bound is out of range.</exception>
+    public LyntaiBuilder ConfigureSessionContext(Action<SessionContextOptions> configure)
     {
-        var options = AgentBrief ??= new AgentBriefOptions();
-        configure?.Invoke(options);
-        options.Validate();
+        ArgumentNullException.ThrowIfNull(configure);
+        configure(SessionContext);
+        SessionContext.Validate();
         return this;
     }
 
-    /// <summary>Set by <see cref="AddAgentBrief"/>; <c>AddLyntai</c> builds the composer from it.</summary>
-    internal AgentBriefOptions? AgentBrief { get; private set; }
+    /// <summary>Set by <see cref="ConfigureSessionContext"/>.</summary>
+    internal SessionContextOptions SessionContext { get; } = new();
 
     /// <summary>Register an <see cref="AgentAccountPool"/> over the choices <paramref name="configure"/> lists
     /// (<see cref="AgentPoolOptions.Choices"/>). Its holds are kept in the registered <see cref="IKeyValueStore"/>,
@@ -669,7 +669,8 @@ public sealed class LyntaiBuilder
     internal AgentUsageReadingOptions? AgentUsageReading { get; private set; }
 
     /// <summary>Trace every front-door call: one <see cref="TraceStep"/> (kind <c>"llm"</c>, the request's consumer as
-    /// its label, usage, duration, verdict and model) through <see cref="ITraceService"/>, then the scorers
+    /// its label, usage, duration, verdict and the model the request asked for, which is not always the one that
+    /// answered) through <see cref="ITraceService"/>, then the scorers
     /// <see cref="TextCallTracingOptions.Scorers"/> selects — the deterministic ones by default — saved under the
     /// trace's session id through the registered <see cref="IScoreStore"/>. Each call begins and completes its own
     /// trace, unless it runs inside <see cref="TextCallTracing.Into"/>, which groups calls on the caller's recorder.
@@ -747,7 +748,9 @@ public sealed class LyntaiBuilder
         return this;
     }
 
-    /// <summary>Set the router fallback order used when callers don't pass explicit candidates.
+    /// <summary>Set the router fallback order used when callers don't pass explicit candidates. With no list stated, the
+    /// only registered backend that serves text is used; with several, a call is <see cref="Lyntai.Inference.ProviderVerdict.Failed"/>
+    /// until a list says which comes first.
     /// SETS (clears + replaces) the default candidate list — the last call wins; it does not append.
     /// Each entry is a candidate spec, as <c>LYNTAI_DEFAULT_CANDIDATES</c> reads one: a provider id, optionally
     /// <c>"provider:model"</c>, split at the FIRST colon (so <c>"ollama:qwen3:4b"</c> is <c>ollama</c> serving

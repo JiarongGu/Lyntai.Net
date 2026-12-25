@@ -8,11 +8,9 @@ renaming anything: a rename sweep breaks these without failing anything. The sha
 **Namespace map (Core).** Builder + `Add*`/`Use*` extensions live in `Lyntai`.
 
 - `Lyntai.Inference`: everything about CALLING a backend, flat (**D154**) — the provider seam, the verdict
-  taxonomy, the four call shapes, the text front door and both routers (`TextRouter`, `MediaRouter`: peers
-  **D153** refused to merge). Plus `.Cli` (ONE engine; a new CLI is an `ICliBackend`, **D21**/**D159**) and
+  taxonomy, the three call shapes, the text front door, `TextRouter`, and the generic `ProviderRouter<,>` the other
+  shapes route through. Plus `.Cli` (ONE engine; a new CLI is an `ICliBackend`, **D21**/**D159**) and
   the front-door decorators `.Caching` / `.Budgeting` / `.RateLimiting` / `.Tracing`, and `.Streaming`'s stream guard.
-- `Lyntai.Generation` (+ `.Jobs` / `.Tools`): what RUNS a generation. The media backends are the separate
-  `Lyntai.Generation` package, namespace `Lyntai.Generation.Providers`.
 - `Lyntai.Memory`: the engines (`.Engines`), semantic memory, the vector store.
   The graph-memory DOMAINS are NINE: `.Interference` / `.Forgetting` / `.Modulation` / `.Salience` /
   `.Ranking` / `.Annotation` / `.Verification` / `.Traversal` / `.Linking`, each an `IMemory*Policy` seam with its
@@ -26,15 +24,13 @@ renaming anything: a rename sweep breaks these without failing anything. The sha
 
 **Vocabulary** — what a rename sweep breaks without failing anything:
 
-- A CALL SHAPE is named for what it PRODUCES: `Text*`, `Vector*`, `Score*`, `Media*` (`ITextClient`,
-  `TextRouter`).
+- A CALL SHAPE is named for what it PRODUCES: `Text*`, `Vector*`, `Score*` (`ITextClient`, `TextRouter`).
 - `Llm` stays wherever it means "this asks a language model": `LlmScorerBase`, `LlmMemoryVerificationPolicy`,
   `IScorer.IsLlm`, the `is_llm` column in both SQL backends and the `"llm"` score group.
 - A PROVIDER is named for its BACKEND, and what it produces is DATA (`ProviderCapabilities.Produces`,
   **D152**): one `Add<Backend>Provider(…)` per backend, EF Core-style, never an `Add<Kind>Provider`. A kind
   never forks a provider class; an options field selects it (`HttpModelOptions.Produces`,
-  `OnnxProviderOptions.Produces`, **D157**), and is a list only where one backend really serves several
-  (`ComfyUiOptions`, `FalOptions`).
+  `OnnxProviderOptions.Produces`, **D157**), and is a list only where one backend really serves several.
 - The noun is `Vector` (what `Produces` selects on: `ProviderKinds.Vector`, `IVectorStore`) and the verb is
   `Embed` (`EmbedAsync`, `CanEmbed`).
 - `Valid` names WHEN A FACT HELD IN THE WORLD (`MemoryValidity`, `MemoryValidityReading`, `ValidFrom`/`ValidTo`),

@@ -9,6 +9,10 @@ public enum McpTransport
 
     /// <summary>A streamable-HTTP endpoint the CLI connects to.</summary>
     Http,
+
+    /// <summary>An endpoint of MCP's older HTTP transport, whose answers come as server-sent events. A door whose agent takes none
+    /// refuses the turn.</summary>
+    Sse,
 }
 
 /// <summary>One MCP server the HOST APPLICATION owns and wants an <see cref="IAgentSession"/> to reach, so
@@ -44,7 +48,7 @@ public sealed record AgentMcpServer
     /// agent would then run with a server nobody named.</para></summary>
     public required string Name { get; init; }
 
-    /// <summary>Which of the two shapes below is filled in.</summary>
+    /// <summary>Which of the shapes below is filled in.</summary>
     public McpTransport Transport { get; init; } = McpTransport.Stdio;
 
     /// <summary><see cref="McpTransport.Stdio"/>: the executable to launch. Required for that transport.
@@ -61,10 +65,10 @@ public sealed record AgentMcpServer
     public IReadOnlyDictionary<string, string> Environment { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
-    /// <summary><see cref="McpTransport.Http"/>: the server's absolute URL. Required for that transport.</summary>
+    /// <summary><see cref="McpTransport.Http"/> and <see cref="McpTransport.Sse"/>: the server's absolute URL. Required for both.</summary>
     public string? Url { get; init; }
 
-    /// <summary><see cref="McpTransport.Http"/>: an optional bearer token, sent as
+    /// <summary><see cref="McpTransport.Http"/> and <see cref="McpTransport.Sse"/>: an optional bearer token, sent as
     /// <c>Authorization: Bearer &lt;token&gt;</c>.
     /// <para>Never rendered into argv, on either backend: a command line is readable by every process on
     /// the machine. The claude adapter writes it into an owner-only temp file deleted when the turn ends;
@@ -72,14 +76,20 @@ public sealed record AgentMcpServer
     /// one shape that CLI accepts) and puts the value in the child's environment.</para></summary>
     public string? AuthToken { get; init; }
 
-    // the compiler's ToString lists every member, which would print the token and the child's environment
+    /// <summary><see cref="McpTransport.Http"/> and <see cref="McpTransport.Sse"/>: headers of the server's own, sent with every
+    /// request. A value may be a secret, so it is treated as <see cref="AuthToken"/> is and never printed. An <c>Authorization</c>
+    /// here beside an <see cref="AuthToken"/> refuses the turn, and so does any header on the codex door, which carries none.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    // the compiler's ToString lists every member, which would print the token, the headers and the child's environment
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
         builder.Append("Name = ").Append(Name).Append(", Transport = ").Append(Transport)
             .Append(", Command = ").Append(Command)
             .Append(", Arguments = [").Append(string.Join(", ", Arguments))
             .Append("], Environment = [").Append(string.Join(", ", Environment.Keys.Order(StringComparer.Ordinal)))
-            .Append("], Url = ").Append(Url);
+            .Append("], Url = ").Append(Url)
+            .Append(", Headers = [").Append(string.Join(", ", Headers.Keys.Order(StringComparer.OrdinalIgnoreCase))).Append(']');
         return true;
     }
 
@@ -109,6 +119,18 @@ public sealed record AgentMcpServer
         {
             Name = name,
             Transport = McpTransport.Http,
+            Url = url,
+            AuthToken = authToken,
+        };
+
+    /// <summary>An MCP server the agent reaches over MCP's older transport, server-sent events.</summary>
+    /// <param name="name">The published name — letters, digits, <c>_</c> and <c>-</c>.</param>
+    /// <param name="url">The server's absolute URL.</param>
+    /// <param name="authToken">An optional bearer token. See <see cref="AuthToken"/> for where it travels.</param>
+    public static AgentMcpServer Sse(string name, string url, string? authToken = null) => new()
+        {
+            Name = name,
+            Transport = McpTransport.Sse,
             Url = url,
             AuthToken = authToken,
         };

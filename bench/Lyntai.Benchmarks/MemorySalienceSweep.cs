@@ -272,7 +272,7 @@ internal static class MemorySalienceSweep
         Console.WriteLine("  - Whether novelty INVERTS on noisy input. This corpus's noise is templated, so a");
         Console.WriteLine("    null result here does NOT clear that concern — see the class doc.");
         Console.WriteLine($"  - VectorProvider realism is no longer a caveat: novelty is measured through the REAL");
-        Console.WriteLine($"    {SweepDoubles.Model}, not a bag-of-words fake (changed 2026-08-28).");
+        Console.WriteLine($"    {SweepDoubles.ServedOrRequestedModel}, not a bag-of-words fake (changed 2026-08-28).");
         return 0;
     }
 

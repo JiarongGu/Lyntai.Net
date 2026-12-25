@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Lyntai.Agents;
 using Lyntai.Processes;
 using Lyntai.Providers.Acp;
@@ -64,9 +65,16 @@ public static class AcpBuilderExtensions
     /// <see cref="AcpChildSessions.ClaudeAgentAcp"/> declares it at <c>initialize</c> and the door states
     /// <see cref="AgentAbilities.ChildSessions"/> supported. <b>The spawning call then leaves the session's stream</b>, so a host that
     /// reads a child's lineage by <see cref="ToolCall.ParentCallId"/> alone keeps the default, which declares nothing.</param>
+    /// <param name="cancelGrace">How long a cancelled turn waits for the agent's answer before its process is killed; null =
+    /// <see cref="AcpAgentSession.DefaultCancelGrace"/>. <see cref="Timeout.InfiniteTimeSpan"/> leaves a kept run's stop to the host,
+    /// which ends it by disposing the run; every other wait stays bounded by the default.</param>
+    /// <param name="listedModelsOnly">Refuse a model the agent does not list before anything is set, for a host that offers its user the
+    /// listed ones. False, the default, lets the agent answer an unlisted id, which may be an alias it takes.</param>
+    /// <param name="sessionMeta">The host's own <c>_meta</c> for every session's open, sent as given; null = none.</param>
     /// <exception cref="ArgumentException"><paramref name="agent"/> or <paramref name="accountVariables"/> is given
     /// without <paramref name="accountHomeVariable"/>, a variable name is not one an environment can carry, or
     /// <paramref name="permissionWait"/> asks the approver's wait with no approver.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A negative <paramref name="cancelGrace"/>, or one longer than 49 days.</exception>
     /// <exception cref="InvalidOperationException"><paramref name="agent"/> is shared with a door registered through
     /// a descriptor that reads the home through another variable, or <paramref name="permissionWait"/> asks the approver's wait
     /// and the registered <see cref="IProcessRunner"/> cannot be told to pause its window: the session is refused when it
@@ -84,9 +92,14 @@ public static class AcpBuilderExtensions
         IAcpPermissionApprover? permissionApprover = null,
         AcpPermissionWait permissionWait = AcpPermissionWait.HalfTheWindow,
         AcpKeptRun keptRun = AcpKeptRun.None,
-        AcpChildSessions childSessions = AcpChildSessions.None)
+        AcpChildSessions childSessions = AcpChildSessions.None,
+        TimeSpan? cancelGrace = null,
+        bool listedModelsOnly = false,
+        JsonObject? sessionMeta = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        AcpAgentSession.CheckCancelGrace(cancelGrace);
+        var meta = (JsonObject?)sessionMeta?.DeepClone();   // the session is built later, and the host may go on using its object
         if (permissionWait != AcpPermissionWait.HalfTheWindow && permissionApprover is null)
             throw new ArgumentException("A wait that is the approver's needs an approver to hold the request.", nameof(permissionWait));
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
@@ -106,12 +119,15 @@ public static class AcpBuilderExtensions
             arguments,
             environment,
             accountHomeVariable,
+            cancelGrace,
             logger: sp.GetService<ILogger<AcpAgentSession>>(),
             accountVariables: accountVariables,
             extensions: readers,
             permissionApprover: permissionApprover,
             permissionWait: permissionWait,
-            childSessions: childSessions);
+            childSessions: childSessions,
+            listedModelsOnly: listedModelsOnly,
+            sessionMeta: meta);
         // a run is not a session the container resolves: it has its own session, since the keyed one may be decorated for retry
         builder.AddAgentProvider(descriptor, sp =>
         {

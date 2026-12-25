@@ -27,7 +27,7 @@ public interface IProviderOutcome
     /// without knowing its shape (<c>docs/DECISIONS.md</c> <b>D163</b>). DEFAULTED to null, so a response
     /// type says nothing unless it chooses to: a type declaring its own <c>ProviderUsage? Usage</c>
     /// implements this implicitly (<see cref="VectorResponse"/>, <see cref="ScoreResponse"/>), while one
-    /// whose usage is a richer shape (<see cref="TextResponse"/>, <see cref="MediaResponse"/>) reports null
+    /// whose usage is a richer shape (<see cref="TextResponse"/>) reports null
     /// here and is recorded by its own door instead — never twice.</summary>
     ProviderUsage? Usage => null;
 }
@@ -35,10 +35,9 @@ public interface IProviderOutcome
 /// <summary>A backend that answers one request shape with one response shape — the single call seam every
 /// KIND is an instance of.
 ///
-/// <para><b>One interface per SIGNATURE, not per kind.</b> Image and video share this contract because they
-/// share a shape; which of them a backend serves is a <see cref="ProviderCapabilities.Produces"/> value,
-/// which is the axis a router selects on. An interface exists here only where the types genuinely
-/// differ.</para>
+/// <para><b>One interface per SIGNATURE, not per kind.</b> Two kinds that share a shape share this contract;
+/// which of them a backend serves is a <see cref="ProviderCapabilities.Produces"/> value, which is the axis a
+/// router selects on. An interface exists here only where the types genuinely differ.</para>
 ///
 /// <para><b>An application may close this over its OWN types</b> and get candidate selection, dead-host
 /// cooldown, admission and fallback from the shared router without this library knowing its kind exists.

@@ -117,7 +117,7 @@ internal static class MemoryRankingContract
     /// the floor is always relative to the best score in this same set. A negative floor is clamped to 0
     /// (keep everything) rather than rejected: the policies validate their own option values, and a floor
     /// is a bound, so the safe reading of a nonsensical one is "no bound".</para></summary>
-    /// <param name="scored">The scored candidates, in any order; sorted in place.</param>
+    /// <param name="scored">The scored candidates, in any order; sorted and cut in place, and returned.</param>
     /// <param name="relativeFloor">The fraction of the best score a candidate must reach to survive.</param>
     internal static IReadOnlyList<RankedMemory> Finish(List<RankedMemory> scored, double relativeFloor)
     {
@@ -132,6 +132,10 @@ internal static class MemoryRankingContract
         // `best` is finite because AddIfFinite dropped anything that was not — never "by construction",
         // which an unbounded weight falsifies.
         var floor = scored[0].Score * Math.Max(0, relativeFloor);
-        return scored.Where(x => x.Score >= floor).ToList();
+        // Best first, so what misses the floor is the tail. At a floor of 0 that is still every negative score.
+        var kept = scored.Count;
+        while (kept > 0 && !(scored[kept - 1].Score >= floor)) kept--;
+        scored.RemoveRange(kept, scored.Count - kept);
+        return scored;
     }
 }

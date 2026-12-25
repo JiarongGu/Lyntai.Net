@@ -6,7 +6,7 @@ using Lyntai.Inference;
 namespace Lyntai.Tests.Diagnostics;
 
 /// <summary>The generic router — every embed on memory write and recall, every scoring-verification rerank —
-/// emits the same per-attempt telemetry the text and media routers do, so a slow reranker shows in a host's
+/// emits the same per-attempt telemetry the text router does, so a slow reranker shows in a host's
 /// traces. Each test filters on a unique provider id: the listener is process-global.</summary>
 public class ProviderRouterDiagnosticsTests
 {

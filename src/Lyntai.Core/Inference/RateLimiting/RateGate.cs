@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Lyntai.Inference.RateLimiting;
 
 /// <summary>The one client-side rate check, beside <see cref="Budgeting.BudgetGate"/>: take a permit or refuse,
-/// logging and counting the refusal the same way on every door — the text front door, the media router and the
+/// logging and counting the refusal the same way on every door — the text front door and the
 /// generic router's governance.</summary>
 internal static class RateGate
 {

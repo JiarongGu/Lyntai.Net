@@ -73,6 +73,6 @@ public static class AgentSessionExtensions
             finalText = text.ToString();
 
         return new AgentSessionResult(sessionId ?? ended.SessionId, finalText ?? "", ended.Verdict,
-            ended.IsError, ended.Subtype, ended.Diagnostic, usage);
+            ended.IsError, ended.Subtype, ended.Diagnostic, usage) { Failure = ended.Failure };
     }
 }

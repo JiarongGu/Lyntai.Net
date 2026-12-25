@@ -39,6 +39,9 @@ public class AcpAgentRunTests
         /// <summary>An agent that does not go when its stdin closes, so only a kill ends it.</summary>
         public bool IgnoresStdinClose { get; init; }
 
+        /// <summary>A process its own kill does not end.</summary>
+        public bool SurvivesKill { get; init; }
+
         public InactivityPause? Pause { get; private set; }
 
         public bool StdinClosed { get; private set; }
@@ -105,7 +108,7 @@ public class AcpAgentRunTests
                 StdinClosed = true;
                 if (!IgnoresStdinClose) _out.Writer.TryComplete();   // an agent whose stdin closed goes
             });
-            await foreach (var line in _out.Reader.ReadAllAsync(ct)) yield return line;
+            await foreach (var line in _out.Reader.ReadAllAsync(SurvivesKill ? CancellationToken.None : ct)) yield return line;
         }
 
         public Task<ProcessResult> RunAsync(string command, IReadOnlyList<string> args, string? stdin = null, TimeSpan? inactivityTimeout = null,
@@ -170,7 +173,7 @@ public class AcpAgentRunTests
         KeptAgent agent, AgentRunOptions? run = null, TimeProvider? time = null, bool queuedWords = true,
         IAcpPermissionApprover? approver = null, AgentSessionOptions? options = null) =>
         await new AcpAgentSession(agent, new LyntaiOptions(), "agent", time: time, permissionApprover: approver)
-            .OpenRunAsync(options ?? Session(approver is null ? AgentToolPolicy.ReadOnly : AgentToolPolicy.Write), run, queuedWords, default)
+            .OpenAdmittedAsync(options ?? Session(approver is null ? AgentToolPolicy.ReadOnly : AgentToolPolicy.Write), run, queuedWords, default)
             .WaitAsync(Wait);
 
     private static async Task<List<AgentStreamEvent>> Read(AgentRunTurn turn) => await turn.Events.ToListAsync().AsTask().WaitAsync(Wait);
@@ -372,8 +375,22 @@ public class AcpAgentRunTests
         Assert.Equal(AgentDelivery.NeverSent, ended.Failure.Delivery);
         var refused = Ended(await Read(await run.SendAsync("anything")));
         Assert.Equal(AgentRunSubtypes.Over, refused.Subtype);
+        Assert.Contains("nope", refused.Diagnostic);
         await Eventually(() => agent.StdinClosed);   // the library never repeats an open: one session/new was sent
         Assert.Single(agent.Written, f => Method(f) == "session/new");
+    }
+
+    [Fact] // a host that only sends is told the account must sign in, and that its words were never sent
+    public async Task A_prompt_to_a_run_whose_open_failed_is_refused_with_the_opens_own_failure()
+    {
+        var agent = new KeptAgent { Reply = f => Method(f) == "session/new" ? ["""{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Authentication required"}}"""] : Handshake(f) };
+        await using var run = await Open(agent);
+
+        var refused = Ended(await Read(await run.SendAsync("anything")));
+
+        Assert.Equal((ProviderVerdict.Unsupported, AgentRunSubtypes.Over), (refused.Verdict, refused.Subtype));
+        Assert.Equal((AgentFailureKind.Access, AgentDelivery.NeverSent), (refused.Failure!.Kind, refused.Failure.Delivery));
+        Assert.Contains("Authentication required", refused.Diagnostic);
     }
 
     [Fact]
@@ -444,6 +461,65 @@ public class AcpAgentRunTests
         Assert.Equal((true, "run-disposed"), (cut.IsError, cut.Failure!.By));
     }
 
+    [Fact] // a host that ends a run from two places leaves the process to neither: the second waits as the first does
+    public async Task A_second_dispose_returns_only_once_the_run_is_over()
+    {
+        var time = new ManualTimeProvider();
+        var agent = new KeptAgent { IgnoresStdinClose = true };
+        var run = await Open(agent, time: time);
+        var first = run.DisposeAsync().AsTask();
+        await Eventually(() => time.Pending > 0);
+
+        var second = run.DisposeAsync().AsTask();
+
+        Assert.False(second.IsCompleted);
+        time.Advance(AcpAgentSession.DefaultCancelGrace + TimeSpan.FromSeconds(1));
+        await second.WaitAsync(Wait);
+        Assert.True(run.Ended.IsCompleted);
+        await first.WaitAsync(Wait);
+    }
+
+    [Fact] // a host's own exit waits on this, so a process nothing can end costs it two graces and never the exit
+    public async Task A_dispose_returns_after_a_second_grace_when_the_kill_ends_nothing()
+    {
+        var time = new ManualTimeProvider();
+        var agent = new KeptAgent { IgnoresStdinClose = true, SurvivesKill = true };
+        var run = await Open(agent, time: time);
+        var open = await run.SendAsync("long");
+        var disposing = run.DisposeAsync().AsTask();
+
+        for (var grace = 0; grace < 2; grace++)
+        {
+            await Eventually(() => time.Pending > 0);
+            Assert.False(disposing.IsCompleted);
+            time.Advance(AcpAgentSession.DefaultCancelGrace + TimeSpan.FromSeconds(1));
+        }
+
+        await disposing.WaitAsync(Wait);
+        var ended = await run.Ended.WaitAsync(Wait);
+        Assert.Equal((ProviderVerdict.Ok, AgentRunSubtypes.Disposed), (ended.Verdict, ended.Subtype));
+        Assert.Contains("may still run", ended.Diagnostic);
+        Assert.Equal("run-disposed", Ended(await Read(open)).Failure!.By);
+        agent.EndOutput();
+    }
+
+    [Fact]
+    public async Task A_cancelled_open_returns_after_a_grace_when_the_kill_ends_nothing()
+    {
+        var time = new ManualTimeProvider();
+        var agent = new KeptAgent { IgnoresStdinClose = true, SurvivesKill = true, Reply = _ => [] };
+        using var cancel = new CancellationTokenSource();
+        var opening = new AcpAgentSession(agent, new LyntaiOptions(), "agent", time: time).OpenAdmittedAsync(Session(), null, true, cancel.Token);
+        await agent.Wrote(f => Method(f) == "initialize");
+
+        cancel.Cancel();
+        await Eventually(() => time.Pending > 0);
+        time.Advance(AcpAgentSession.DefaultCancelGrace + TimeSpan.FromSeconds(1));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening.WaitAsync(Wait));
+        agent.EndOutput();
+    }
+
     [Fact] // a process that dies under an open turn ends the run with its fault
     public async Task A_process_that_ends_under_an_open_turn_ends_both()
     {
@@ -463,7 +539,7 @@ public class AcpAgentRunTests
     // ── what the door states, and finding it by type ─────────────────────────
 
     [Fact]
-    public void The_claude_door_states_a_kept_run_and_queued_words_supported_and_the_rest_unknown()
+    public void The_claude_door_reports_a_usable_turn_after_a_stop_only_for_the_measured_adapter()
     {
         var agent = new KeptAgent();
         using var sp = new ServiceCollection().AddLyntai(b => b
@@ -476,9 +552,12 @@ public class AcpAgentRunTests
         Assert.Equal(AgentAbilities.All.Order(StringComparer.Ordinal), registry.Get("claude-acp").Describe().Doors.Single().Abilities.Select(c => c.Name).Order(StringComparer.Ordinal));
         Assert.Equal([AgentSupport.Supported, AgentSupport.Supported],
             [Stated("claude-acp", AgentAbilities.KeptRun), Stated("claude-acp", AgentAbilities.QueuedWords)]);
-        foreach (var ability in new[] { AgentAbilities.KeepingStop, AgentAbilities.ModelReask, AgentAbilities.ReplayTold, AgentAbilities.RepeatableOpen })
+        var afterStop = registry.Get("claude-acp").Describe().Doors.Single().Abilities.Single(a => a.Name == AgentAbilities.KeepingStop);
+        Assert.Equal((AgentSupport.Supported, "claude-agent-acp 0.109.1"),
+            (Stated("claude-acp", AgentAbilities.KeepingStop), afterStop.AppliesTo));
+        foreach (var ability in new[] { AgentAbilities.ModelReask, AgentAbilities.ReplayTold, AgentAbilities.RepeatableOpen })
             Assert.Equal(AgentSupport.Unknown, Stated("claude-acp", ability));
-        foreach (var ability in new[] { AgentAbilities.KeptRun, AgentAbilities.QueuedWords })
+        foreach (var ability in new[] { AgentAbilities.KeptRun, AgentAbilities.QueuedWords, AgentAbilities.KeepingStop })
             Assert.Equal(AgentSupport.Unknown, Stated("plain-acp", ability));
         Assert.IsAssignableFrom<IAgentRunProvider>(registry.Get("claude-acp"));
         Assert.False(registry.Get("plain-acp") is IAgentRunProvider);
@@ -856,6 +935,24 @@ public class AcpAgentRunTests
         }
     }
 
+    [Fact] // a host looks at the run once the turn has ended, and sends its next words into it or opens another
+    public async Task A_turn_that_ended_with_its_run_is_told_once_the_run_is_over()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var agent = new KeptAgent();
+            await using var run = await Open(agent);
+            var turn = await run.SendAsync("long");
+            var watching = Task.Factory.StartNew(() =>
+            {
+                while (!turn.Ended.IsCompleted) Thread.SpinWait(1);
+                return run.Ended.IsCompleted;
+            }, TaskCreationOptions.LongRunning);
+            agent.EndOutput();
+            Assert.True(await watching.WaitAsync(Wait), $"round {i}: the turn had ended and its run had not");
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -874,6 +971,74 @@ public class AcpAgentRunTests
 
         await run.Ended.WaitAsync(Wait);
         await Eventually(() => token.IsCancellationRequested);
+    }
+
+    // ── a call whose arguments the agent is still writing ────────────────────
+    // The order is a host's records' (AcpAgentSessionTests says whose); every value is made up.
+
+    private static string Opening(string id, string session = "s1") =>
+        ChildFrame(session, $$$"""{"sessionUpdate":"tool_call","toolCallId":"{{{id}}}","kind":"execute","title":"Terminal","status":"pending","rawInput":{}}""");
+
+    private static string Writing(string id, string command, string session = "s1") =>
+        ChildFrame(session, $$$"""{"sessionUpdate":"tool_call_update","toolCallId":"{{{id}}}","title":"{{{command}}}","rawInput":{"command":"{{{command}}}"}}""");
+
+    private static string? CommandOf(ToolCall call) => JsonNode.Parse(call.ArgumentsJson)!["rawInput"]!["command"]?.GetValue<string>();
+
+    [Fact]
+    public async Task A_kept_turn_shows_a_call_once_whole_and_a_request_naming_it_comes_after_it()
+    {
+        var agent = new KeptAgent();
+        await using var run = await Open(agent);
+        var turn = await run.SendAsync("edit it");
+        agent.Say(Opening("c1"), Writing("c1", "npm"), Writing("c1", "npm test"), PermissionRequest(), Chunk("asked"), CallDone("c1"), Answer(100));
+
+        var events = await Read(turn);
+
+        Assert.Equal(["ToolCall", "TextDelta", "ToolResult"], events.Where(e => e is ToolCall or TextDelta or ToolResult).Select(e => e.GetType().Name));
+        Assert.Equal("npm test", CommandOf(events.OfType<ToolCall>().Single()));
+    }
+
+    [Fact] // the earlier prompt is answered at the fold: what it was writing is shown on it, and the next turn holds nothing of it
+    public async Task A_call_held_at_a_fold_is_shown_on_the_turn_that_opened_it()
+    {
+        var agent = new KeptAgent();
+        await using var run = await Open(agent);
+        var first = await run.SendAsync("one");
+        agent.Say(Opening("c1"), Writing("c1", "npm"));
+        var second = await run.SendAsync("two");
+        agent.Say(Answer(100, usage: NoUsage), Chunk("both"), Answer(101));
+
+        Assert.Equal("npm", CommandOf((await Read(first)).OfType<ToolCall>().Single()));
+        Assert.Empty((await Read(second)).OfType<ToolCall>());
+    }
+
+    [Fact]
+    public async Task A_run_that_dies_with_a_call_held_shows_it_and_leaves_the_delivery_uncertain()
+    {
+        var agent = new KeptAgent();
+        await using var run = await Open(agent);
+        var turn = await run.SendAsync("one");
+        agent.Say(Opening("c1"), Writing("c1", "npm"));
+        agent.EndOutput();
+
+        var events = await Read(turn);
+
+        Assert.Equal("npm", CommandOf(events.OfType<ToolCall>().Single()));
+        Assert.Equal(AgentDelivery.Uncertain, Ended(events).Failure!.Delivery);
+    }
+
+    [Theory] // a child's call is held in the child's own state, and its end or the turn's shows what is left
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_childs_call_still_being_written_is_shown_as_the_childs_when_it_ends(bool childEnds)
+    {
+        var agent = OneTurnAgent([ChildSpawned(), Opening("k1", Child), Writing("k1", "npm", Child), .. childEnds ? [ChildState("completed")] : Array.Empty<string>()]);
+
+        var events = await OneTurn(agent, AcpChildSessions.ClaudeAgentAcp);
+
+        var shown = Assert.Single(events.OfType<ChildSessionUpdate>());
+        Assert.Equal((Child, "npm"), (shown.ChildSessionId, CommandOf(Assert.IsType<ToolCall>(shown.Event))));
+        if (childEnds) Assert.True(events.IndexOf(shown) < events.FindIndex(e => e is ChildSessionEnded));
     }
 
     // ── AG52: a child agent as a session of its own, a host's option (D346) ──
@@ -927,7 +1092,7 @@ public class AcpAgentRunTests
         await OneTurn(oneTurn, AcpChildSessions.ClaudeAgentAcp);
         var kept = new KeptAgent();
         await using (await new AcpAgentSession(kept, new LyntaiOptions(), "agent", childSessions: AcpChildSessions.ClaudeAgentAcp)
-            .OpenRunAsync(Session(), null, true, default).WaitAsync(Wait)) { }
+            .OpenAdmittedAsync(Session(), null, true, default).WaitAsync(Wait)) { }
 
         Assert.Equal(["sessionFailure"], AirCapabilities(plain));
         Assert.Equal(["sessionFailure", "nativeSubagentSessions"], AirCapabilities(oneTurn));
@@ -990,7 +1155,7 @@ public class AcpAgentRunTests
     {
         var agent = new KeptAgent();
         await using var run = await new AcpAgentSession(agent, new LyntaiOptions(), "agent", childSessions: AcpChildSessions.ClaudeAgentAcp)
-            .OpenRunAsync(Session(), null, true, default).WaitAsync(Wait);
+            .OpenAdmittedAsync(Session(), null, true, default).WaitAsync(Wait);
         var first = await run.SendAsync("delegate it");
         agent.Say(ChildSpawned(), Answer(100));
         await Read(first);

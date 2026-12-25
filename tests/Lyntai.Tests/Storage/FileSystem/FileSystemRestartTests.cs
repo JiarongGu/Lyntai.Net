@@ -329,4 +329,60 @@ public class FileSystemRestartTests : IDisposable
         await after.ForgetAsync("task");
         Assert.Empty(await new FileSystemMemoryStore(_temp.Reopen(), new LyntaiOptions()).RecallAsync("task"));
     }
+
+    [Fact]
+    public async Task A_hand_made_copy_of_a_thread_is_one_thread_and_a_delete_takes_the_copy_too()
+    {
+        var before = new FileSystemConversationStore(_temp.Root);
+        await before.CreateThreadAsync("t1");
+        await before.AppendMessageAsync("t1", "user", "hello");
+        var thread = Only("conversations", "thread.md");
+        _temp.Root.Dispose();
+        CopyDirectory(Path.GetDirectoryName(thread)!, "zz-copy");
+
+        var after = new FileSystemConversationStore(_temp.Reopen());
+        Assert.Equal(["t1"], (await after.ListThreadsAsync()).Select(t => t.Id));
+
+        await after.DeleteThreadAsync("t1");
+        Assert.Null(await new FileSystemConversationStore(_temp.Reopen()).GetThreadAsync("t1")); // the copy did not bring it back
+    }
+
+    [Fact]
+    public async Task A_hand_made_copy_of_a_message_is_one_message()
+    {
+        var before = new FileSystemConversationStore(_temp.Root);
+        await before.CreateThreadAsync("t1");
+        await before.AppendMessageAsync("t1", "user", "hello");
+        var file = Only("conversations", "000001.md");
+        _temp.Root.Dispose();
+        File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, "zz-copy.md"));
+
+        var after = new FileSystemConversationStore(_temp.Reopen());
+
+        Assert.Equal(["hello"], (await after.GetMessagesAsync("t1")).Select(m => m.Payload));
+        Assert.Equal(2, (await after.AppendMessageAsync("t1", "assistant", "hi")).Seq);
+    }
+
+    [Fact]
+    public async Task A_hand_made_copy_of_a_prompt_is_one_history_and_a_save_after_it_stays_active()
+    {
+        await new FileSystemPromptVersionStore(_temp.Root).SaveAsync("greet", "one");
+        var file = Only("prompts", "v0001.md");
+        _temp.Root.Dispose();
+        CopyDirectory(Path.GetDirectoryName(file)!, "zz-copy");
+
+        var after = new FileSystemPromptVersionStore(_temp.Reopen());
+        Assert.Equal([1], (await after.HistoryAsync("greet")).Select(v => v.Version));
+        await after.SaveAsync("greet", "two");
+
+        var again = new FileSystemPromptVersionStore(_temp.Reopen());
+        Assert.Equal("two", (await again.GetActiveAsync("greet"))?.Template); // the copy's pointer did not win over it
+        Assert.Equal([2, 1], (await again.HistoryAsync("greet")).Select(v => v.Version));
+    }
+
+    private static void CopyDirectory(string directory, string name)
+    {
+        var copy = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(directory)!, name)).FullName;
+        foreach (var file in Directory.GetFiles(directory)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+    }
 }

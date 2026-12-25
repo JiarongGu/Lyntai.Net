@@ -18,9 +18,17 @@ public sealed record TraceStep
     /// <see cref="DurationMs"/> (how long the step itself took). Zero for a hand-built step left unset.</summary>
     public long OffsetMs { get; init; }
 
+    /// <summary>Input tokens the step reported; 0 also when it reported none.</summary>
     public long InputTokens { get; init; }
+
+    /// <summary>Output tokens the step reported; 0 also when it reported none.</summary>
     public long OutputTokens { get; init; }
+
+    /// <summary>What the step reported costing, in USD. <b>0 also when no cost was reported</b>, so 0 alone is not
+    /// "free": a step <c>AddTextCallTracing</c> records says <c>cost=unreported</c> in its <see cref="Detail"/>, or
+    /// <c>usage=unreported</c> when the counts are missing too.</summary>
     public double CostUsd { get; init; }
+
     public long DurationMs { get; init; }
     public string? Detail { get; init; }
 }
@@ -42,5 +50,8 @@ public sealed record RunTrace
 
     public long TotalInputTokens => Steps.Sum(s => s.InputTokens);
     public long TotalOutputTokens => Steps.Sum(s => s.OutputTokens);
+
+    /// <summary>The costs the steps reported, summed. A step that reported none adds 0, so this is the least the run
+    /// cost (<see cref="TraceStep.CostUsd"/>).</summary>
     public double TotalCostUsd => Steps.Sum(s => s.CostUsd);
 }

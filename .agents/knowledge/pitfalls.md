@@ -10,9 +10,12 @@ Concrete traps, most surfaced by a real bug or an independent audit. Each passed
 the tests) while being wrong. Skim before touching the relevant area — **or jump by facet**, below, which
 is what to do when you know the SHAPE of what you are worried about but not where it lives.
 
+Some traps under `generation` name the media backends that left with **D422**. They stay because the lesson holds for
+any provider; the code they name is in the history.
+
 <!-- facets:begin — GENERATED. Edit the per-trap `trap:` markers, never this index. -->
 
-## Facets — 250 traps, indexed two ways
+## Facets — 259 traps, indexed two ways
 
 _Generated from the per-trap `<!-- trap: … -->` markers by `node devtools/dev.mjs check-pitfalls --write`. Edit a marker, never this index._
 _Line numbers only, on purpose: this is for JUMPING, not for reading. The facets are ORTHOGONAL to the headings below — a probe's nine relevant traps once spanned five of them, two of which nobody_
@@ -20,35 +23,35 @@ _looking for that task would have opened._
 
 **By AREA** — which part of the repository breaks.
 
-- **`gates`** (47) — 57 · 90 · 99 · 108 · 115 · 121 · 128 · 134 · 145 · 155 · 162 · 170 · 176 · 191 · 199 · 218 · 223 · 301 · 357 · 366 · 376 · 399 · 406 · 410 · 428 · 435 · 632 · 738 · 751 · 766 · 776 · 785 · 793 · 816 · 1006 · 1688 · 1704 · 1719 · 1730 · 1738 · 1745 · 1749 · 1765 · 1937 · 1979 · 1988 · 1995
-- **`encoding`** (6) — 65 · 85 · 88 · 383 · 525 · 1765
-- **`git`** (7) — 170 · 183 · 191 · 204 · 383 · 391 · 1688
-- **`build`** (14) — 88 · 357 · 366 · 376 · 399 · 624 · 776 · 785 · 1006 · 1665 · 1672 · 1676 · 1697 · 1709
-- **`router`** (14) — 827 · 831 · 840 · 842 · 845 · 847 · 853 · 858 · 863 · 868 · 992 · 994 · 1485 · 1648
-- **`cli`** (24) — 65 · 441 · 525 · 827 · 863 · 873 · 881 · 890 · 894 · 901 · 905 · 912 · 916 · 923 · 931 · 939 · 943 · 966 · 973 · 977 · 984 · 1550 · 1641 · 1648
-- **`lifetime`** (7) — 1018 · 1027 · 1032 · 1037 · 1043 · 1051 · 1057
-- **`storage`** (23) — 808 · 956 · 1069 · 1117 · 1131 · 1136 · 1141 · 1152 · 1166 · 1174 · 1305 · 1308 · 1324 · 1331 · 1340 · 1369 · 1400 · 1415 · 1517 · 1567 · 1758 · 1846 · 1923
-- **`memory`** (51) — 235 · 252 · 279 · 346 · 667 · 712 · 956 · 1079 · 1091 · 1097 · 1110 · 1117 · 1125 · 1136 · 1158 · 1166 · 1174 · 1184 · 1191 · 1198 · 1203 · 1212 · 1215 · 1223 · 1230 · 1243 · 1250 · 1257 · 1292 · 1314 · 1350 · 1357 · 1362 · 1369 · 1391 · 1423 · 1433 · 1457 · 1466 · 1476 · 1493 · 1506 · 1559 · 1567 · 1625 · 1634 · 1656 · 1797 · 1864 · 1877 · 1916
-- **`generation`** (14) — 660 · 683 · 729 · 831 · 1043 · 1433 · 1451 · 1485 · 1525 · 1533 · 1544 · 1598 · 1609 · 1618
-- **`di`** (15) — 1037 · 1191 · 1198 · 1212 · 1357 · 1383 · 1385 · 1388 · 1391 · 1400 · 1408 · 1415 · 1457 · 1533 · 1559
-- **`measurement`** (73) — 108 · 229 · 235 · 244 · 252 · 260 · 271 · 279 · 293 · 308 · 316 · 324 · 336 · 346 · 417 · 441 · 448 · 453 · 462 · 468 · 481 · 489 · 496 · 504 · 512 · 519 · 530 · 534 · 542 · 553 · 574 · 590 · 596 · 604 · 617 · 624 · 650 · 660 · 667 · 677 · 683 · 690 · 698 · 705 · 712 · 721 · 729 · 881 · 1069 · 1110 · 1215 · 1223 · 1243 · 1264 · 1275 · 1283 · 1292 · 1314 · 1362 · 1374 · 1423 · 1676 · 1719 · 1775 · 1815 · 1822 · 1831 · 1839 · 1846 · 1856 · 1871 · 1905 · 1916
-- **`docs`** (31) — 74 · 115 · 134 · 145 · 209 · 391 · 410 · 417 · 428 · 632 · 638 · 642 · 646 · 751 · 766 · 816 · 1097 · 1451 · 1466 · 1512 · 1582 · 1592 · 1672 · 1704 · 1730 · 1738 · 1745 · 1749 · 1758 · 1887 · 1995
-- **`tests`** (30) — 74 · 406 · 793 · 801 · 808 · 966 · 1057 · 1103 · 1125 · 1141 · 1158 · 1184 · 1203 · 1305 · 1308 · 1517 · 1786 · 1797 · 1808 · 1877 · 1893 · 1923 · 1931 · 1937 · 1949 · 1960 · 1966 · 1970 · 1974 · 2003
+- **`gates`** (48) — 60 · 93 · 102 · 111 · 118 · 124 · 131 · 137 · 148 · 158 · 165 · 173 · 179 · 194 · 202 · 221 · 226 · 304 · 360 · 369 · 379 · 402 · 409 · 413 · 431 · 438 · 635 · 741 · 754 · 769 · 779 · 788 · 796 · 819 · 1018 · 1711 · 1727 · 1742 · 1753 · 1761 · 1768 · 1772 · 1788 · 1971 · 1983 · 2016 · 2025 · 2032
+- **`encoding`** (6) — 68 · 88 · 91 · 386 · 528 · 1788
+- **`git`** (7) — 173 · 186 · 194 · 207 · 386 · 394 · 1711
+- **`build`** (14) — 91 · 360 · 369 · 379 · 402 · 627 · 779 · 788 · 1018 · 1688 · 1695 · 1699 · 1720 · 1732
+- **`router`** (14) — 830 · 834 · 843 · 845 · 848 · 850 · 856 · 861 · 866 · 871 · 995 · 997 · 1508 · 1671
+- **`cli`** (27) — 68 · 444 · 528 · 830 · 866 · 876 · 884 · 893 · 897 · 904 · 908 · 915 · 919 · 926 · 934 · 942 · 946 · 969 · 976 · 980 · 987 · 1003 · 1573 · 1664 · 1671 · 1809 · 1815
+- **`lifetime`** (9) — 1030 · 1039 · 1044 · 1049 · 1054 · 1061 · 1067 · 1809 · 1812
+- **`storage`** (27) — 811 · 959 · 1080 · 1090 · 1094 · 1097 · 1140 · 1154 · 1159 · 1164 · 1175 · 1189 · 1197 · 1328 · 1331 · 1347 · 1354 · 1363 · 1392 · 1423 · 1438 · 1540 · 1590 · 1781 · 1812 · 1880 · 1957
+- **`memory`** (52) — 238 · 255 · 282 · 349 · 670 · 715 · 959 · 1008 · 1102 · 1114 · 1120 · 1133 · 1140 · 1148 · 1159 · 1181 · 1189 · 1197 · 1207 · 1214 · 1221 · 1226 · 1235 · 1238 · 1246 · 1253 · 1266 · 1273 · 1280 · 1315 · 1337 · 1373 · 1380 · 1385 · 1392 · 1414 · 1446 · 1456 · 1480 · 1489 · 1499 · 1516 · 1529 · 1582 · 1590 · 1648 · 1657 · 1679 · 1831 · 1898 · 1911 · 1950
+- **`generation`** (14) — 663 · 686 · 732 · 834 · 1054 · 1456 · 1474 · 1508 · 1548 · 1556 · 1567 · 1621 · 1632 · 1641
+- **`di`** (15) — 1049 · 1214 · 1221 · 1235 · 1380 · 1406 · 1408 · 1411 · 1414 · 1423 · 1431 · 1438 · 1480 · 1556 · 1582
+- **`measurement`** (75) — 111 · 232 · 238 · 247 · 255 · 263 · 274 · 282 · 296 · 311 · 319 · 327 · 339 · 349 · 420 · 444 · 451 · 456 · 465 · 471 · 484 · 492 · 499 · 507 · 515 · 522 · 533 · 537 · 545 · 556 · 577 · 593 · 599 · 607 · 620 · 627 · 653 · 663 · 670 · 680 · 686 · 693 · 701 · 708 · 715 · 724 · 732 · 884 · 1003 · 1008 · 1080 · 1133 · 1238 · 1246 · 1266 · 1287 · 1298 · 1306 · 1315 · 1337 · 1385 · 1397 · 1446 · 1699 · 1742 · 1798 · 1849 · 1856 · 1865 · 1873 · 1880 · 1890 · 1905 · 1939 · 1950
+- **`docs`** (31) — 77 · 118 · 137 · 148 · 212 · 394 · 413 · 420 · 431 · 635 · 641 · 645 · 649 · 754 · 769 · 819 · 1120 · 1474 · 1489 · 1535 · 1605 · 1615 · 1695 · 1727 · 1753 · 1761 · 1768 · 1772 · 1781 · 1921 · 2032
+- **`tests`** (32) — 77 · 409 · 796 · 804 · 811 · 969 · 1067 · 1126 · 1148 · 1164 · 1181 · 1207 · 1226 · 1328 · 1331 · 1540 · 1815 · 1820 · 1831 · 1842 · 1911 · 1927 · 1957 · 1965 · 1971 · 1983 · 1986 · 1997 · 2003 · 2007 · 2011 · 2040
 
 **By SHAPE** — how the wrongness stays invisible. Orthogonal to the area, and usually the more useful
 of the two: most of these traps recur in a subsystem that had never met them.
 
-- **`fail-open`** (27) — 170 · 235 · 252 · 279 · 410 · 462 · 650 · 729 · 840 · 845 · 863 · 890 · 966 · 1032 · 1091 · 1250 · 1257 · 1391 · 1423 · 1525 · 1533 · 1559 · 1609 · 1618 · 1625 · 1648 · 1864
-- **`cancellation`** (7) — 827 · 831 · 853 · 858 · 1079 · 1091 · 1103
-- **`vacuous`** (55) — 108 · 155 · 162 · 229 · 260 · 271 · 293 · 308 · 366 · 468 · 489 · 504 · 542 · 660 · 667 · 677 · 683 · 698 · 738 · 751 · 785 · 801 · 847 · 916 · 973 · 992 · 1103 · 1125 · 1158 · 1184 · 1203 · 1223 · 1264 · 1275 · 1292 · 1374 · 1423 · 1466 · 1485 · 1758 · 1797 · 1808 · 1822 · 1871 · 1877 · 1893 · 1905 · 1923 · 1937 · 1949 · 1960 · 1970 · 1979 · 1988 · 2003
-- **`scope-blind`** (47) — 90 · 121 · 128 · 134 · 145 · 155 · 170 · 176 · 191 · 218 · 223 · 383 · 428 · 435 · 705 · 751 · 776 · 816 · 923 · 1006 · 1136 · 1191 · 1198 · 1243 · 1305 · 1308 · 1451 · 1466 · 1493 · 1517 · 1567 · 1634 · 1656 · 1704 · 1709 · 1719 · 1730 · 1738 · 1745 · 1749 · 1758 · 1808 · 1871 · 1877 · 1979 · 1988 · 1995
-- **`second-door`** (27) — 842 · 847 · 853 · 901 · 905 · 916 · 931 · 939 · 977 · 984 · 1051 · 1166 · 1331 · 1391 · 1457 · 1485 · 1506 · 1517 · 1525 · 1533 · 1544 · 1567 · 1582 · 1598 · 1634 · 1641 · 1656
-- **`stale-claim`** (25) — 57 · 134 · 183 · 209 · 417 · 496 · 512 · 632 · 642 · 785 · 1097 · 1388 · 1451 · 1512 · 1544 · 1582 · 1641 · 1672 · 1676 · 1730 · 1738 · 1745 · 1887 · 1949 · 1995
-- **`silent-loss`** (71) — 65 · 74 · 85 · 88 · 115 · 199 · 204 · 218 · 223 · 244 · 252 · 336 · 383 · 399 · 406 · 410 · 441 · 453 · 489 · 525 · 534 · 553 · 574 · 617 · 650 · 683 · 690 · 729 · 766 · 776 · 793 · 868 · 894 · 905 · 931 · 956 · 1018 · 1043 · 1110 · 1131 · 1136 · 1166 · 1174 · 1184 · 1257 · 1283 · 1314 · 1324 · 1331 · 1340 · 1350 · 1383 · 1388 · 1400 · 1408 · 1457 · 1476 · 1493 · 1550 · 1598 · 1609 · 1625 · 1665 · 1676 · 1697 · 1704 · 1765 · 1815 · 1846 · 1905 · 2003
-- **`wrong-subject`** (75) — 57 · 74 · 99 · 108 · 204 · 229 · 244 · 271 · 279 · 301 · 308 · 316 · 324 · 336 · 346 · 357 · 376 · 406 · 468 · 481 · 504 · 512 · 519 · 534 · 553 · 574 · 590 · 596 · 638 · 646 · 660 · 667 · 677 · 690 · 698 · 705 · 712 · 721 · 766 · 808 · 842 · 912 · 994 · 1006 · 1027 · 1037 · 1069 · 1110 · 1141 · 1158 · 1212 · 1215 · 1230 · 1243 · 1264 · 1275 · 1292 · 1357 · 1362 · 1433 · 1618 · 1665 · 1688 · 1697 · 1775 · 1815 · 1822 · 1831 · 1839 · 1846 · 1893 · 1916 · 1937 · 1966 · 1970
-- **`unmeasured`** (21) — 316 · 346 · 391 · 417 · 428 · 448 · 519 · 604 · 624 · 868 · 873 · 881 · 890 · 923 · 943 · 973 · 994 · 1230 · 1433 · 1592 · 1887
-- **`ordering`** (15) — 376 · 894 · 984 · 1057 · 1117 · 1131 · 1152 · 1340 · 1400 · 1408 · 1476 · 1550 · 1559 · 1786 · 1856
-- **`resource`** (17) — 357 · 399 · 530 · 596 · 721 · 873 · 966 · 1051 · 1057 · 1069 · 1141 · 1152 · 1369 · 1385 · 1415 · 1931 · 1974
+- **`fail-open`** (28) — 173 · 238 · 255 · 282 · 413 · 465 · 653 · 732 · 843 · 848 · 866 · 893 · 969 · 1008 · 1044 · 1114 · 1273 · 1280 · 1414 · 1446 · 1548 · 1556 · 1582 · 1632 · 1641 · 1648 · 1671 · 1898
+- **`cancellation`** (7) — 830 · 834 · 856 · 861 · 1102 · 1114 · 1126
+- **`vacuous`** (58) — 111 · 158 · 165 · 232 · 263 · 274 · 296 · 311 · 369 · 471 · 492 · 507 · 545 · 663 · 670 · 680 · 686 · 701 · 741 · 754 · 788 · 804 · 850 · 919 · 976 · 995 · 1090 · 1126 · 1148 · 1181 · 1207 · 1226 · 1246 · 1287 · 1298 · 1315 · 1397 · 1446 · 1489 · 1508 · 1781 · 1815 · 1831 · 1842 · 1856 · 1905 · 1911 · 1927 · 1939 · 1957 · 1971 · 1983 · 1986 · 1997 · 2007 · 2016 · 2025 · 2040
+- **`scope-blind`** (47) — 93 · 124 · 131 · 137 · 148 · 158 · 173 · 179 · 194 · 221 · 226 · 386 · 431 · 438 · 708 · 754 · 779 · 819 · 926 · 1018 · 1159 · 1214 · 1221 · 1266 · 1328 · 1331 · 1474 · 1489 · 1516 · 1540 · 1590 · 1657 · 1679 · 1727 · 1732 · 1742 · 1753 · 1761 · 1768 · 1772 · 1781 · 1842 · 1905 · 1911 · 2016 · 2025 · 2032
+- **`second-door`** (27) — 845 · 850 · 856 · 904 · 908 · 919 · 934 · 942 · 980 · 987 · 1061 · 1189 · 1354 · 1414 · 1480 · 1508 · 1529 · 1540 · 1548 · 1556 · 1567 · 1590 · 1605 · 1621 · 1657 · 1664 · 1679
+- **`stale-claim`** (25) — 60 · 137 · 186 · 212 · 420 · 499 · 515 · 635 · 645 · 788 · 1120 · 1411 · 1474 · 1535 · 1567 · 1605 · 1664 · 1695 · 1699 · 1753 · 1761 · 1768 · 1921 · 1986 · 2032
+- **`silent-loss`** (75) — 68 · 77 · 88 · 91 · 118 · 202 · 207 · 221 · 226 · 247 · 255 · 339 · 386 · 402 · 409 · 413 · 444 · 456 · 492 · 528 · 537 · 556 · 577 · 620 · 653 · 686 · 693 · 732 · 769 · 779 · 796 · 871 · 897 · 908 · 934 · 959 · 1003 · 1030 · 1054 · 1090 · 1094 · 1097 · 1133 · 1154 · 1159 · 1189 · 1197 · 1207 · 1280 · 1306 · 1337 · 1347 · 1354 · 1363 · 1373 · 1406 · 1411 · 1423 · 1431 · 1480 · 1499 · 1516 · 1573 · 1621 · 1632 · 1648 · 1688 · 1699 · 1720 · 1727 · 1788 · 1849 · 1880 · 1939 · 2040
+- **`wrong-subject`** (80) — 60 · 77 · 102 · 111 · 207 · 232 · 247 · 274 · 282 · 304 · 311 · 319 · 327 · 339 · 349 · 360 · 379 · 409 · 471 · 484 · 507 · 515 · 522 · 537 · 556 · 577 · 593 · 599 · 641 · 649 · 663 · 670 · 680 · 693 · 701 · 708 · 715 · 724 · 769 · 811 · 845 · 915 · 997 · 1003 · 1008 · 1018 · 1039 · 1049 · 1080 · 1097 · 1133 · 1164 · 1181 · 1235 · 1238 · 1253 · 1266 · 1287 · 1298 · 1315 · 1380 · 1385 · 1456 · 1641 · 1688 · 1711 · 1720 · 1798 · 1812 · 1849 · 1856 · 1865 · 1873 · 1880 · 1927 · 1950 · 1971 · 1983 · 2003 · 2007
+- **`unmeasured`** (21) — 319 · 349 · 394 · 420 · 431 · 451 · 522 · 607 · 627 · 871 · 876 · 884 · 893 · 926 · 946 · 976 · 997 · 1253 · 1456 · 1615 · 1921
+- **`ordering`** (17) — 379 · 897 · 987 · 1067 · 1094 · 1140 · 1154 · 1175 · 1363 · 1423 · 1431 · 1499 · 1573 · 1582 · 1815 · 1820 · 1890
+- **`resource`** (18) — 360 · 402 · 533 · 599 · 724 · 876 · 969 · 1061 · 1067 · 1080 · 1164 · 1175 · 1392 · 1408 · 1438 · 1809 · 1965 · 2011
 
 <!-- facets:end -->
 
@@ -832,9 +835,9 @@ of the two: most of these traps recur in a subsystem that had never met them.
   casually.** The LLM sites arm the clock unconditionally (`HttpModelProvider.CompleteAsync`,
   `HttpVectorTransport.EmbedBatchAsync` and `HttpRerankTransport.ScoreAsync` all `CancelAfter(timeout)`), and app-configured
   values are trusted rather than clamped (`LyntaiOptions.ResolveTimeout`), so a `TimeoutByConsumer` entry of
-  `TimeSpan.Zero` **cancels the call instantly**. `GenerationDeadline.GuardAsync` reads the same value as
-  **no deadline at all** — the documented escape hatch for a host that owns its own clocks. Both are
-  deliberate; flipping either is a behaviour change no consumer can detect at compile time (major-bump
+  `TimeSpan.Zero` **cancels the call instantly**. The media backends, retired by **D422**, read the same value as
+  **no deadline at all**, the escape hatch for a host that owns its own clocks. Both were
+  deliberate; flipping one is a behaviour change no consumer can detect at compile time (major-bump
   material, `docs/DECISIONS.md` D18), and a shared helper that keeps both behaviours behind a flag has
   consolidated nothing but the line count.
 - **Committing a stream on an empty content chunk** — disables fallback for a zero-content first chunk. <!-- trap: sub=router shape=fail-open -->
@@ -997,11 +1000,20 @@ of the two: most of these traps recur in a subsystem that had never met them.
   sets to 1,000,000. Every BERT model the ONNX provider was measured on declared the two equal, which is how it
   shipped reading one (`docs/FIXES.md`, 2026-09-26). `sentence_bert_config.json`'s `max_seq_length` narrows it
   the same way (**D195**).
+- **A one-shot `claude` call's `TextUsage.InputTokens` is not the prompt's size, and nothing says so.** The CLI reports fresh <!-- trap: sub=cli,measurement shape=silent-loss,wrong-subject -->
+  input, cache reads and cache writes apart; `WireUsage.ToTextUsage` carries the first two and has no place for the third, so a
+  prompt of 45,000 tokens has been recorded as 2. OpenAI's convention counts cached input inside the figure, so two makers' inputs do not compare.
+  **Never rank reading cost on `InputTokens` across providers**: print unknown, or count the text with one named tokenizer
+  (`HandoverTokens` in `bench/Lyntai.Benchmarks/Handover`, 2026-12-25).
+- **An evaluation over `IToolLoop` grades a broken tool as a reader's mistake.** The loop feeds a tool's exception back as an `error:` <!-- trap: sub=measurement,memory shape=fail-open,wrong-subject -->
+  observation and goes on, which is right for an application, and a graph recall answers a storage fault as it answers finding nothing
+  (`MemorySources.None`, no items). A store that fell away then scores as a model that found nothing. **Keep the exception in the harness and void
+  the run, and after an empty page read something known to be there** (`HandoverWalkMemory.FoundAsync`, 2026-12-25).
 
 ## Provider lifetime, cooldown & admission (`Lyntai.Inference`; details in `docs/DECISIONS.md` D30)
 
 Every one of these is a *silent* failure: the build is green, the tests are green, and the damage is a
-benched tenant, an unbounded engine or a render nobody cancelled.
+benched tenant, an unbounded engine or a call nobody cancelled.
 
 - **Hoisting a member into a new BASE interface, and deleting it from the derived one, breaks every <!-- trap: sub=build,gates shape=scope-blind,wrong-subject -->
   pre-compiled caller.** Adding a base interface is binary-safe; removing the member from the interface that
@@ -1034,22 +1046,20 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   `TransientProviderPool` and every call builds its own limiter with its own fresh permits, so the local
   engine the limit exists to protect thrashes exactly as it would with no limit configured. Keyed and shared
   (`ProviderAdmission`) is the only shape that survives both strategies.
-- **A key derived from the options OBJECT is wrong for every generation backend, and silently.** Every <!-- trap: sub=lifetime,di shape=wrong-subject -->
-  generation options type is a mutable `sealed class` compared by REFERENCE, and `ComfyUiOptions.Produces` /
-  `FalOptions.Produces` are lists built per instance, so two identical configurations never compare
+- **A key derived from the options OBJECT is wrong for a shipped backend, and silently.** An options type such <!-- trap: sub=lifetime,di shape=wrong-subject -->
+  as `HttpModelOptions` is a mutable `sealed class` compared by REFERENCE, so two identical configurations never compare
   equal. Name every contribution (`ProviderKey.For(id).With("baseUrl", …).WithSecret("apiKey", …)`) so a
   forgotten member is visible in review, and fold in values the backend resolves at RUNTIME —
   `ProviderKeyBuilder`'s own doc says why.
-- **Decorating a provider erases its optional capability interfaces.** The generation seam expresses <!-- trap: sub=lifetime,generation shape=silent-loss -->
-  long-running and streaming delivery as *additional* interfaces the router type-tests:
-  `if (provider is not IMediaJobProvider job) continue;` (`MediaRouter.SubmitAsync`). Any wrapper
-  implementing only `IModelProvider` makes a queue backend invisible, so **every video render stops
-  routing while every image render keeps working and every inline-only test stays green.** This is why
+- **Decorating a provider erases its optional capability interfaces.** Core finds what a provider can do beyond <!-- trap: sub=lifetime,generation shape=silent-loss -->
+  text by type-testing it: `ProviderRouter<,>` keeps `providers.OfType<IProviderCall<,>>()`, and the maintenance doors
+  look for `IProviderAuth` the same way. A wrapper implementing only `IModelProvider` makes that half invisible, so
+  **every embed stops routing while every chat call keeps working and every text-only test stays green.** This is why
   admission is applied by the router rather than by a decorator — and the trap applies to *any* future
   wrapper (telemetry, retries, redaction), not just this one. If you must wrap, forward every optional
-  interface the wrapped instance implements, and prove it with a test that submits a job.
-- **A `using` that is one frame shallower than you think.** `MediaRouter.GenerateAsync`'s `Surface` arm <!-- trap: sub=lifetime shape=resource,second-door -->
-  `return`s from inside the fallback switch, which is safe **only** because the admission permit is held in
+  interface the wrapped instance implements, and prove it with a test that makes the other call.
+- **A `using` that is one frame shallower than you think.** A router's `Surface` arm <!-- trap: sub=lifetime shape=resource,second-door -->
+  `return`s from inside the fallback switch, which is safe in `ProviderRouter<,>` **only** because the admission permit is held in
   `AttemptAsync`, one frame deeper. Inlining `AttemptAsync` in the name of simplification turns that return
   into a permanent gate leak. More generally: every `ProviderAdmission.EnterAsync` result must reach a
   `using` on **every** path — fallback, refusal, cancellation — because a caller that abandons the `ValueTask`
@@ -1060,9 +1070,10 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   that ends on EOF exited 0 first, its children were reparented to init, and the kill (which finds descendants by parent pid)
   never reached them. Windows hid it because node there ends a child with its parent; a Rust server would not. A test probe
   asking `HasExited` of a pid it did not start sees only that the pid exists, so a reaped-by-nobody zombie (a container whose
-  PID 1 never reaps) reads as a leak: read `/proc/<pid>/stat` for `Z`/`X` (`ChildProcesses.Alive` in the tests). Once the child
+  PID 1 never reaps) reads as a leak: read `/proc/<pid>/stat` for `Z`/`X` (`ChildProcesses.Alive` in the tests; `TurnProcess.Look` did not until 2026-12-25). Once the child
   has exited, nothing reaches its orphans off Windows, and a `setsid` one (Node's `detached: true`) is beyond a group kill too, so a
-  test asserts such a grandchild's end on Windows alone (**D376**).
+  test asserts such a grandchild's end on Windows alone (**D376**). The walk loses them on Windows too, one level further down: a
+  process whose own parent exited is under nobody, so there a job object holds the tree (`ProcessTree`, **D424**).
 
 ## Storage (details in `storage.md`)
 
@@ -1076,6 +1087,18 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   second process fixes it, stop looking for shared state in your own code**: something in the process is
   global, and a native dependency's configuration is invisible to every grep. A flattering 29× still needed
   repeats before it was believed.
+- **A database made beside a leftover `-wal` becomes the other database.** <!-- trap: sub=storage shape=silent-loss,vacuous -->
+  SQLite reads a journal into whatever file has its name. A sample put at the name of a deleted database held only that one's
+  tables afterwards, and `integrity_check` said `ok`. Look for `-wal` and `-journal` before a file takes a database's name, and move or copy a database only when its
+  journal is written in: closing the last connection does that and says nothing if the disk is full, so run `PRAGMA wal_checkpoint(TRUNCATE)` and read its answer.
+- **`File.Move(from, to)` refuses an existing file in one step on Windows only.** <!-- trap: sub=storage shape=silent-loss,ordering -->
+  Elsewhere .NET looks and then renames, so of two that move at once both can succeed and the later replaces the earlier: 893
+  of 4,001 rounds of four on Linux, none on Windows. Where the name is the claim, use `link` (`SqliteDatabaseImport.Publish`) or `FileMode.CreateNew`.
+- **No SQLite connection reads a WAL database without a trace.** <!-- trap: sub=storage shape=silent-loss,wrong-subject -->
+  A read-only one makes `-wal` and `-shm` beside a file that had
+  neither and cannot remove them; any other writes a journal it finds into the file as it closes. So "opened read-only" is no proof that a
+  file was left alone: compare its bytes AND its folder's listing. To leave a file alone, read its bytes and open the copy, `-wal` included, since after a crash
+  that is where the last commits are: a sample killed while it wrote held 4 KB in the `.db` and 1.4 MB beside it (`SqliteDatabaseImport`, **D430**).
 - **`catch (OperationCanceledException) { throw; }` makes a fail-open seam fail CLOSED the moment the work <!-- trap: sub=memory shape=cancellation -->
   it wraps is an HTTP call.** An `HttpClient` timeout surfaces as `TaskCanceledException`, which IS an
   `OperationCanceledException`, so a bare rethrow cannot tell "the caller cancelled" from "my own request
@@ -1581,7 +1604,7 @@ benched tenant, an unbounded engine or a render nobody cancelled.
 
 - **When a decision falsifies a claim, grep the CLAIM — not the file you happened to be reading.** Measured <!-- trap: sub=docs shape=stale-claim,second-door -->
   2026-08-30 (`docs/task-archive.md` Part 126). The 3D survey established that `3d → image → video` chains
-  nothing, and the false sentence was corrected in `ProviderKinds.Model3d`'s shipped XML doc — while the
+  nothing, and the false sentence was corrected in `ProviderKinds.Model3d`'s shipped XML doc <!-- link-ok: a member of its day --> — while the
   IDENTICAL claim in `README.md` survived two consecutive passes, because each fix was made where the defect
   was FOUND rather than everywhere the claim lived.
   <br>**No gate can catch this shape**: `check-docs` only knows vocabulary a decision RETIRED, and a claim
@@ -1610,7 +1633,7 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   nothing about a LoRA, a sampler or a checkpoint.** Measured on `656a135`: it ignores `<lora:…>` tags in the prompt
   and takes LoRAs from a `lora: [{path, multiplier}]` payload field, refusing any `path` its `GET /sdapi/v1/loras` has
   not listed, and it lists only when asked, so a fresh server refuses every LoRA; it ignores a `sampler_name` it does not
-  know, and `override_settings` changes nothing (`docs/generation.md` §5). A ComfyUI LoRA loader at strength 0
+  know, and `override_settings` changes nothing (`docs/archive/generation.md` §5). A ComfyUI LoRA loader at strength 0
   is a no-op, which is how a template idles it, so a LoRA given weight 0 returns the unchanged picture. **A live proof of
   a parameter renders twice, with and without it, and asserts a measured difference** (the LCM LoRA's few-step detail
   ratio), never that an image came back.
@@ -1709,7 +1732,7 @@ benched tenant, an unbounded engine or a render nobody cancelled.
 - **A compiler error list is not the authoritative site-list for a rename or move — it misses silently in <!-- trap: sub=build shape=scope-blind -->
   three distinct ways.** **(1) It cannot see warnings**: `CS1574`, an unresolved `<see cref>`, is a warning,
   so a file referencing a moved type only in an XML comment produces no error — and the cref that survives a
-  namespace sweep is the PARTIALLY-qualified one (`Generation.MediaRequest`, `Routing.MediaRoutingPolicy`),
+  namespace sweep is the PARTIALLY-qualified one (`Generation.MediaRequest`, `Routing.MediaRoutingPolicy`), <!-- link-ok: names of their day -->
   invisible to a pattern anchored on `Lyntai.<Old>`: grep `(^|[^\w.])<Segment>\.[A-Z]` too (**D154**). **(2) It
   truncates across projects** — MSBuild stops a dependent once its dependency fails (4 of 78 true sites
   surfaced). **(3) It truncates within a line** — five test files with genuine `CS0246` errors reported
@@ -1783,6 +1806,17 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   its anchors cell-for-cell is what licenses reading everything else in the table. **Then repeat the after
   arm rather than reasoning about it.**
 
+- **Off Windows, `HttpListener.Stop()` followed by `Close()` binds the port a second time.** .NET's managed listener takes its prefixes away <!-- trap: sub=lifetime,cli shape=resource -->
+  in both, and looks the endpoint up by opening it, so a port somebody took in between throws out of the cleanup. Close it once (`McpToolHost`, 2026-12-25). It shows only
+  where many processes open ports at once: one Linux run of the suite was green, and the next failed three tests.
+- **A pid namespace's number names nothing beyond its own kernel.** Every Linux system's first one is `pid:[4026531836]`, and the next numbers are <!-- trap: sub=lifetime,storage shape=wrong-subject -->
+  handed out alike everywhere, and again once free. With one database for several servers, "same machine name, same namespace, no such process" was read as *gone* of a turn at work
+  elsewhere. Put the system beside it (`TurnProcess.LinuxSpace`, **D436**). One machine never shows this: the tests' other process was always on the same kernel.
+- **A crash check proves only what the killed process was the FIRST to know.** The takeover path of `consumer-smoke` killed an application in <!-- trap: sub=tests,cli shape=vacuous,ordering -->
+  the middle of a step and went on, green, over a program that kept the conversation's id only at a turn's end: an earlier turn had already kept the same
+  id. It caught the fault once the kill fell in the first turn of a NEW conversation. Its stop, armed by a 2 s clock, then fired before the step had begun
+  on a busy machine. **Kill where the thing under test has just come into being, stop on what the program printed, and break the program on purpose
+  once per claim** (2026-12-25).
 - **Asserting a specific FAILURE MODE when the claim is only "it tried" makes a test race the clock.** <!-- trap: sub=tests shape=ordering -->
   Measured 2026-09-04: `ByoHttpClientTests.Default_path_still_creates_a_lyntai_client` pointed at a closed
   local port (a scripted handler now) and pinned `ProviderVerdict.Failed`, whose own comment says it is proving *the client existed and
@@ -1946,6 +1980,9 @@ benched tenant, an unbounded engine or a render nobody cancelled.
   direction from (1). **Always read the matched/total count**, and prefer a broad filter over an
   exact class name (`~Router|~Routing|~DeadHost`) so a renamed class degrades to running too much rather than
   to running nothing.
+- **Under `--artifacts-path` the API baseline test compares the surface with ITSELF.** `ApiSurfaceTests` finds its baselines three <!-- trap: sub=tests,gates shape=vacuous,wrong-subject -->
+  folders above the test binary, which in that layout is a folder inside the artifacts. The first run finds none, writes them and fails; every later one is green whatever changed
+  (seen 2026-12-25). After such a run compare `<artifacts>/Api/Baselines/` with the tracked files yourself, or run the class from the ordinary output folder.
 - **A THIRD way, and it reports PASSES rather than nothing: `--no-build` after a build that FAILED tests <!-- trap: sub=tests shape=vacuous,stale-claim -->
   the previous binary.** Measured 2026-09-15 adding a cross-backend contract: a missing `using` failed the
   build, the chained `dotnet test --no-build` ran anyway against the last good dll and printed

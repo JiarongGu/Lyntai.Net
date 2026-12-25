@@ -13,7 +13,9 @@ namespace Lyntai.Inference.Caching;
 /// <para>NOT cached: <b>streaming</b> (delivered live, not a single unit); requests carrying <b>native
 /// tools</b> (the tool loop is stateful and its tools can side-effect); <b>non-Ok</b> replies (a
 /// transient failure must never stick); and a call whose <b>live route could not be read</b> (it passes
-/// through, neither read nor stored, because a key without the route could serve another backend's reply).
+/// through, neither read nor stored, because a key without the route could serve another backend's reply). A
+/// reply is also not stored when it came from anything its key does not name — the client's own candidates because
+/// it has no provider the live route names, or a fallback order edited while the call ran.
 /// A store that fails to read is a miss and one that fails to write returns the reply uncached: the call was
 /// the point, and it is already billed.
 /// <b>A hit carries no <see cref="TextResponse.Usage"/></b>: it reached no backend, so it billed nothing, and a
@@ -34,12 +36,13 @@ public sealed class CachingTextClient(
 
         // key on the EFFECTIVE model and the LIVE route, as the router resolves them, so two consumers with
         // Model=null + identical messages don't collide, and a reply is never served across a live rebind
-        IReadOnlyList<ProviderCandidate> route = [];
+        IReadOnlyList<ProviderCandidate>? route = null;
         if (modelRouting is not null)
         {
             try
             {
-                route = await modelRouting.GetRouteAsync(req.Consumer, ct).ConfigureAwait(false);
+                // copied: a store may hand out a list it goes on editing
+                route = [.. await modelRouting.GetRouteAsync(req.Consumer, ct).ConfigureAwait(false) ?? []];
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -48,7 +51,8 @@ public sealed class CachingTextClient(
                 return await Inner.CompleteAsync(req, ct).ConfigureAwait(false);
             }
         }
-        var key = ResponseCacheKey.For(req, EffectiveModel(req, route));
+        IReadOnlyList<ProviderCandidate>? candidates = (Inner as IRoutedCandidates)?.RoutedCandidates?.ToList();
+        var key = ResponseCacheKey.For(req, EffectiveModel(req, route, candidates));
         if (options.Cache.PartitionByConsumer) key = ResponseCacheKey.ForConsumer(key, req.Consumer);
         TextResponse? cached = null;
         try
@@ -69,9 +73,15 @@ public sealed class CachingTextClient(
         }
 
         LyntaiDiagnostics.RecordCacheAccess(hit: false);
-        var reply = await Inner.CompleteAsync(req, ct).ConfigureAwait(false);
+        // the router serves the call over the route this key names, and marks one it served over anything else
+        var keyed = new KeyedRouting(req.Consumer, route, candidates);
+        var reply = await Inner.CompleteAsync(req with { Keyed = keyed }, ct).ConfigureAwait(false);
+        if (keyed.Departed)
+        {
+            _logger.LogDebug("response-cache: the reply for consumer {Consumer} came from a route or candidates its key does not name; not stored", req.Consumer);
+        }
         // cache only clean successes — never an error (transient) or a tool-call reply (stateful/deferred)
-        if (reply.Verdict == ProviderVerdict.Ok && reply.ToolCalls is null or { Count: 0 })
+        else if (reply.Verdict == ProviderVerdict.Ok && reply.ToolCalls is null or { Count: 0 })
         {
             try
             {
@@ -95,12 +105,12 @@ public sealed class CachingTextClient(
     /// Without a route, the client's configured candidates do as <c>|candidates=</c> when any PINS a model, since
     /// the router resolves <c>candidate.Model ?? request.Model</c>: two named clients pinning different models
     /// must not share an entry. A list pinning nothing leaves the key alone, so such clients still share.</summary>
-    private string? EffectiveModel(TextRequest req, IReadOnlyList<ProviderCandidate> route)
+    private string? EffectiveModel(
+        TextRequest req, IReadOnlyList<ProviderCandidate>? route, IReadOnlyList<ProviderCandidate>? candidates)
     {
         var model = options.ResolveModel(req.Consumer, req.Model);
         if (route is { Count: > 0 }) return model + "|model=" + req.Model + "|route=" + Spec(route);
-        return (Inner as IRoutedCandidates)?.RoutedCandidates is { } candidates
-            && candidates.Any(c => !string.IsNullOrEmpty(c.Model))
+        return candidates is not null && candidates.Any(c => !string.IsNullOrEmpty(c.Model))
             ? model + "|candidates=" + Spec(candidates)
             : model;
     }

@@ -40,6 +40,36 @@ public static class VectorStoreContract
             $"cosine must rank the aligned unit vector first (near={hits[0].Score}, long={hits[1].Score})");
     }
 
+    /// <summary>A payload is a memory's text, stored as every store stores text (D262, D359): a lone surrogate and a NUL
+    /// become U+FFFD in it, in the id and in the collection, and each door finds the entry by the text it was written
+    /// with.</summary>
+    public static async Task Text_no_backend_can_spell_is_stored_as_U_FFFD(IVectorStore store, string c)
+    {
+        var (collection, id) = (c + "\0", "id \uD83D");
+        await store.UpsertAsync(collection, id, [1f, 0f], "cut \uD83D nul \0");
+        await store.UpsertAsync(collection, "other", [0f, 1f], "other");
+
+        var stored = ("id \uFFFD", "cut \uFFFD nul \uFFFD");
+        Assert.Equal(stored, One(await store.SearchAsync(collection, [1f, 0f], 1)));
+        Assert.Equal(stored, One(await store.SearchAsync(collection, [1f, 0f], 2, new VectorSearchFilter { Ids = [id] })));
+        Assert.Equal(("other", "other"), One(await store.SearchAsync(collection, [1f, 0f], 2, new VectorSearchFilter { ExcludeIds = [id] })));
+        if (store is IReadableVectorStore readable)
+            Assert.Equal(stored.Item2, Assert.Single(await readable.GetAsync(collection, [id])).Payload);
+        if (store is IListableVectorStore listable)
+            Assert.Equal([c + "\uFFFD"], await listable.ListCollectionsAsync(collection));
+
+        await store.DeleteAsync(collection, id);
+        Assert.Equal(("other", "other"), One(await store.SearchAsync(collection, [1f, 0f], 2)));
+        await store.RemoveCollectionAsync(collection);
+        Assert.Empty(await store.SearchAsync(collection, [1f, 0f], 2));
+    }
+
+    private static (string, string) One(IReadOnlyList<VectorMatch> hits)
+    {
+        var hit = Assert.Single(hits);
+        return (hit.Id, hit.Payload);
+    }
+
     /// <summary>A cosine score is bounded by <c>[-1, 1]</c>, which is what <c>ISemanticMemory</c>'s
     /// <c>minScore</c> is expressed against. An unnormalised dot product over the vectors below exceeds 1,
     /// so this catches the same defect from the SCORE side rather than the ordering side — worth having

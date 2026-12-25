@@ -12,7 +12,7 @@ namespace Lyntai.Inference;
 /// limiter, and its routers behave exactly as before. The type is public for a caller composing a router by
 /// hand who wants the same governance the factory-built ones get.</para></summary>
 /// <param name="options">Where the caps live (<see cref="LyntaiOptions.Budget"/>).</param>
-/// <param name="tracker">The shared spend ledger — the same one the text and media doors record into, so
+/// <param name="tracker">The shared spend ledger — the same one the text door records into, so
 /// "what has this app spent" stays one number. Null records nothing and caps nothing.</param>
 /// <param name="limiter">Client-side throttling per consumer. Null throttles nothing.</param>
 public sealed class RouterGovernance(

@@ -45,6 +45,9 @@ public static partial class RecordParser
     [GeneratedRegex(@"^-\s+\*\*(?<label>[^*:]+):\*\*\s*(?<rest>.*)$", RegexOptions.Singleline)]
     private static partial Regex FieldBullet();
 
+    [GeneratedRegex(@"^\*\*([^*\r\n]+?)\.\*\* ", RegexOptions.Multiline)]
+    private static partial Regex ParagraphLead();
+
     [GeneratedRegex(@"\bD(?<n>\d+)\b")]
     private static partial Regex DecisionRef();
 
@@ -83,6 +86,31 @@ public static partial class RecordParser
         return new CorpusRecord(key, RecordKind.Decision, m.Groups["title"].Value.Trim(),
             ParseDate(m.Groups["date"].Value), [], amends, sections);
     }
+
+    /// <summary>One file holding every decision: each <c>## D&lt;n&gt;</c> heading opens a record, and the headings after it up
+    /// to the next one are that record's own.</summary>
+    public static IReadOnlyList<CorpusRecord> Decisions(string markdown)
+    {
+        var files = new List<System.Text.StringBuilder>();
+        foreach (var (heading, body) in SplitHeadings(markdown))
+        {
+            if (DecisionHeading().IsMatch(heading)) files.Add(new System.Text.StringBuilder());
+            else if (files.Count == 0) continue;   // what the file opens with is no decision's
+            files[^1].Append(heading).Append('\n').Append(body);
+        }
+
+        return [.. files.Select(f => Decision(f.ToString())).OfType<CorpusRecord>()];
+    }
+
+    /// <summary>A fix log whose fields are paragraphs (<c>**Symptom.** …</c>), rewritten to the bullets <see cref="Fixes"/>
+    /// reads.</summary>
+    public static string LeadsAsFields(string markdown) => ParagraphLead().Replace(markdown, "- **$1:** ");
+
+    /// <summary>Every decision a record names: the ones it amends, the ones its heading cites and the ones its text does.</summary>
+    public static IReadOnlyList<string> Names(CorpusRecord record) =>
+        [.. record.Amends.Concat(record.Cites)
+            .Concat(record.Sections.SelectMany(s => DecisionRef().Matches($"{s.Tag} {s.Headline} {s.Body}").Select(r => "D" + r.Groups["n"].Value)))
+            .Where(k => k != record.Key).Distinct()];
 
     /// <summary>A fix log: one <c>## date - title (ID)</c> entry each, its <c>- **Field:**</c> bullets as sections.</summary>
     public static IReadOnlyList<CorpusRecord> Fixes(string markdown)

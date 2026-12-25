@@ -12,8 +12,8 @@
 // Environment:
 //   LYNTAI_ACP_STUB_CAPS   comma list of what initialize states: load, resume, http (default "load,resume")
 //   LYNTAI_ACP_STUB_AUTH   "out" = session/new/load/resume answer REAL's -32000 "Authentication required"
-//   LYNTAI_ACP_STUB_LOG    a file every received frame is appended to, one JSON line each, so a test can read
-//                          what the client SENT (cwd, mcpServers, the prompt blocks, session/cancel)
+//   LYNTAI_ACP_STUB_LOG    a file every received frame is appended to, one JSON line each: what the client SENT
+//   LYNTAI_ACP_STUB_PIDS   a file the ids of this process and any it starts are appended to, one a line
 //   LYNTAI_ACP_STUB_MODELS comma list of the models a model-category config option offers, the first its opening
 //                          value (default none: the session states no model option); the shapes are a host's
 //                          measured record of claude-agent-acp 0.84.0 and codex-acp 2.1.1, not a capture of ours
@@ -24,14 +24,20 @@
 //
 // A marker in the prompt text picks a behaviour, each commented where `prompt` handles it; none echoes the
 // last line with usage and ends the turn.
+import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
+import { asked, connect } from './_mcp-client.mjs';
 
 const caps = new Set((process.env.LYNTAI_ACP_STUB_CAPS ?? 'load,resume').split(',').map((c) => c.trim()).filter(Boolean));
 const logPath = process.env.LYNTAI_ACP_STUB_LOG;
 const NEW_SESSION = 'acp-stub-session-1';
 let SESSION = NEW_SESSION;   // the conversation the client opened: a new one, or the one it asked to load or resume
+
+const pidPath = process.env.LYNTAI_ACP_STUB_PIDS;
+const notePid = (pid) => { if (pidPath) appendFileSync(pidPath, `${pid}\n`); };
+notePid(process.pid);
 
 const log = (frame) => { if (logPath) appendFileSync(logPath, JSON.stringify(frame) + '\n'); };
 const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...frame }) + '\n');
@@ -47,6 +53,7 @@ let airFailures = false;
 const pending = new Map();
 let nextAgentRequest = 1;
 let cancelWaiter = null;
+let infoWaiter = null;
 let cancelled = false;
 
 /** An agent-to-client request, answered by the matching response frame. */
@@ -88,7 +95,10 @@ const configOptions = () => models.length === 0 ? {} : {
   ],
 };
 
+let servers = [];   // the MCP servers the client named for this session
+
 const open = (id, method, params) => {
+  servers = params?.mcpServers ?? [];
   if (process.env.LYNTAI_ACP_STUB_AUTH === 'out') return fail(id, -32000, 'Authentication required');   // REAL
   if (method === 'session/new') return send({ id, result: { sessionId: SESSION, ...configOptions() } });
   SESSION = params.sessionId;
@@ -121,6 +131,9 @@ const prompt = async (id, params) => {
   const said = (params.prompt ?? []).map((b) => b.text ?? '').join('\n');
   const mark = (m) => said.includes(m);
 
+  cancelled = false;   // a cancel is the turn's that was running, and a kept process has more turns to come
+  // a command left running under the agent, as a real one's shell tool leaves one
+  if (mark('LEAVES_CHILD')) notePid(spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }).pid);
   if (mark('DIE_EARLY')) return process.exit(1);
   if (mark('AUTH_PROMPT')) return fail(id, -32000, 'Authentication required');
   if (mark('FORCE_ERROR')) return fail(id, -32603, 'Internal error: stub turn failure', { errorKind: 'server_error' });
@@ -149,6 +162,8 @@ const prompt = async (id, params) => {
     const sessionFailure = { id: 'turn-1:error', revision: 1, category: 'connection', severity: 'warning', title: 'Reconnecting... 1/5', actions: [] };
     update('session_info_update', { _meta: { jetbrains: { air: { version: 1, sessionFailure } } } });
   }
+  // the agent's own figure for the session so far, which claude-agent-acp states on a usage_update and codex-acp does not
+  if (mark('COST_TURN')) update('usage_update', { used: 51200, size: 200000, cost: { amount: 0.42, currency: 'USD' } });
   if (mark('MAX_TOKENS')) return end(id, 'max_tokens');
   if (mark('REFUSAL')) return end(id, 'refusal');
 
@@ -207,6 +222,30 @@ const prompt = async (id, params) => {
     return end(id);
   }
 
+  // the two that reach the tools of the client's own MCP server read the request alone, which is the last line: what is above it is a record
+  // that may hold an earlier one. LOOKUP looks the words after it up with the first `*_lookup` tool; CALL <tool> <json> calls that one
+  const request = said.trimEnd().split(/\r?\n/).pop();
+  if (request.includes('LOOKUP ') || asked(request)) {
+    const server = servers.find((s) => s.type === 'http');
+    if (!server) { text('agent_message_chunk', 'no server was named'); return end(id); }
+    const { names, call } = await connect({ url: server.url, headers: Object.fromEntries(server.headers.map((h) => [h.name, h.value])) }, 'acp-stub');
+    const { tool, args } = asked(request) ?? { tool: names.find((n) => n.endsWith('_lookup')), args: { query: request.slice(request.lastIndexOf('LOOKUP ') + 7) } };
+    update('tool_call', { toolCallId: 'call_l', title: `${server.name}: ${tool}`, kind: 'search', status: 'in_progress', rawInput: args });
+    const { text: found, failed } = await call(tool, args);
+    update('tool_call_update', { toolCallId: 'call_l', status: failed ? 'failed' : 'completed', content: [{ type: 'content', content: { type: 'text', text: found } }] });
+    text('agent_message_chunk', `found: ${found}`);
+    return end(id);
+  }
+
+  // a method beside the protocol, of an INVENTED vendor: a notice, then the turn ends only once the client has asked
+  // _acme.dev/session/info (below) and been answered
+  if (mark('VENDOR_TURN')) {
+    text('agent_message_chunk', 'answered');
+    send({ method: '_acme.dev/session_notice', params: { sessionId: SESSION, kind: 'answered', pid: process.pid } });
+    await new Promise((resolve) => { infoWaiter = resolve; });
+    return end(id);
+  }
+
   // says the model the session is on, so a test can tell a carried model from one that was only asked for
   if (mark('WHICH_MODEL')) {
     text('agent_message_chunk', `model: ${currentModel ?? '(none)'}`);
@@ -238,6 +277,11 @@ input.on('line', (line) => {
     case 'session/set_config_option': return setConfigOption(frame.id, frame.params ?? {});
     case 'session/prompt': void prompt(frame.id, frame.params ?? {}); return;
     case 'session/cancel': cancelled = true; if (cancelWaiter) cancelWaiter(); return;
+    case '_acme.dev/session/info':
+      send({ id: frame.id, result: { sessionId: frame.params?.sessionId, used: 18389, total: 500000 } });
+      infoWaiter?.();
+      return;
+    case '_acme.dev/never': return;   // taken, and never answered
     default: if (frame.id !== undefined) fail(frame.id, -32601, `method not found: ${frame.method}`);
   }
 });

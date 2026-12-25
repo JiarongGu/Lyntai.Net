@@ -15,6 +15,10 @@ namespace Lyntai.Storage;
 /// itself is genuine dialect: SQLite's FTS5 seed, the id lists (<c>IN @ids</c> against <c>= ANY(@ids)</c>),
 /// the stability floor (<c>MAX</c> against <c>GREATEST</c>), Postgres's <c>::jsonb</c> and
 /// <c>COLLATE "C"</c>.</para>
+///
+/// <para><b>A statement that names an entry checks its engine as <c>(engine = @engine) IS TRUE</c></b>, which no index can serve,
+/// so the id is the only way in. As a plain equality it lets Postgres start from the engine, and for an engine its statistics
+/// have not seen that reads every entry of it.</para>
 /// </summary>
 public static class MemoryGraphSql
 {
@@ -48,6 +52,7 @@ public static class MemoryGraphSql
         n.valid_from AS ValidFrom, n.valid_to AS ValidTo,
         n.superseded_by AS SupersededBy, n.superseded_at AS SupersededAt,
         n.ended_reason AS EndedReason, n.revision AS Revision, n.recheck AS Recheck, n.confirmed_at AS ConfirmedAt,
+        n.occurrence AS Occurrence,
         (SELECT COUNT(*) FROM lyntai_memory_edge e WHERE e.from_id = n.id AND e.connects = 1) AS Degree,
         (SELECT CAST(COALESCE(SUM(e.weight), 0) AS DOUBLE PRECISION)
          FROM lyntai_memory_edge e WHERE e.from_id = n.id AND e.connects = 1) AS Strength,
@@ -85,7 +90,7 @@ public static class MemoryGraphSql
 
     /// <summary>One node by id under its engine — projected, never scored.</summary>
     public const string NodeById =
-        $"SELECT {NodeColumns} FROM lyntai_memory_node n WHERE n.id = @id AND n.engine = @engine";
+        $"SELECT {NodeColumns} FROM lyntai_memory_node n WHERE n.id = @id AND (n.engine = @engine) IS TRUE";
 
     /// <summary>The query-less seed: exact facts first, then salience, then recency, so the limit cuts the
     /// freshest associative material rather than the quietest exact fact.</summary>
@@ -130,7 +135,7 @@ public static class MemoryGraphSql
             provenance_retrievability = @ProvenanceRetrievability,
             recall_count = recall_count + 1,
             encoding_ordinal = @ordinal, encoding_chars = @chars, encoding_at = @encodedAt
-        WHERE id = @Id AND engine = @engine
+        WHERE id = @Id AND (engine = @engine) IS TRUE
           AND superseded_at IS NULL AND valid_to IS NULL AND ended_reason IS NULL
         """;
 
@@ -143,7 +148,7 @@ public static class MemoryGraphSql
     public const string Supersede = """
         UPDATE lyntai_memory_node
         SET superseded_by = COALESCE(CAST(@by AS BIGINT), superseded_by), superseded_at = @at, revision = revision + 1
-        WHERE id = @id AND engine = @engine
+        WHERE id = @id AND (engine = @engine) IS TRUE
           AND (CAST(@by AS BIGINT) IS NULL OR superseded_by IS NULL OR superseded_by = CAST(@by AS BIGINT)
                OR NOT EXISTS (SELECT 1 FROM lyntai_memory_node s WHERE s.id = lyntai_memory_node.superseded_by))
         """;
@@ -161,7 +166,7 @@ public static class MemoryGraphSql
             superseded_by = COALESCE(CAST(@by AS BIGINT), superseded_by),
             superseded_at = CASE WHEN CAST(@by AS BIGINT) IS NULL THEN superseded_at ELSE @at END,
             revision = revision + 1
-        WHERE id = @id AND engine = @engine AND ended_reason IS NULL
+        WHERE id = @id AND (engine = @engine) IS TRUE AND ended_reason IS NULL
           AND (CAST(@expected AS BIGINT) IS NULL OR revision = CAST(@expected AS BIGINT))
           AND (CAST(@by AS BIGINT) IS NULL OR superseded_by IS NULL OR superseded_by = CAST(@by AS BIGINT)
                OR NOT EXISTS (SELECT 1 FROM lyntai_memory_node s WHERE s.id = lyntai_memory_node.superseded_by))
@@ -174,7 +179,7 @@ public static class MemoryGraphSql
     public const string Confirm = """
         UPDATE lyntai_memory_node
         SET confirmed_at = @at, revision = revision + 1
-        WHERE id = @id AND engine = @engine AND ended_reason IS NULL
+        WHERE id = @id AND (engine = @engine) IS TRUE AND ended_reason IS NULL
           AND (confirmed_at IS NULL OR confirmed_at < @at)
           AND (CAST(@expected AS BIGINT) IS NULL OR revision = CAST(@expected AS BIGINT))
         RETURNING revision
@@ -214,7 +219,7 @@ public static class MemoryGraphSql
         SELECT revision AS Revision, ended_reason AS EndedReason, superseded_by AS SupersededBy, confirmed_at AS ConfirmedAt,
                CASE WHEN EXISTS (SELECT 1 FROM lyntai_memory_node s WHERE s.id = lyntai_memory_node.superseded_by)
                     THEN 1 ELSE 0 END AS SuccessorLives
-        FROM lyntai_memory_node WHERE id = @id AND engine = @engine
+        FROM lyntai_memory_node WHERE id = @id AND (engine = @engine) IS TRUE
         """;
 
     /// <summary>Classify an <see cref="End"/> that changed nothing from the row it found. Shared by both dialects so
@@ -268,8 +273,8 @@ public static class MemoryGraphSql
     /// stays engine-blind on purpose, since the file backend journals an edge by its source's engine.</summary>
     public const string StrengthenEdgeWithinEngine = $"""
         {StrengthenHead}
-        WHERE EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @from AND engine = @engine)
-          AND EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @to AND engine = @engine)
+        WHERE EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @from AND (engine = @engine) IS TRUE)
+          AND EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @to AND (engine = @engine) IS TRUE)
         {StrengthenTail}
         """;
 
@@ -325,6 +330,13 @@ public static class MemoryGraphSql
         WHERE engine = @engine AND task_key = @taskKey AND scope = @scope AND content_hash = @hash
         """;
 
+    /// <summary>The node a dedup identity names, for <see cref="IOccurrenceMemoryGraphStore.FindAsync"/> — projected, never scored.</summary>
+    public const string NodeByIdentity = $"""
+        SELECT {NodeColumns}
+        FROM lyntai_memory_node n
+        WHERE n.engine = @engine AND n.task_key = @taskKey AND n.scope = @scope AND n.content_hash = @hash
+        """;
+
     /// <summary>A task's nodes in id order, for <see cref="IPortableMemoryGraphStore.ExportAsync"/>.</summary>
     public const string ExportNodes = $"""
         SELECT {NodeColumns}
@@ -363,8 +375,8 @@ public static class MemoryGraphSql
         INSERT INTO lyntai_memory_edge (from_id, to_id, kind, weight, strengthened_position,
             strengthened_ordinal, strengthened_chars, strengthened_at, connects)
         SELECT @from, @to, @kind, @weight, @position, @ordinal, @chars, @at, @connects
-        WHERE EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @from AND engine = @engine)
-          AND EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @to AND engine = @engine)
+        WHERE EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @from AND (engine = @engine) IS TRUE)
+          AND EXISTS (SELECT 1 FROM lyntai_memory_node WHERE id = @to AND (engine = @engine) IS TRUE)
         ON CONFLICT (from_id, to_id, kind) DO NOTHING
         """;
 
@@ -412,14 +424,14 @@ public static class MemoryGraphSql
     /// runs even when the incoming set is EMPTY, which is how an annotator that changes its mind to "no
     /// opinion" actually clears them.</summary>
     public const string DeleteSubjects =
-        "DELETE FROM lyntai_memory_subject WHERE engine = @engine AND node_id = @nodeId";
+        "DELETE FROM lyntai_memory_subject WHERE (engine = @engine) IS TRUE AND node_id = @nodeId";
 
     /// <summary>Record one subject, denormalizing the node's task and scope so the lookup needs no join —
     /// and only on a node this engine holds.</summary>
     public const string InsertSubject = """
         INSERT INTO lyntai_memory_subject (engine, node_id, task_key, scope, subject)
         SELECT @engine, n.id, n.task_key, n.scope, @subject
-        FROM lyntai_memory_node n WHERE n.id = @nodeId AND n.engine = @engine
+        FROM lyntai_memory_node n WHERE n.id = @nodeId AND (n.engine = @engine) IS TRUE
         ON CONFLICT (engine, node_id, subject) DO NOTHING
         """;
 }

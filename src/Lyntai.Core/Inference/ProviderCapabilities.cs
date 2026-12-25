@@ -3,35 +3,29 @@ namespace Lyntai.Inference;
 /// <summary>What a backend can be ASKED to do, in the vocabulary every domain shares.
 ///
 /// <para>One entry per method a provider can serve, so a declaration maps to a dispatch with nothing in
-/// between. Chat completion and an inline image render are both <see cref="Complete"/> — they differ by
+/// between. A chat completion and a batch of vectors are both <see cref="Complete"/> — they differ by
 /// <see cref="ProviderCapabilities.Produces"/>, which is the CONTENT type, not by the operation.</para></summary>
 public enum ProviderOperation
 {
-    /// <summary>One request, one reply. Chat completion, an inline render, a batch of vectors.</summary>
+    /// <summary>One request, one reply. Chat completion, a batch of vectors, a rerank.</summary>
     Complete = 0,
 
-    /// <summary>Incremental delivery — tokens, frames, audio.</summary>
+    /// <summary>Incremental delivery — the reply arrives in pieces.</summary>
     Stream = 1,
-
-    /// <summary>Submit now, collect later: the backend returns a handle rather than a result.
-    ///
-    /// <para><b>Named <c>Queued</c> rather than <c>Job</c>, because <c>Job</c> already means something else
-    /// here</b> — <c>Lyntai.Jobs</c> is the durable job queue an APPLICATION runs (<c>IJobStore</c>,
-    /// <c>IJobQueue</c>, <c>IJobHandler</c>, <c>IJobRunner</c>). This is a delivery mode of one backend
-    /// call, and the two compose rather than being the same thing: an app's job may submit a queued
-    /// generation and poll it later.</para></summary>
-    Queued = 2,
 }
 
-/// <summary>The content types this library routes over. Open by construction —
-/// <see cref="ProviderCapabilities.Produces"/> is a string list — so an adapter may declare one that is not
-/// here; these are the names the library itself uses.
+/// <summary>The content types a backend declares, in or out. Open by construction —
+/// <see cref="ProviderCapabilities.Accepts"/> and <see cref="ProviderCapabilities.Produces"/> are string lists —
+/// so an adapter may declare one that is not here.
 ///
-/// <para>Deliberately CONSTANTS rather than an enum, so a backend offering a medium nobody has modelled yet
-/// fits without a breaking contract change — the same reasoning as the free-form <c>Method</c>/<c>Version</c>
-/// values in <c>docs/DECISIONS.md</c> D20. The media half was a SECOND copy of this list in
-/// <c>Lyntai.Generation</c> until <b>D140</b>, with backends setting one in a request and the other in their
-/// capabilities, adjacent fields of the same record.</para></summary>
+/// <para>The library itself produces <see cref="Text"/>, <see cref="Vector"/> and <see cref="Score"/>.
+/// <see cref="Image"/>, <see cref="Video"/> and <see cref="Audio"/> name what a multimodal model takes IN
+/// (<see cref="TextAttachment"/>), or what an application's own <see cref="IProviderCall{TRequest,TResponse}"/>
+/// serves; no backend here generates them (<c>docs/DECISIONS.md</c> D422).</para>
+///
+/// <para>Deliberately CONSTANTS rather than an enum, so a kind nobody has modelled yet fits without a breaking
+/// contract change — the same reasoning as the free-form <c>Method</c>/<c>Version</c> values in
+/// <c>docs/DECISIONS.md</c> D20.</para></summary>
 public static class ProviderKinds
 {
     public const string Text = "text";
@@ -45,23 +39,14 @@ public static class ProviderKinds
     /// <summary>Speech, music or sound effects.</summary>
     public const string Audio = "audio";
 
-    /// <summary>A 3D asset (mesh/scene). ComfyUI declares it by default — its workflow decides what comes
-    /// out. <b>A mesh chains into <see cref="Image"/> only through a backend that RASTERIZES it</b>, such as a
-    /// ComfyUI graph with a render node that takes the mesh as an input; this library renders nothing itself.
-    /// A mesh backend's own <c>image/*</c> artifacts are usually UV texture atlases — a flattened skin, not a
-    /// view of the object — so chaining one through <c>MediaArtifact.ToInput</c> renders fine and is
-    /// wrong.</summary>
-    public const string Model3d = "3d";
-
     /// <summary>What a RERANKER produces: a relevance score for a (query, document) pair. Unbounded and
     /// comparable only WITHIN one call — a cross-encoder's logit is not a probability and two models do not
     /// share a scale, so a caller ranks by it and must never threshold on it across backends.</summary>
     public const string Score = "score";
 
-    /// <summary>What an EMBEDDER produces. It is a kind rather than an operation, and that is the whole
-    /// correction: a vector backend accepts text and produces vectors, exactly as an image backend accepts text
-    /// and produces an image. Treating it as its own operation made it the one member that had to be
-    /// explained away (<c>docs/DECISIONS.md</c> D130).</summary>
+    /// <summary>What an EMBEDDER produces. It is a kind rather than an operation: a vector backend accepts
+    /// text and produces vectors, as a chat backend accepts text and produces text
+    /// (<c>docs/DECISIONS.md</c> D130).</summary>
     public const string Vector = "vector";
 }
 
@@ -77,32 +62,28 @@ public static class ProviderKinds
 /// aggregator fronts hundreds behind one id and cannot enumerate them.</para>
 ///
 /// <para><b><see cref="Produces"/> is a LIST, and that is load-bearing.</b> It means one CALL returning
-/// several kinds at once — a workflow host serving image, video and 3d (<c>ComfyUiOptions</c> declares all
-/// three), a multimodal model emitting text and an image. It does NOT mean two endpoints behind one hostname:
+/// several kinds at once, as a multimodal model emitting text and an image does. It does NOT mean two endpoints
+/// behind one hostname:
 /// a chat model and an embedding model on one server are two registrations under two ids, each declaring its
 /// one kind, so a trace can say which backend answered (<c>docs/DECISIONS.md</c> D130/D133).</para></summary>
 public sealed record ProviderCapabilities
 {
     /// <summary>The content types this backend takes IN (<see cref="ProviderKinds"/>), matched
-    /// case-insensitively. A chat model and a vector backend both accept <c>text</c>; an image-to-video backend
-    /// accepts <c>text</c> and <c>image</c>.</summary>
+    /// case-insensitively. A chat model and a vector backend both accept <c>text</c>; a vision model accepts
+    /// <c>text</c> and <c>image</c>.</summary>
     public IReadOnlyList<string> Accepts { get; init; } = [];
 
     /// <summary>The content types this backend puts OUT. <b>This is the axis that separates the backend
-    /// classes</b>: text out is a chat model, <see cref="ProviderKinds.Image"/> out is a renderer,
-    /// <see cref="ProviderKinds.Vector"/> out is a vector backend. Empty serves nothing.</summary>
+    /// classes</b>: text out is a chat model, <see cref="ProviderKinds.Vector"/> out is a vector backend,
+    /// <see cref="ProviderKinds.Score"/> out is a reranker. Empty serves nothing.</summary>
     public IReadOnlyList<string> Produces { get; init; } = [];
 
-    /// <summary>How a result is DELIVERED — inline, streamed, or as a job. Not what it is; that is
+    /// <summary>How a result is DELIVERED — inline or streamed. Not what it is; that is
     /// <see cref="Produces"/>. Empty serves nothing.</summary>
     public IReadOnlyList<ProviderOperation> Operations { get; init; } = [];
 
     /// <summary>The models served, or EMPTY for "any" — see the type's remarks on the opposite default.</summary>
     public IReadOnlyList<string> Models { get; init; } = [];
-
-    /// <summary>Whether a request may carry input artifacts (an init image, a reference clip). A backend
-    /// that accepts the call and ignores them returns a plausible, wrong result.</summary>
-    public bool SupportsInputs { get; init; }
 
     /// <summary>Whether the backend sends tools to the model and surfaces its calls on
     /// <c>TextResponse.ToolCalls</c>. Coarse — provider-level, not per-model: a model that ignores tools just
@@ -125,20 +106,7 @@ public sealed record ProviderCapabilities
     /// A <c>TextRequest.RequireNativeSupport</c> call skips a backend that declares false.</summary>
     public bool SupportsStructuredOutput { get; init; }
 
-    /// <summary>The <see cref="MediaParameters"/> a media backend honours — what a <see cref="MediaRequest"/> may
-    /// name beyond its prompt. Empty honours none, and a request naming one is skipped by the router and refused by
-    /// the backend before any call: a backend that took the call and ignored a checkpoint would return a plausible,
-    /// wrong image. May be derived from the backend's configuration, since which a local engine honours depends on
-    /// the folders and routes its host set up.</summary>
-    public IReadOnlyList<string> Parameters { get; init; } = [];
-
-    /// <summary>The parameters <paramref name="request"/> names that this backend does not declare in
-    /// <see cref="Parameters"/>, in the order of <see cref="MediaParameters.All"/>; empty when the backend can be
-    /// handed the request.</summary>
-    public IReadOnlyList<string> Unhonourable(MediaRequest request) =>
-        [.. MediaParameters.Needed(request).Where(p => !Parameters.Contains(p, StringComparer.OrdinalIgnoreCase))];
-
-    /// <summary>Free-form declared limits — context window, maximum dimension, rate. Advisory: nothing here
+    /// <summary>Free-form declared limits — context window, rate. Advisory: nothing here
     /// enforces them, they are for a caller or an agent tool deciding what to ask for.</summary>
     public IReadOnlyDictionary<string, string> Limits { get; init; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -150,15 +118,13 @@ public sealed record ProviderCapabilities
     /// <param name="accepts">The content type going IN, when the caller needs to pin it. Null skips the
     /// check, which is right for the common text-in case.</param>
     /// <param name="model">The model asked for, or null for the backend's default.</param>
-    /// <param name="hasInputs">Whether the request carries input artifacts.</param>
     public bool Supports(
         string produces, ProviderOperation operation,
-        string? accepts = null, string? model = null, bool hasInputs = false)
+        string? accepts = null, string? model = null)
     {
         if (!Produces.Contains(produces, StringComparer.OrdinalIgnoreCase)) return false;
         if (!Operations.Contains(operation)) return false;
         if (accepts is { Length: > 0 } && !Accepts.Contains(accepts, StringComparer.OrdinalIgnoreCase)) return false;
-        if (hasInputs && !SupportsInputs) return false;
         if (model is { Length: > 0 } && Models.Count > 0 &&
             !Models.Contains(model, StringComparer.OrdinalIgnoreCase)) return false;
         return true;

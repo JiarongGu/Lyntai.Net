@@ -12,13 +12,12 @@ design spec §6 (amended 2026-07-17).
 
 ## Verdict taxonomy (`ProviderVerdict`)
 
-**`ProviderVerdict` is ONE enum for every domain, in `Lyntai.Inference`** (**D136**). Chat and media carried
+**`ProviderVerdict` is ONE enum for every kind of call, in `Lyntai.Inference`** (**D136**). Two domains once carried
 separate enums with the same members plus a translation layer between them, and a missing arm in that table
 reported a capability gap as a hard failure for a whole release. **What a verdict MEANS is shared; what a
 router DOES about it is not** — `RoutingPolicy` is the default table `TextRouter` and every
-`ProviderRouter<,>` start from (it surfaces `Unsupported`), and the media domain overrides it with
-`MediaRoutingPolicy`, which advances on it instead. **`RoutingPolicy` is NOT the text one** — it is the
-shared default, whatever router reads it.
+`ProviderRouter<,>` start from (it surfaces `Unsupported`), and a host changes it per verdict. **It is NOT the text
+one** — it is the shared default, whatever router reads it.
 
 One enum drives all router behavior. Classify through the **one** `ProviderVerdictClassifier` (typed HTTP
 status wins over text; text heuristics are deliberately conservative — "429" in a stack frame stays
@@ -104,11 +103,10 @@ Three properties of that split are load-bearing:
 
 - **It is keyed on the VERDICT, not on `FallbackAction.Advance`.** Keying on the action would also swallow
   `ContextWindowExceeded`, and "your prompt is too big" is a real, actionable answer that must still surface.
-- **Only ELIGIBILITY is decided there.** Which substantive failure wins is untouched and the two domains
-  differ on purpose: this router keeps the LAST (`last = reply` each time), `MediaRouter` keeps the FIRST
-  (`FirstFailures<T>.File`: `_substantive ??= failure`) — the first backend's error explains a media run better than the last one's.
+- **Only ELIGIBILITY is decided there.** Which substantive failure wins is untouched: this router keeps the LAST
+  (`last = reply` each time).
 - **It is ONE function** (**D136**) — `ProviderVerdict.IsBlameless()` in `ProviderVerdictExtensions`, called
-  by every router (`TextRouter`, `MediaRouter`, `ProviderRouter<,>`). A private copy per router is how a
+  by every router (`TextRouter`, `ProviderRouter<,>`). A private copy per router is how a
   duplicated taxonomy drifts.
 
 ## Routing recipes
@@ -128,8 +126,8 @@ Three properties of that split are load-bearing:
   spec `LYNTAI_DEFAULT_CANDIDATES` reads (split at the FIRST `:`). A bare `provider` takes the request's model,
   else the backend's own default — never the consumer's configured default, which belongs to the candidates the
   route replaces. The next call routes over it IN PLACE of its candidates, configured or passed explicitly,
-  provider and model together, and `GetCapabilitiesAsync` follows it. TEXT calls only: embeds, reranks and
-  media under the same consumer do not move (`"memory"` also names its embeds and reranks). The router's own
+  provider and model together, and `GetCapabilitiesAsync` follows it. TEXT calls only: embeds and reranks
+  under the same consumer do not move (`"memory"` also names them). The router's own
   text providers bound it: unknown or non-text entries are skipped with a warning, a route naming none is
   ignored, and a request model every entry pins away from warns — each on every call. Delete the key to go
   back; `LyntaiOptions.RouteKeyPrefix` moves the prefix. Keys that named a model alone are never read, and
@@ -197,9 +195,9 @@ resets, and once the window lapses a single further failure benches the host aga
 (`Func<DateTimeOffset>`), never `DateTime.Now`, so it's deterministically testable. All state access is under
 a lock. `MarkDead` benches immediately (RateLimited/AuthFailed); `RecordFailure` counts toward the threshold
 (Failed/Timeout). Keys are namespaced per domain — `TextRouter` keys bare (the historical format, which is
-why it must not change), `MediaRouter` behind `generation::`, and every factory-built `ProviderRouter<,>`
-behind its closed shape (`vector::`, `score::`, an app kind's own) — so a chat outage never benches a
-generation backend that shares its id, nor a failing reranker the embedder beside it (`AddOnnxProvider`
+why it must not change), and every factory-built `ProviderRouter<,>` behind its closed shape (`vector::`,
+`score::`, an app kind's own) — so a chat outage never benches an embedder that shares its id, nor a failing
+reranker the embedder beside it (`AddOnnxProvider`
 defaults both ids to `"onnx"`, so the unprefixed version of this claim was false and reachable).
 
 **The bench key is not necessarily the provider id.** Every router takes an optional
@@ -219,8 +217,10 @@ backend was asked again on the next recall. **Reach for it rather than `new Prov
 a container is available; the bare constructor is for a caller composing by hand.
 
 **Factory-built routers also carry the ONE WALLET** (**D163**): budget caps and the client-side rate
-limiter checked BEFORE the candidate loop (a refusal costs no backend call and benches no host), the
-response's reported usage recorded under the request's consumer. Only for a request the router can
+limiter checked BEFORE the candidate loop (a refusal costs no backend call and benches no host), and the
+usage every attempt reported, failed ones included, recorded once under the request's consumer when the call ends,
+a cancel or a throw included; the response
+keeps its own attempt's, since a generic router cannot rewrite it. Only for a request the router can
 ATTRIBUTE — `IConsumerTagged` on the request, `IProviderOutcome.Usage` on the response — and only when the
 host opted in via `AddUsageBudget()`/`AddRateLimit()`. The library's own traffic is stamped: memory embeds,
 semantic recall and scoring verification bill to `"memory"`, tool-selector embeds to `"agent"`.
@@ -229,8 +229,8 @@ Supply the delegate when **several configurations of one backend id are live at 
 polled store owns the configuration; tenants carry their own credentials and endpoints). Then the id is the
 wrong unit twice over: one tenant exhausting its quota benches every other tenant on that backend, and two
 consumers pointing at the *same* downed self-hosted host fail to share a bench that would have spared them
-both. `IProviderPool<T>.TryGetKey` is the intended source, and `ITextRouterFactory` / `IMediaRouterFactory`
-bind it for you on their pooled overloads — see `docs/DECISIONS.md` D30.
+both. `IProviderPool<T>.TryGetKey` is the intended source, and `ITextRouterFactory`
+binds it for you on its pooled overload — see `docs/DECISIONS.md` D30.
 
 Two properties to hold on to when touching this:
 
@@ -248,7 +248,7 @@ against one configuration — the case that matters is a locally-run engine wher
 for one CPU or GPU. Limits are declared per **slot** (capacity belongs to the backend kind) and enforced per
 **key** (the contended resource belongs to a configuration). It is applied by the router around its own
 attempt, never by wrapping a provider: a wrapper implementing only the base seam erases the optional
-capability interfaces the generation router type-tests (`pitfalls.md`).
+capability interfaces Core type-tests (`pitfalls.md`).
 
 **`CompleteAsync` is gated; `StreamAsync` is not, on purpose.** A stream holds its permit for the whole
 response, and paired with the no-fallback-after-the-first-token rule that means a consumer which simply stops
@@ -265,8 +265,8 @@ its gate forever.
 
 `UseShellExecute=false`; `ArgumentList` only (never a shell — prompts carry newlines/metacharacters);
 dynamic content (the prompt) travels via **stdin**, never argv; BOM-less UTF-8 on stdin, stdout, stderr;
-resolved-path cache (`where.exe`/`which`, prefer `.cmd`/`.exe`); `Kill(entireProcessTree:true)` on
-cancel/timeout. **Windows shim handling lives in `ResolveLauncher`, so every caller gets it** (completions,
+resolved-path cache (`where.exe`/`which`, prefer `.cmd`/`.exe`); the child and all it started ended on
+cancel/timeout (`ProcessTree`: a job object on Windows, **D424**). **Windows shim handling lives in `ResolveLauncher`, so every caller gets it** (completions,
 the agent session, the turn-free probe/update — they all funnel through the runner): a launcher CreateProcess
 can't exec is remapped — an EXTENSIONLESS npm/nvm shim to its spawnable sibling (`.cmd`/`.bat`/`.exe`/`.com`,
 then `.ps1`), a `.ps1` to the PowerShell host. Never add shim handling to a CALL SITE; the runner is the one
@@ -308,6 +308,21 @@ the call's one `lyntai.call` span (**D207**): every attempt span must nest under
 its scorers run — without it an LLM scorer's own call recurses through the traced client until the stack
 overflows; resolving its sinks on FIRST USE, never in the decorator factory — an LLM scorer needs the `ITextClient`
 that factory is building; and a catch around everything after the reply, late cancellation included.
+
+**A text call can end with no reply, and its spend must still reach the ledger** (**D350**). A layer that settles or records a
+call puts a `CallSpend` (internal) on the request it passes down, chained to the one already there, and reads it when no reply
+came; the router adds each attempt as it ends and clears it before a provider sees the request. **One per layer and call,
+never shared**: a layer above that asks twice would otherwise have its first call settled again with its second. In this
+library's providers, any await that can be cancelled after usage was read states that usage on the exception
+(`UsageOnThrow.State`), and a chunk the reader may stop at carries it. Settle with `SettleAsync` on an answer and
+`SettleUnansweredAsync` in the `finally`: a ledger's exception thrown while a cancel unwinds replaces the cancel.
+
+**A cached call has ONE route read, and the key and the reply must share it.** The cache reads the live route to make
+its key and hands that read down on the request (`KeyedRouting`, internal); the router routes over it and never reads
+again. A second read there stores one route's reply under another's key. What the router or client serves over
+anything the key does not name marks the call, and the cache does not store it. The router clears the hand-over
+before a provider sees the request, so a provider that routes again reads the route afresh. **A layer under the cache
+passes the request on with `with`**: one rebuilt from nothing drops the hand-over, and the router reads for itself.
 
 **Run-time text providers go through the DEFAULT router, not a factory router** (`UseTextProviderRegistry`,
 **D193**). The registry publishes an immutable snapshot per edit, and the default `TextRouter` reads it once per

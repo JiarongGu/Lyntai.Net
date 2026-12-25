@@ -16,10 +16,13 @@ internal static partial class DreamPlanner
         Prefer precision. Return JSON {"changes":[...]} only. Cite distinct passage numbers in evidence
         e.g. [{"source":1},{"source":2}]. Connect independent episodes (event and fix = one episode).
         An association needs no explanation. Omit reason unless the records give one.
-        rule: reusable conditional lesson in one sentence. Set promote true only for a durable general rule.
+        rule: reusable conditional lesson in one sentence, no wider than its sources. A request, approval or decision
+        for one occasion is no rule unless made standing or repeated on separate occasions: put it in a topic naming
+        who asked, for what and until when. Set promote true only for a durable general rule.
         topic: concise searchable summary with names and details. A connection may be a hunch. Cite the originals.
         merge: duplicate facts only. State each original's fact AND its stated why in the text or skip.
-        Keep speaker attribution, dates, plans vs completed actions. Never contradict a source.
+        Keep speaker attribution, dates, plans vs completed actions, reports and suggestions vs settled facts.
+        Never contradict a source.
         Name the speaker for each personal claim. Keep each person's habits separate even in a joint summary.
         Asking about another person's activity does not imply doing it. Keep offering possible connections.
         link: connect exactly two related originals directly. Include useful links even without a summary.
@@ -46,10 +49,14 @@ internal static partial class DreamPlanner
         Link contract: give each link a use, the concrete thing it lets an agent do, decide, check, avoid or find
         when either side comes up again. No use, no link. Skip pairs that only share a subject, a plan and its later
         completion with nothing learned, one incident told twice, or a later fact that only updates an earlier one.
+        The use is your suggestion, never a fact: rest it on what the two records say. A shared name, day or place does
+        not make two mentions one thing. If the use would need them to be one, suggest how to find out instead.
         Invented examples. Link [a parcel arrived broken when packed without corner guards] + [months later a framed
-        print cracked in the post], use "Before posting anything fragile, insist on corner guards; breakage repeated
-        without them." Link [a talk lost its room when the booking hold lapsed at noon] + [weeks later a workshop was
-        moved out at noon], use "Confirm room holds past noon; two events lost their rooms at that hour."
+        print, also without corner guards, cracked in the post], use "Before posting anything fragile, insist on corner
+        guards; breakage repeated without them." Link [a talk lost its room when the booking hold lapsed at noon] +
+        [weeks later a workshop's hold lapsed at noon and its room went], use "Confirm room holds past noon; two events
+        lost their rooms at that hour." Link [Sam left a key at the desk] + [Sam Ortiz booked the studio], use "Ask
+        whether it is the same Sam before handing over the key."
         No link: [a garden plan in March] + [the garden planted in April].
         """;
 
@@ -75,10 +82,11 @@ internal static partial class DreamPlanner
     {
         if (options is { WindowSize: <= 0 } or { MaxTokens: <= 0 } or { MaxPromptBytes: <= 0 } or { MaxCalls: <= 0 })
             throw new ArgumentOutOfRangeException(nameof(options));
-        if (options is { Recipe: var flags } && ((flags & ~DreamRecipe.Incremental) != 0 ||
+        if (options is { Recipe: var flags } && ((flags & ~(DreamRecipe.Incremental | DreamRecipe.BothEnds)) != 0 ||
             (flags.HasFlag(DreamRecipe.LinkedRows) && !flags.HasFlag(DreamRecipe.CompactRows)) ||
-            (flags.HasFlag(DreamRecipe.NearestOnly) && !flags.HasFlag(DreamRecipe.Increment))))
-            throw new ArgumentException("LinkedRows needs CompactRows and NearestOnly needs Increment.", nameof(options));
+            (flags.HasFlag(DreamRecipe.NearestOnly) && !flags.HasFlag(DreamRecipe.Increment)) ||
+            (flags.HasFlag(DreamRecipe.BothEnds) && !flags.HasFlag(DreamRecipe.NearestOnly))))
+            throw new ArgumentException("LinkedRows needs CompactRows, NearestOnly needs Increment and BothEnds needs NearestOnly.", nameof(options));
         if (options is { Check: var level } && (!Enum.IsDefined(level) || (options.DeleteOriginals && level == DreamCheck.Off)))
             throw new ArgumentException("A fold that deletes its originals needs a check.", nameof(options));
 
@@ -108,7 +116,10 @@ internal static partial class DreamPlanner
             merged.UnionWith(group.Select(s => s.Key));
         }
 
-        var deferred = new HashSet<string>();
+        // Exact merges need no model, so a pass without one leaves what is unread to the next that has one.
+        var deferred = options is null ? before.Unread.ToHashSet() : [];
+        var bothEnds = recipe.HasFlag(DreamRecipe.BothEnds);
+        var oldestNext = (bothEnds || options is null) && before.Active?.OldestNext == true;
         if (options is not null)
         {
             deferred.UnionWith(before.Active?.Deferred ?? []);
@@ -122,7 +133,7 @@ internal static partial class DreamPlanner
             if (recipe.HasFlag(DreamRecipe.LinkUse) && !options.DeleteOriginals) instruction += UseInstruction.TrimEnd();
             var schema = SchemaFor(recipe);
             var overhead = Encoding.UTF8.GetByteCount(instruction) + Encoding.UTF8.GetByteCount(schema);
-            await foreach (var (window, data, rebuild) in DreamWindows.Group(before, previous, options, index, overhead, ct, related))
+            await foreach (var (window, data, rebuild, newest) in DreamWindows.Group(before, previous, options, index, overhead, ct, related))
             {
                 ct.ThrowIfCancellationRequested();
                 if (calls.Count >= options.MaxCalls) break;
@@ -145,10 +156,13 @@ internal static partial class DreamPlanner
                     }
                     pending.Add(change);
                 }
-                var (verified, checkedAll) = await CheckAsync([.. pending.Where(NeedsCheck)], window, previous,
-                    clients, options, calls, ct);
+                var (verified, refused, checkedAll) = await CheckAsync([.. pending.Where(NeedsCheck)],
+                    [.. pending.Where(c => c.Kind == "link")], window, previous, clients, options, calls, ct);
                 // A window is read only once its call answered and every proposal it made was checked.
-                if (call.Status == DreamCallStatus.Readable && checkedAll) deferred.ExceptWith(window.Select(s => s.Key));
+                var read = call.Status == DreamCallStatus.Readable && checkedAll;
+                if (read) deferred.ExceptWith(window.Select(s => s.Key));
+                // An end cut short keeps its turn for the next dream, unless it had this dream's whole budget.
+                if (bothEnds && rebuild == null) oldestNext = read || indexOfCall == 0 ? newest : !newest;
                 foreach (var change in pending)
                 {
                     var check = verified.GetValueOrDefault(change);
@@ -158,7 +172,7 @@ internal static partial class DreamPlanner
                         Rebuilds = rebuild,
                         IntuitionAt = check?.Support.Any(ids => ids.Length == 0) == true ? proposedAt : null,
                     };
-                    if ((NeedsCheck(change) && check == null) ||
+                    if ((NeedsCheck(change) && check == null) || refused.Contains(change) ||
                         texts.Contains(change.Text) || texts.Contains(proposal.DisplayText) ||
                         (change.Kind == "merge" && change.Evidence.Any(e => merged.Contains(e.Key))) ||
                         (change.Revises != null && !revised.Add(change.Revises)))
@@ -190,6 +204,7 @@ internal static partial class DreamPlanner
         {
             SkippedSources = deferred.Count,
             Deferred = [.. deferred],
+            OldestNext = oldestNext,
             DeleteOriginals = options?.DeleteOriginals ?? false,
         };
     }
@@ -229,8 +244,9 @@ internal static partial class DreamPlanner
             if (!used.Contains(target) || !parents.Contains(window[target - 1].Key)) return null;
             revises = window[target - 1].Key;
         }
-        // The contract's use is what an agent reads first, so it travels in the link's own text.
-        var text = candidate is { Kind: "link", Use: { } use } ? $"{candidate.Text.Trim()} Use: {use.Trim()}" : candidate.Text;
+        // The contract's use is what an agent reads first, so it travels in the link's own text, under its author's name:
+        // the sources may themselves report what somebody suggested.
+        var text = candidate is { Kind: "link", Use: { } use } ? $"{candidate.Text.Trim()} {Suggestion} {use.Trim()}" : candidate.Text;
         return new(candidate.Kind, text, candidate.Reason?.Trim() ?? "", [.. evidence.DistinctBy(e => e.Key)])
         {
             Parents = parents.ToImmutable(), Revises = revises,

@@ -54,6 +54,7 @@ public sealed class MemoryNodeRow
     public long Revision { get; set; }
     public string? Recheck { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
+    public string? Occurrence { get; set; }
 
     /// <summary>Whether the seeding query actually matched this row — selected ONLY by the query paths that
     /// admit a row on GRADE alone. <b>NULLABLE on purpose</b>: every other query omits the column, leaving
@@ -96,6 +97,7 @@ public sealed class MemoryNodeRow
     {
         ValidFrom = ValidFrom, ValidTo = ValidTo, SupersededBy = SupersededBy, SupersededAt = SupersededAt,
         EndedReason = EndedReason, Revision = Revision, Recheck = Recheck, ConfirmedAt = ConfirmedAt,
+        Occurrence = Occurrence,
     };
 }
 
@@ -112,7 +114,6 @@ public sealed class MemoryEdgeRow
     public double EdgeOrdinalAge { get; set; }
     public double EdgeVolumeAge { get; set; }
     public DateTimeOffset? EdgeStrengthenedAt { get; set; }
-    public long EdgeKindDegree { get; set; }
 }
 
 /// <summary>One exported link — <see cref="MemoryGraphSql.ExportLinks"/>' row, projected by <see cref="ToLink"/>.

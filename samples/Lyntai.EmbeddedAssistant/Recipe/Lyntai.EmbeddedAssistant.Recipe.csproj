@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The part an application references. It needs Core alone: the store, the model and the container are the application's choices. -->
+  <!-- In a checkout of Lyntai it builds against the project beside it. Copied out, or with LyntaiVersion set, it builds against the package: set
+       LyntaiVersion to the version of your other Lyntai packages in a Directory.Build.props above it. Where your solution manages package versions
+       centrally, a PackageVersion for Lyntai.Core says it instead. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Lyntai.EmbeddedAssistant</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CodePage>65001</CodePage>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>   <!-- it runs in applications published trimmed -->
+    <LyntaiCoreProject>$(MSBuildThisFileDirectory)..\..\..\src\Lyntai.Core\Lyntai.Core.csproj</LyntaiCoreProject>
+    <LyntaiFromPackage Condition="'$(LyntaiVersion)' != '' Or !Exists('$(LyntaiCoreProject)')">true</LyntaiFromPackage>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(LyntaiFromPackage)' != 'true'">
+    <ProjectReference Include="$(LyntaiCoreProject)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LyntaiFromPackage)' == 'true'">
+    <PackageReference Include="Lyntai.Core" />
+    <PackageReference Update="Lyntai.Core" Version="$(LyntaiVersion)" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
+  </ItemGroup>
+
+  <!-- without a version NuGet takes the oldest Lyntai.Core there is, and says so in a warning -->
+  <Target Name="LyntaiVersionIsKnown" BeforeTargets="CollectPackageReferences;ResolvePackageAssets"
+          Condition="'$(LyntaiFromPackage)' == 'true' And '$(LyntaiVersion)' == '' And '$(ManagePackageVersionsCentrally)' != 'true'">
+    <Error Text="Set LyntaiVersion to the version of your other Lyntai packages, in a Directory.Build.props above $(MSBuildProjectName)." />
+  </Target>
+
+</Project>

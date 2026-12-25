@@ -10,17 +10,17 @@ namespace Lyntai.Inference;
 /// Behavior is driven by <see cref="RoutingPolicy"/> (<see cref="LyntaiOptions.Routing"/>): the
 /// defaults reproduce §6 exactly, so an untouched policy behaves as documented.</summary>
 /// <param name="providers">The registered backends. First registration wins on a duplicate id.</param>
-/// <param name="deadHosts">Cooldown bookkeeping — the same tracker the generation router uses. A chat key is
+/// <param name="deadHosts">Cooldown bookkeeping — the same tracker the other kinds' routers use. A chat key is
 /// the BARE provider/configuration identity (plus <c>::model</c> under
-/// <see cref="CooldownScope.ProviderAndModel"/>); generation prefixes its own keys <c>generation::</c>. One
-/// unprefixed namespace and one prefixed one cannot collide, so a chat outage never benches a media backend
+/// <see cref="CooldownScope.ProviderAndModel"/>); <see cref="ProviderRouter{TRequest,TResponse}"/> prefixes its
+/// own (<c>vector::</c>, <c>score::</c>), so a chat outage never benches an embedder
 /// sharing its id — and a host pre-benching a chat backend by hand must use the bare identity.</param>
 /// <param name="options">Platform options; <see cref="LyntaiOptions.Routing"/> supplies the fallback policy,
 /// retry budgets and cooldown granularity.</param>
 /// <param name="logger">Null = no logging.</param>
-/// <param name="modelRouting">Live per-consumer routes, read once per call and once per capability probe
-/// (<see cref="GetCapabilitiesAsync"/>); a consumer's route replaces the candidates the call was given. Null =
-/// the given candidates alone.</param>
+/// <param name="modelRouting">Live per-consumer routes, read once per call (by the response cache, for a call it
+/// keys) and once per capability probe (<see cref="GetCapabilitiesAsync"/>); a consumer's route replaces the
+/// candidates the call was given. Null = the given candidates alone.</param>
 /// <param name="configuration">Which CONFIGURATION a provider is running under, used to key dead-host
 /// cooldown and admission. Null (or a null return) = key cooldown on
 /// <see cref="Lyntai.Inference.IProviderIdentity.Id"/> and apply no admission — correct for a
@@ -97,13 +97,13 @@ public sealed class TextRouter(
                 reply =>
                 {
                     if (reply.Verdict.IsBlameless()) lastBlameless = reply; else last = reply;
-                    spent = TextUsage.Sum(spent, reply.Usage);
+                    spent = UsageMath.Sum(spent, reply.Usage);
                 },
                 Policy, deadHosts, key, (verdict, retry) => LogRetry("", provider, verdict, retry), ct)
                 .ConfigureAwait(false);
             // a reply's Usage is what was billed to reach it, so the attempts before it join the one that answers
             if (returned is not null)
-                return spent is null ? returned : returned with { Usage = TextUsage.Sum(spent, returned.Usage) };
+                return spent is null ? returned : returned with { Usage = UsageMath.Sum(spent, returned.Usage) };
         }
 
         // a real failure outranks a blameless one; with no real failure the blameless verdict is still the
@@ -124,14 +124,14 @@ public sealed class TextRouter(
         foreach (var (provider, effectiveModel, key) in LiveCandidates(routing, req, ProviderOperation.Stream, skipped))
         {
             WarnIfToolsUnsupported(provider, req, streaming: true);
-            var effective = req with { Model = effectiveModel };
+            var effective = req with { Model = effectiveModel, Keyed = null, Spend = null };
 
             // pre-content retry-then-advance: streaming can only retry BEFORE the first token (after
             // it, no fallback at all). Each pass is a fresh stream attempt on the same candidate.
             for (var retries = 1; ; retries++)
             {
                 var attempt = new StreamAttempt();
-                await foreach (var chunk in StreamOnceAsync(provider, effective, key, failures, attempt, ct)
+                await foreach (var chunk in StreamOnceAsync(provider, effective, key, failures, attempt, req.Spend, ct)
                                    .ConfigureAwait(false))
                     yield return chunk;
                 if (attempt.Done) yield break;
@@ -152,15 +152,18 @@ public sealed class TextRouter(
     /// <summary>ONE stream attempt at one candidate, under its own span: read the provider's chunks, apply
     /// the two streaming invariants, and leave <paramref name="attempt"/> saying what the caller should do
     /// next — <see cref="StreamAttempt.Done"/> when the router's own stream is over, otherwise
-    /// <see cref="StreamAttempt.RetryVerdict"/> for the retry-vs-advance decision.</summary>
+    /// <see cref="StreamAttempt.RetryVerdict"/> for the retry-vs-advance decision. However it ends, a cancel or an
+    /// abandoned stream included, what the attempt reported billing is added to <paramref name="spend"/>.</summary>
     private async IAsyncEnumerable<TextChunk> StreamOnceAsync(
         IModelProvider provider, TextRequest effective, string key, StreamFailures failures, StreamAttempt attempt,
-        [EnumeratorCancellation] CancellationToken ct)
+        CallSpend? spend, [EnumeratorCancellation] CancellationToken ct)
     {
+        // a caller already gone pays for no further attempt, as on the buffered door
+        ct.ThrowIfCancellationRequested();
+
         var activity = LyntaiDiagnostics.StartChat(provider.Id, effective.Model);
         var start = Stopwatch.GetTimestamp();
         ProviderVerdict outcome = ProviderVerdict.Ok;
-        TextUsage? usage = null;
         string? outcomeDetail = null;
         try
         {
@@ -169,8 +172,14 @@ public sealed class TextRouter(
             {
                 while (true)
                 {
-                    var chunk = await ReadNextAsync(enumerator, ct).ConfigureAwait(false);
+                    var chunk = await ReadNextAsync(enumerator, attempt, ct).ConfigureAwait(false);
                     if (chunk is null) break;
+
+                    // a figure stated before the end is the total so far: the next replaces it, a terminal that states
+                    // none ends on it, and the caller sees usage on the terminal alone
+                    attempt.Usage = chunk.Usage ?? attempt.Usage;
+                    var stated = chunk.Kind is TextChunkKind.Final or TextChunkKind.Error ? attempt.Usage : null;
+                    if (chunk.Usage != stated) chunk = chunk with { Usage = stated };
 
                     // Trust boundary: a Final with NO preceding content is the empty-reply trap in
                     // stream form (pitfalls: empty output must be fall-over-able, never a clean end) —
@@ -185,8 +194,6 @@ public sealed class TextRouter(
                         outcome = chunk.Verdict;
                         outcomeDetail = chunk.Detail;
                     }
-                    // the span records this attempt's own usage; the yielded terminal carries the call's sum
-                    if (chunk.Kind is TextChunkKind.Final or TextChunkKind.Error) usage = chunk.Usage;
 
                     if (chunk.Kind == TextChunkKind.Error && !attempt.Committed)
                     {
@@ -245,12 +252,15 @@ public sealed class TextRouter(
                 outcome = ProviderVerdict.Failed;
                 outcomeDetail = "empty stream (no chunks)";
                 failures.LastError = TextChunk.Error(ProviderVerdict.Failed, $"{provider.Id}: empty stream (no chunks)");
+                failures.Spent = UsageMath.Sum(failures.Spent, attempt.Usage);
                 _logger.LogWarning("router: {Provider} produced an empty stream (no chunks); treating as Failed", provider.Id);
             }
         }
         finally
         {
-            LyntaiDiagnostics.RecordOutcome(activity, provider.Id, effective.Model, outcome, usage,
+            // this attempt's own usage; the yielded terminal carries the call's sum
+            spend?.Add(attempt.Usage);
+            LyntaiDiagnostics.RecordOutcome(activity, provider.Id, effective.Model, outcome, attempt.Usage,
                 Stopwatch.GetElapsedTime(start).TotalSeconds, outcomeDetail);
             activity?.Dispose();
         }
@@ -261,15 +271,19 @@ public sealed class TextRouter(
     /// <see cref="OperationCanceledException"/> (<paramref name="ct"/> not cancelled — e.g. its internal
     /// timeout) becomes a fall-over-able Error chunk rather than an abort of the whole stream. Any
     /// mid-iteration throw is classified through the shared taxonomy (thrown 429→RateLimited,
-    /// provider-internal OCE→Timeout, …).</para></summary>
-    private static async ValueTask<TextChunk?> ReadNextAsync(IAsyncEnumerator<TextChunk> enumerator, CancellationToken ct)
+    /// provider-internal OCE→Timeout, …). What the provider stated it was billed before throwing goes to
+    /// <paramref name="attempt"/>.</para></summary>
+    private static async ValueTask<TextChunk?> ReadNextAsync(
+        IAsyncEnumerator<TextChunk> enumerator, StreamAttempt attempt, CancellationToken ct)
     {
         try
         {
             return await enumerator.MoveNextAsync().ConfigureAwait(false) ? enumerator.Current : null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex)
         {
+            attempt.Usage = UsageOnThrow.Take<TextUsage>(ex) ?? attempt.Usage;
+            if (ex is OperationCanceledException && ct.IsCancellationRequested) throw;
             // a transport torn down by the caller's cancel throws something other than the cancel
             ct.ThrowIfCancellationRequested();
             return TextChunk.Error(ProviderVerdictClassifier.FromThrown(ex), ex.Message);
@@ -291,7 +305,7 @@ public sealed class TextRouter(
         if (action == FallbackAction.CooldownAndAdvance) deadHosts.MarkDead(key);
         // PenalizeAndAdvance records ONE failure on advance (in the caller), not per retry
         attempt.RetryVerdict = error.Verdict;
-        failures.Spent = TextUsage.Sum(failures.Spent, error.Usage); // moved on from, and billed all the same
+        failures.Spent = UsageMath.Sum(failures.Spent, error.Usage); // moved on from, and billed all the same
         return true;
     }
 
@@ -317,7 +331,7 @@ public sealed class TextRouter(
 
         /// <summary>A terminal the router yields, its usage joined by what the attempts before it billed.</summary>
         public TextChunk Billed(TextChunk terminal) =>
-            Spent is null ? terminal : terminal with { Usage = TextUsage.Sum(Spent, terminal.Usage) };
+            Spent is null ? terminal : terminal with { Usage = UsageMath.Sum(Spent, terminal.Usage) };
 
         /// <summary>A real failure outranks a blameless one; only a candidate list that produced nothing at
         /// all falls through to the synthetic chunk, which <paramref name="skipped"/> words. Every attempt's
@@ -348,7 +362,7 @@ public sealed class TextRouter(
         /// candidate and why it was skipped.</summary>
         public (ProviderVerdict Verdict, string Detail) Outcome()
         {
-            if (_skipped.Count == 0) return (ProviderVerdict.Failed, "no live candidate (none given)");
+            if (_skipped.Count == 0) return (ProviderVerdict.Failed, "no live candidate (none given; name a registered backend in UseDefaultCandidates or LYNTAI_DEFAULT_CANDIDATES)");
             var reasons = string.Join("; ", _skipped.Select(s => $"{s.Candidate}: {s.Reason}"));
             if (_skipped.TrueForAll(s => s.Gap == Gap.NoText))
                 return (ProviderVerdict.Unsupported, $"no candidate serves text ({reasons})");
@@ -373,6 +387,9 @@ public sealed class TextRouter(
         /// <summary>What retry-vs-advance is decided on; <see cref="ProviderVerdict.Ok"/> means nothing
         /// failed pre-content.</summary>
         public ProviderVerdict RetryVerdict { get; set; } = ProviderVerdict.Ok;
+
+        /// <summary>The last figure the provider stated for this attempt; null while it has stated none.</summary>
+        public TextUsage? Usage { get; set; }
     }
 
     /// <inheritdoc/>
@@ -437,7 +454,7 @@ public sealed class TextRouter(
         // classified provider throw below all release it — a permit that escapes pins its gate forever.
         using var permit = await _bookkeeping.EnterAsync(provider, ct).ConfigureAwait(false);
 
-        var effective = req with { Model = effectiveModel };
+        var effective = req with { Model = effectiveModel, Keyed = null, Spend = null };
         using var activity = LyntaiDiagnostics.StartChat(provider.Id, effective.Model);
         var start = Stopwatch.GetTimestamp();
         TextResponse reply;
@@ -445,33 +462,48 @@ public sealed class TextRouter(
         {
             reply = await provider.CompleteAsync(effective, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw; // caller-initiated cancel is not a provider failure
-        }
         catch (Exception ex)
         {
-            // a provider torn down by the caller's cancel throws whatever its transport throws; that is the
-            // caller leaving, not the host failing, and must neither strike it nor start a fallback
-            ct.ThrowIfCancellationRequested();
+            var billed = UsageOnThrow.Take<TextUsage>(ex);
+            if (ct.IsCancellationRequested)
+            {
+                // a provider torn down by the caller's cancel throws whatever its transport throws; that is the
+                // caller leaving, not the host failing, and must neither strike it nor start a fallback
+                req.Spend?.Add(billed);
+                if (ex is OperationCanceledException) throw;
+                ct.ThrowIfCancellationRequested();
+            }
             // classify through the shared taxonomy (thrown 429→RateLimited, 401/403→AuthFailed,
             // OCE→Timeout, …) — a provider that THROWS must get the same fallback policy as one that
             // returns a verdict reply; hand-rolling Failed here would hammer a rate-limited host
             // instead of cooling it (see llm-and-router.md).
-            reply = new TextResponse("", ProviderVerdictClassifier.FromThrown(ex), Detail: $"{provider.Id}: {ex.Message}");
+            reply = new TextResponse("", ProviderVerdictClassifier.FromThrown(ex), billed, $"{provider.Id}: {ex.Message}");
         }
+        req.Spend?.Add(reply.Usage); // here, where nothing can end the call between the answer and its count
         LyntaiDiagnostics.RecordOutcome(activity, provider.Id, effective.Model, reply.Verdict, reply.Usage,
             Stopwatch.GetElapsedTime(start).TotalSeconds, reply.Detail);
         return reply;
     }
 
-    /// <summary>The candidates a call routes over: the consumer's live route when one is set, else
-    /// <paramref name="given"/>. Read once per call, and never silently wrong: a store that throws, and a route
-    /// naming no registered TEXT provider, each leave <paramref name="given"/> in force with a warning; a route
-    /// naming only SOME such entries is used without them, with a warning naming them — a typo in the primary
-    /// otherwise moves all traffic to the backup unseen. A request model the route can never serve warns too.</summary>
+    /// <summary>What a call routes over. A call the response cache keyed routes over the live route that key was made
+    /// from, never a later read, and is marked when it is served over anything else.</summary>
     private async Task<Routing> LiveRouteAsync(
         IReadOnlyList<ProviderCandidate> given, TextRequest req, CancellationToken ct)
+    {
+        var read = req.Keyed?.RouteFor(req.Consumer);
+        var routing = await ResolveRouteAsync(given, req, read, ct).ConfigureAwait(false);
+        if (req.Keyed is { } keyed && (routing.IsLiveRoute ? read is null : keyed.NamesRoute)) keyed.Depart();
+        return routing;
+    }
+
+    /// <summary>The candidates a call routes over: the consumer's live route when one is set, else
+    /// <paramref name="given"/>. <paramref name="read"/> is the route when it was already read. Never silently wrong:
+    /// a store that throws, and a route naming no registered TEXT provider, each leave <paramref name="given"/> in
+    /// force with a warning; a route naming only SOME such entries is used without them, with a warning naming them —
+    /// a typo in the primary otherwise moves all traffic to the backup unseen. A request model the route can never
+    /// serve warns too.</summary>
+    private async Task<Routing> ResolveRouteAsync(IReadOnlyList<ProviderCandidate> given, TextRequest req,
+        IReadOnlyList<ProviderCandidate>? read, CancellationToken ct)
     {
         var byId = _lookup();
         if (modelRouting is null) return new(given, false, byId);
@@ -479,7 +511,7 @@ public sealed class TextRouter(
         IReadOnlyList<ProviderCandidate> route;
         try
         {
-            route = await modelRouting.GetRouteAsync(consumer, ct).ConfigureAwait(false);
+            route = read ?? await modelRouting.GetRouteAsync(consumer, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

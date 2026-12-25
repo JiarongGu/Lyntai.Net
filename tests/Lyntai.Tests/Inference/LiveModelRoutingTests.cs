@@ -732,6 +732,100 @@ public class LiveModelRoutingTests
         Assert.Single(warnings);
     }
 
+    // ---- one read of the route per cached call: the key and the reply name the same route ------------------
+
+    [Theory]
+    [InlineData("a:m1", "a ")]
+    [InlineData("", "x ")]      // no route yet, so the given candidates serve
+    public async Task A_route_changed_while_a_cached_call_runs_moves_the_next_call_and_never_what_is_stored(
+        string before, string served)
+    {
+        var (sp, client, kv, cache) = FrontDoor();
+        using var _ = sp;
+        await kv.SetAsync("lyntai.route.memory", before);
+        cache.OnNextMiss = () => kv.SetAsync("lyntai.route.memory", "b:m2"); // keyed on `before`, not yet routed
+
+        var during = await client.CompleteAsync(Memory);
+        var moved = await client.CompleteAsync(Memory);
+        await kv.SetAsync("lyntai.route.memory", before);
+        var back = await client.CompleteAsync(Memory);
+
+        Assert.StartsWith(served, back.Text);   // the entry under the first route's key is that route's own reply
+        Assert.StartsWith(served, during.Text);
+        Assert.StartsWith("b ", moved.Text);
+    }
+
+    [Fact]
+    public async Task A_client_that_cannot_use_the_route_never_stores_its_own_candidates_reply_under_it()
+    {
+        // both clients read one cache and one route; only "wide" is pooled over the backend it names
+        var (sp, _, kv, _) = FrontDoor(b => b
+            .AddTextClient("narrow", c => c.UseProviders("a"))
+            .AddTextClient("wide", c => c.UseProviders("a", "b")));
+        using var _1 = sp;
+        var clients = sp.GetRequiredService<ITextClientFactory>();
+        await kv.SetAsync("lyntai.route.memory", "b:m2");
+
+        Assert.StartsWith("a ", (await clients.Get("narrow").CompleteAsync(Memory)).Text);
+        Assert.StartsWith("b ", (await clients.Get("wide").CompleteAsync(Memory)).Text);
+    }
+
+    [Fact]
+    public async Task A_layer_under_the_cache_that_changes_the_consumer_gets_that_consumers_route_and_stores_nothing_under_the_first()
+    {
+        var (sp, client, kv, _) = FrontDoor(b => b.AddFrontDoorDecorator(15, (_, inner) => new Retagging(inner, "other")));
+        using var _1 = sp;
+        await kv.SetAsync("lyntai.route.memory", "a:m1");
+        await kv.SetAsync("lyntai.route.other", "b:m2");
+        Assert.StartsWith("b ", (await client.CompleteAsync(Memory)).Text);
+
+        await kv.SetAsync("lyntai.route.other", "a:m1");
+
+        Assert.StartsWith("a ", (await client.CompleteAsync(Memory)).Text);
+    }
+
+    [Fact]
+    public async Task A_provider_that_routes_the_request_it_was_handed_reads_the_route_afresh()
+    {
+        InMemoryKeyValueStore? store = null;
+        ITextRouter? router = null;
+        var (sp, client, kv, _) = FrontDoor(b => b.AddBridgeProvider("relay", async (req, ct) =>
+        {
+            await store!.SetAsync("lyntai.route.memory", "b:m2", ct);
+            return await router!.CompleteAsync(Configured, req, ct);
+        }));
+        using var _1 = sp;
+        (store, router) = (kv, sp.GetRequiredService<ITextRouter>());
+        await kv.SetAsync("lyntai.route.memory", "relay");
+
+        Assert.StartsWith("b ", (await client.CompleteAsync(Memory)).Text); // not "relay" again, the outer call's route
+    }
+
+    /// <summary>The container's front door over x (the default), a and b, with the cache and live routing on.</summary>
+    private static (ServiceProvider Services, ITextClient Client, InMemoryKeyValueStore Kv, MissHookCache Cache) FrontDoor(
+        Action<LyntaiBuilder>? more = null)
+    {
+        var kv = new InMemoryKeyValueStore();
+        var cache = new MissHookCache();
+        var services = new ServiceCollection();
+        services.AddSingleton<IKeyValueStore>(kv);
+        services.AddSingleton<IResponseCache>(cache);
+        services.AddLyntai(b =>
+        {
+            foreach (var id in new[] { "x", "a", "b" }) b.AddProvider(_ => new FakeTextProvider(id));
+            b.UseDefaultCandidates("x").AddResponseCache().AddLiveModelRouting();
+            more?.Invoke(b);
+        });
+        var sp = services.BuildServiceProvider();
+        return (sp, sp.GetRequiredService<ITextClient>(), kv, cache);
+    }
+
+    private sealed class Retagging(ITextClient inner, string consumer) : DelegatingTextClient(inner)
+    {
+        public override Task<TextResponse> CompleteAsync(TextRequest req, CancellationToken ct = default) =>
+            Inner.CompleteAsync(req with { Consumer = consumer }, ct);
+    }
+
     // ---- helpers -----------------------------------------------------------------------------------------
 
     private static readonly IReadOnlyList<ProviderCandidate> Configured = [new("x")];

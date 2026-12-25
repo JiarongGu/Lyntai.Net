@@ -5,7 +5,7 @@ namespace Lyntai.Tests.Inference;
 public class ProviderKeyTests
 {
     private static ProviderKey Key(string url, string? apiKey, string? model = "dall-e-3") =>
-        ProviderKey.For("openai-images")
+        ProviderKey.For("openai")
             .With("baseUrl", url)
             .With("model", model)
             .WithSecret("apiKey", apiKey)
@@ -59,7 +59,7 @@ public class ProviderKeyTests
     [Fact]
     public void The_slot_is_carried_verbatim()
     {
-        Assert.Equal("openai-images", Key("https://api.example.invalid/v1", "sk-abc").Slot);
+        Assert.Equal("openai", Key("https://api.example.invalid/v1", "sk-abc").Slot);
     }
 
     // Name-and-length framing: without it, With("a","bc") and With("ab","c") would fold to the same bytes.
@@ -75,8 +75,8 @@ public class ProviderKeyTests
     [Fact]
     public void Different_slots_with_identical_values_differ()
     {
-        Assert.NotEqual(ProviderKey.For("a1111").With("baseUrl", "http://localhost:7860").Build(),
-                        ProviderKey.For("comfyui").With("baseUrl", "http://localhost:7860").Build());
+        Assert.NotEqual(ProviderKey.For("ollama").With("baseUrl", "http://localhost:7860").Build(),
+                        ProviderKey.For("llama-server").With("baseUrl", "http://localhost:7860").Build());
     }
 
     // The one place Lyntai.Inference compares a slot ORDINALLY: the pool guard, RetireSlot and admission all

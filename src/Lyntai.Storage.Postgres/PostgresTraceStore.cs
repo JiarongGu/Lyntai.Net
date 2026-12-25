@@ -8,7 +8,8 @@ public sealed class PostgresTraceStore(IDbConnectionFactory factory) : ITraceSto
 {
     public async Task SaveAsync(RunTrace trace, CancellationToken ct = default)
     {
-        var steps = TraceOrdinals.Stored(trace.Steps); // refuses an ordinal past 32 bits before any write
+        // Stored refuses an ordinal past 32 bits before any write
+        trace = Utf8Text.Scrub(trace with { Steps = TraceOrdinals.Stored(trace.Steps) });
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await using var tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
 
@@ -24,7 +25,7 @@ public sealed class PostgresTraceStore(IDbConnectionFactory factory) : ITraceSto
         await conn.ExecuteAsync(new CommandDefinition(TraceStoreSql.InsertTrace,
             new { trace.SessionId, trace.Mode, trace.StartedAt, trace.EndedAt, trace.TraceId },
             tx, cancellationToken: ct)).ConfigureAwait(false);
-        foreach (var s in steps)
+        foreach (var s in trace.Steps)
             await conn.ExecuteAsync(new CommandDefinition(TraceStoreSql.InsertStep,
                 new { trace.SessionId, seq = s.Sequence, s.OffsetMs, s.Kind, s.Label, s.InputTokens, s.OutputTokens, s.CostUsd, s.DurationMs, s.Detail },
                 tx, cancellationToken: ct)).ConfigureAwait(false);
@@ -34,6 +35,7 @@ public sealed class PostgresTraceStore(IDbConnectionFactory factory) : ITraceSto
 
     public async Task<RunTrace?> GetAsync(string sessionId, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         // one snapshot for both reads: a re-save between them would pair the old header with the new steps
         await using var tx = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);

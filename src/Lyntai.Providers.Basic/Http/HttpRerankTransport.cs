@@ -94,8 +94,9 @@ internal sealed class HttpRerankTransport(
 
         var scores = TryExtractScores(body, documents.Count);
         if (scores is null)
+            // an answer this cannot use was billed all the same, so the failure carries what it stated
             return ScoreResponse.Failure(
-                ProviderVerdict.Failed, $"{id}: malformed or incomplete rerank response");
+                ProviderVerdict.Failed, $"{id}: malformed or incomplete rerank response") with { Usage = HttpBody.PromptUsage(body) };
         if (plan is { Segmented: > 0 })
         {
             _logger.LogDebug("{Id}: segmented {Segmented} of {Count} documents into {Pieces} pieces",
@@ -103,26 +104,7 @@ internal sealed class HttpRerankTransport(
             scores = BestPiece(plan, scores);
         }
         _logger.LogDebug("{Id}: scored {Count} documents", id, scores.Length);
-        return ScoreResponse.Success(scores, usage: TryExtractUsage(body));
-    }
-
-    /// <summary>What the wire said the call spent: <c>usage.prompt_tokens</c>, which llama.cpp reports for a
-    /// rerank and which counts every piece sent — so the governed router bills it (D163) and a deployment timing
-    /// its calls can divide by it. Null where the wire says nothing, never a zero (D162).</summary>
-    private static ProviderUsage? TryExtractUsage(string body)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            return WireJson.Object(doc.RootElement, "usage") is { } usage
-                && WireJson.Int64(usage, "prompt_tokens") is { } tokens
-                    ? new ProviderUsage(tokens)
-                    : null;
-        }
-        catch (Exception ex) when (WireJson.IsShapeFault(ex))
-        {
-            return null;
-        }
+        return ScoreResponse.Success(scores, usage: HttpBody.PromptUsage(body));
     }
 
     /// <summary>A document is as relevant as its most relevant passage: the maximum over its pieces.</summary>

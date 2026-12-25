@@ -12,8 +12,8 @@ public sealed record JobOutcome
         Retry,
 
         /// <summary>Not finished, and nothing went wrong — come back and look again, WITHOUT spending an
-        /// attempt. For a handler that watches a long-running operation somewhere else (a hosted render, a
-        /// remote queue) rather than doing the work itself.
+        /// attempt. For a handler that watches a long-running operation somewhere else (a remote build, a
+        /// batch queue) rather than doing the work itself.
         /// <para>This is not <see cref="Retry"/>, and the difference is the whole reason it exists: a retry is
         /// a FAILED attempt worth repeating and is bounded by <c>MaxAttempts</c>, so expressing polling as a
         /// retry dead-letters a healthy operation after a handful of looks. Polling is bounded by the caller's

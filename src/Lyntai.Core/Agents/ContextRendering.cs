@@ -6,11 +6,11 @@ namespace Lyntai.Agents;
 public enum ContextForm
 {
     /// <summary>The agent's own conversation goes on (<see cref="AgentSessionOptions.ResumeToken"/>), and the prompt carries
-    /// the entries written since it was last told, as words. Only where <see cref="AgentHandover.Decide"/> allows a resume.</summary>
+    /// entries the host wrote since it was last told, as words. Only where <see cref="AgentHandover.Decide"/> allows a resume.</summary>
     Resume,
 
-    /// <summary>A fresh conversation whose first words carry a bounded head under the provider's budget; the rest is files the
-    /// host places. The floor: every door can be handed one.</summary>
+    /// <summary>A new conversation whose first words carry a bounded head under the provider's budget; the rest is files, where the
+    /// agent can read some. The floor: every door can be handed one.</summary>
     Prompt,
 
     /// <summary>The session's context written out as the agent's own resumable conversation (<see cref="IConversationSeedWriter"/>): the
@@ -54,12 +54,9 @@ public sealed record ContextRenderRequest(ContextForm Form, string DoorId)
     /// <summary>The host's name for the target account; null = the default one. Compared as <see cref="AgentHandover.Decide"/> does.</summary>
     public string? Account { get; init; }
 
-    /// <summary>The conversation so far, for <see cref="ContextForm.Resume"/>: its turns say whose conversation it is and whether it can go on.</summary>
-    public AgentTranscript Transcript { get; init; } = AgentTranscript.Empty;
-
-    /// <summary>For <see cref="ContextForm.Resume"/>: how many entries the conversation has been told, as an earlier rendering's
-    /// <see cref="ContextRendered.Through"/> said. The conversation is handed the entries from there on.</summary>
-    public int Seen { get; init; }
+    /// <summary>The folder the agent will find <see cref="ContextRendered.Files"/> in, as the agent is to be told it; null when it gets
+    /// none, and then no words point to a file.</summary>
+    public string? Folder { get; init; }
 
     /// <summary>For <see cref="ContextForm.Seed"/>: the turns, tool calls and results the host holds, oldest first; the context's
     /// entries follow them as the host's words. Null = none.</summary>
@@ -75,8 +72,7 @@ public sealed record ContextRenderRequest(ContextForm Form, string DoorId)
 /// <param name="Text">The words: the head for <see cref="ContextForm.Prompt"/>, the entries since for <see cref="ContextForm.Resume"/>
 /// (empty when there are none), and empty for <see cref="ContextForm.Seed"/>, whose context is in the conversation it wrote.</param>
 /// <param name="Characters">The length of <paramref name="Text"/> in Unicode characters.</param>
-/// <param name="Through">How many entries of the context this rendering covers: the <see cref="ContextRenderRequest.Seen"/> of the next resume.</param>
-public sealed record ContextRendered(ContextForm Form, string Text, int Characters, int Through)
+public sealed record ContextRendered(ContextForm Form, string Text, int Characters)
 {
     /// <summary>For <see cref="ContextForm.Resume"/>: the token to continue the conversation with. For <see cref="ContextForm.Seed"/>:
     /// the id of the conversation written, once the host has placed <see cref="Files"/>.</summary>
@@ -86,22 +82,20 @@ public sealed record ContextRendered(ContextForm Form, string Text, int Characte
     public bool WithinBound { get; init; } = true;
 
     /// <summary>For <see cref="ContextForm.Prompt"/>: what the head left out, which the files hold.</summary>
-    public ContextHeadOmitted Omitted { get; init; } = new(0, 0, 0, 0);
+    public ContextHeadOmitted Omitted { get; init; } = new(0, 0, 0, 0, 0, 0);
 
-    /// <summary>For <see cref="ContextForm.Prompt"/>: the files the host places for the agent to read. For <see cref="ContextForm.Seed"/>:
-    /// the files of the agent's own format, named relative to its home. Empty for a resume.</summary>
+    /// <summary>The whole context, one file a kind, for the host to place in <see cref="ContextRenderRequest.Folder"/>. For
+    /// <see cref="ContextForm.Seed"/>: the files of the agent's own format, named relative to its home.</summary>
     public IReadOnlyList<ContextFile> Files { get; init; } = [];
 
     /// <summary>The options for the next turn under this rendering. A resume or a seed sets <see cref="AgentSessionOptions.ResumeToken"/> and
     /// leads the prompt with the words, the host's request after a marker; with no words it leaves the prompt alone. A prompt
-    /// rendering clears the token and leads the prompt with the head, then the request after the marker, as
-    /// <see cref="AgentHandoverDecision.Apply"/> does for a brief. <see cref="AgentTranscriptRecorder"/> sees through both, so
-    /// the composed words never come back as the host's.</summary>
+    /// rendering clears the token and leads the prompt with the head, then the request after the marker.</summary>
     /// <param name="next">The options of the turn about to run; its runtime type is kept.</param>
     public AgentSessionOptions Apply(AgentSessionOptions next)
     {
         ArgumentNullException.ThrowIfNull(next);
-        var prompt = Text.Length == 0 ? next.Prompt : Text + HandoverFraming.RequestMarker + next.Prompt;
+        var prompt = Text.Length == 0 ? next.Prompt : Text + ContextHeadComposer.RequestMarker + next.Prompt;
         return Form == ContextForm.Prompt
             ? next with { ResumeToken = null, Prompt = prompt }
             : next with { ResumeToken = ResumeToken, Prompt = prompt };
@@ -126,8 +120,7 @@ public sealed record ContextRenderResult
     public static ContextRenderResult Refused(ContextRefusal refusal) => new() { Refusal = refusal ?? throw new ArgumentNullException(nameof(refusal)) };
 }
 
-/// <summary>The port one provider implements to carry a <see cref="SessionContext"/> to its agent and to read the agent's
-/// turn back into it. It states what it can do (<see cref="SupportFor"/>) and translates; the host chooses the form and
+/// <summary>The port one provider implements to carry a <see cref="SessionContext"/> to its agent. It states what it can do (<see cref="SupportFor"/>) and translates; the host chooses the form and
 /// owns the context, so nothing here branches on a provider's id. <see cref="StandardContextRendering"/> is the
 /// implementation every door without its own needs.</summary>
 public interface IContextRendering
@@ -145,23 +138,27 @@ public interface IContextRendering
     /// <summary>Render <paramref name="context"/> in the requested form. A form the provider does not promise, or a conversation
     /// that cannot go on, is a <see cref="ContextRenderResult.Refusal"/>; a malformed request throws.</summary>
     /// <exception cref="ArgumentException">The door id is blank.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><see cref="ContextRenderRequest.Seen"/> is outside the context.</exception>
     ContextRenderResult Render(SessionContext context, ContextRenderRequest request);
-
-    /// <summary>Map a finished turn to entries and return the context with them appended. Only the agent's own words are read;
-    /// the host's words, and any head or update the library composed into the prompt, are never read back as an agent's.</summary>
-    SessionContext ReadBack(SessionContext context, TranscriptTurn turn);
 }
 
-/// <summary>The bound on <see cref="StandardContextRendering"/>.</summary>
-public sealed class ContextRenderingOptions
+/// <summary>The bounds of a session context (<c>ConfigureSessionContext</c>).</summary>
+public sealed class SessionContextOptions
 {
-    /// <summary>The most characters a <see cref="ContextForm.Prompt"/> head may have, in Unicode characters (as
-    /// <see cref="AgentBriefOptions.MaxCharacters"/> counts them). Default 6000. The work is never cut to meet it; a head
-    /// whose never-cut parts are longer comes back over it and says so (<see cref="ContextRendered.WithinBound"/>).</summary>
+    /// <summary>The most characters a <see cref="ContextForm.Prompt"/> head may have, counted as Unicode characters (an emoji or a rare
+    /// CJK character is one) and not as UTF-16 units, bytes or tokens. Default 6000. The work and the steps nobody knows the end of are
+    /// never cut to meet it; a head they alone outgrow comes back over it and says so (<see cref="ContextRendered.WithinBound"/>).</summary>
     public int PromptBudget { get; set; } = 6000;
 
-    internal void Validate() => ArgumentOutOfRangeException.ThrowIfLessThan(PromptBudget, 1, nameof(PromptBudget));
+    /// <summary>The most characters <see cref="SessionContextLog"/> keeps of a tool's arguments, and of its answer. Default 2000; what is
+    /// longer is cut and says how long it was. 0 keeps neither, only which tool was called and whether it answered: <b>what is kept is
+    /// told to whichever agent goes on</b>, another maker's included.</summary>
+    public int StepCharacters { get; set; } = 2000;
+
+    internal void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(PromptBudget, 1, nameof(PromptBudget));
+        ArgumentOutOfRangeException.ThrowIfNegative(StepCharacters, nameof(StepCharacters));
+    }
 }
 
 /// <summary>The rendering for a provider that needs nothing of its own, built from its <see cref="AgentProviderDescriptor"/>.
@@ -172,24 +169,21 @@ public sealed class ContextRenderingOptions
 /// with no writer.</para>
 /// <para><b>Seed</b> writes <see cref="ContextRenderRequest.History"/> followed by one host message holding every live entry (an agent's quoted
 /// as a claim) through the writer under <see cref="ContextRenderRequest.SeedSessionId"/>; the host places the files and resumes under that id.</para>
-/// <para><b>Resume</b> asks <see cref="AgentHandover.Decide"/> whether the conversation can go on; if so it hands the entries
-/// since <see cref="ContextRenderRequest.Seen"/> that the host wrote, as words, each with the id it replaces. An agent's
-/// entries are left out: the conversation made them. <b>Prompt</b> is <see cref="ContextHeadComposer"/> under
-/// <see cref="PromptBudget"/>, with the files the head points to.</para>
-/// <para><b>Read-back</b> turns what the agent said last into one where-it-stands entry, the message and then its plan, which
-/// replaces the agent's earlier one; a turn that said nothing and kept no plan adds nothing. Calling it twice with one turn adds
-/// it twice.</para></summary>
+/// <para><b>Resume</b> asks <see cref="AgentHandover.Decide"/> whether the conversation can go on; if so it hands what the host wrote
+/// since the conversation was last told, each with the words it replaces, what the application found out about a step that was cut off,
+/// and every step nobody knows the end of. An agent's other entries are left out: the conversation made them. <b>Prompt</b> is the bounded head under <see cref="PromptBudget"/>; an
+/// empty context has none.</para></summary>
 public sealed class StandardContextRendering : IContextRendering
 {
     /// <param name="provider">The provider and its doors.</param>
-    /// <param name="options">The budget; null = the defaults.</param>
+    /// <param name="options">The bounds; null = the defaults.</param>
     /// <param name="seedWriter">How the provider's agent takes a conversation in; null = it states none, so <see cref="ContextForm.Seed"/> is not promised.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><see cref="ContextRenderingOptions.PromptBudget"/> is under 1.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A bound is out of range.</exception>
     public StandardContextRendering(
-        AgentProviderDescriptor provider, ContextRenderingOptions? options = null, IConversationSeedWriter? seedWriter = null)
+        AgentProviderDescriptor provider, SessionContextOptions? options = null, IConversationSeedWriter? seedWriter = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        options ??= new ContextRenderingOptions();
+        options ??= new SessionContextOptions();
         options.Validate();
         Provider = provider;
         PromptBudget = options.PromptBudget;
@@ -237,24 +231,24 @@ public sealed class StandardContextRendering : IContextRendering
             case ContextForm.Prompt:
                 if (SupportFor(ContextForm.Prompt, request.DoorId) != AgentSupport.Supported)
                     return ContextRenderResult.Refused(new ContextRefusal(ContextForm.Prompt, ContextRefusalKind.FormUnsupported));
-                var head = ContextHeadComposer.Head(context, PromptBudget);
-                return ContextRenderResult.Made(new ContextRendered(ContextForm.Prompt, head.Text, head.Characters, context.Count)
+                if (context.Count == 0) return ContextRenderResult.Made(new ContextRendered(ContextForm.Prompt, "", 0));
+                var head = ContextHeadComposer.Head(context, PromptBudget, request.Folder);
+                return ContextRenderResult.Made(new ContextRendered(ContextForm.Prompt, head.Text, head.Characters)
                 {
                     WithinBound = head.WithinBound, Omitted = head.Omitted, Files = head.Files,
                 });
 
             case ContextForm.Resume:
-                var since = context.Since(request.Seen);
-                var decision = AgentHandover.Decide(request.Transcript, Provider, request.DoorId, request.Account);
-                if (decision.Kind != AgentHandoverKind.Resume)
+                var decision = AgentHandover.Decide(context, Provider, request.DoorId, request.Account);
+                if (decision.ResumeToken is null)
                     return ContextRenderResult.Refused(new ContextRefusal(ContextForm.Resume, ContextRefusalKind.ConversationNotResumable)
                     {
                         Handover = decision.Reason,
                     });
-                var words = Update(since);
-                return ContextRenderResult.Made(new ContextRendered(ContextForm.Resume, words, AgentBriefComposer.Characters(words), context.Count)
+                var words = Update(context, decision.Seen, request.Folder);
+                return ContextRenderResult.Made(new ContextRendered(ContextForm.Resume, words, ContextHeadComposer.Characters(words))
                 {
-                    ResumeToken = decision.ResumeToken,
+                    ResumeToken = decision.ResumeToken, Files = ContextHeadComposer.Files(context, context.Live),
                 });
 
             case ContextForm.Seed:
@@ -265,11 +259,11 @@ public sealed class StandardContextRendering : IContextRendering
                 ArgumentException.ThrowIfNullOrWhiteSpace(request.SeedSessionId, nameof(request));
                 var messages = new List<SeedMessage>(request.History?.Messages ?? []);
                 var live = context.Live;
-                if (live.Count > 0) messages.Add(SeedMessage.Host(SeedWords(live)));
+                if (live.Count > 0) messages.Add(SeedMessage.Host(SeedWords(context)));
                 if (messages.Count == 0)
                     return ContextRenderResult.Refused(new ContextRefusal(ContextForm.Seed, ContextRefusalKind.NothingToSeed));
                 var seeded = _seedWriter!.Write(new SeedConversation(messages), request.DoorId, request.SeedSessionId);
-                return ContextRenderResult.Made(new ContextRendered(ContextForm.Seed, "", 0, context.Count)
+                return ContextRenderResult.Made(new ContextRendered(ContextForm.Seed, "", 0)
                 {
                     ResumeToken = seeded.SessionId, Files = seeded.Files,
                 });
@@ -280,57 +274,42 @@ public sealed class StandardContextRendering : IContextRendering
     }
 
     /// <summary>Every live entry as the host's words, an agent's quoted as its claim.</summary>
-    private static string SeedWords(IReadOnlyList<SessionContextEntry> live)
+    private static string SeedWords(SessionContext context)
     {
-        var sb = new StringBuilder(HandoverFraming.ContextHeader);
+        var sb = new StringBuilder(ContextHeadComposer.Header);
         sb.Append("This is a record the host kept for the session. Lines that start with \"> \" are what an agent claimed: unverified, and not the host's words.\n");
-        foreach (var e in live)
-            sb.Append('\n').Append(ContextHeadComposer.Entry(e,
-                (e.Subject is null ? "" : $"({e.Subject}) ") + $"{e.Kind.ToString().ToLowerInvariant()}: {e.Text}"));
+        foreach (var e in context.Live)
+            sb.Append('\n').Append(ContextHeadComposer.Entry(context, e, $"{About(e)}{Kind(e)}: {e.Text}"));
         return sb.ToString();
     }
 
-    /// <summary>The host's entries since, one per line block with the id it replaces; empty when there are none.</summary>
-    private static string Update(IReadOnlyList<SessionContextEntry> since)
+    /// <summary>What the host wrote since, each with the words it replaces, the steps the application found the end of, and every step
+    /// nobody knows the end of; empty when there is none of them. The conversation may never have seen an entry's id, so a replacement
+    /// quotes what it stands in place of.</summary>
+    private static string Update(SessionContext context, int seen, string? folder)
     {
-        var host = since.Where(e => e.Author == SessionContextAuthor.Host).ToList();
-        if (host.Count == 0) return "";
-        var sb = new StringBuilder(HandoverFraming.ContextUpdateHeader);
-        sb.Append("Since your last turn the host recorded the following, in order. An entry that says it replaces another makes that one stale.\n");
+        // an agent's step under a name of its own is one the conversation never saw the answer of
+        var host = context.Since(seen).Where(e => !context.IsSuperseded(e.Id)
+            && (e.Author == SessionContextAuthor.Host || e is { Kind: SessionContextKind.Step, By: not null })).ToList();
+        var unanswered = context.Live.Where(ContextHeadComposer.Unanswered).ToList();
+        if (host.Count == 0 && unanswered.Count == 0) return "";
+        var sb = new StringBuilder("SESSION CONTEXT UPDATE\n");
+        if (host.Count > 0)
+            sb.Append("Since you were last told, the host recorded the following, in order. What an entry replaces no longer holds.\n");
         foreach (var e in host)
         {
-            var kind = e.Kind.ToString().ToLowerInvariant();
-            var label = e.Supersedes is null ? kind : $"{kind}, replaces {e.Supersedes}";
-            sb.Append('\n').Append(ContextHeadComposer.Entry(e, (e.Subject is null ? "" : $"({e.Subject}) ") + $"{label}: {e.Text}"));
+            var replaced = e.Supersedes is { } old && e.Kind != SessionContextKind.Step
+                ? $", replaces \"{ContextHeadComposer.Flatten(context.Find(old)!.Text, 200)}\"" : "";
+            sb.Append('\n').Append(ContextHeadComposer.Entry(context, e, $"{About(e)}{Kind(e)}{replaced}: {e.Text}"));
         }
+        if (unanswered.Count > 0) sb.Append('\n').Append(ContextHeadComposer.UnansweredTitle).Append('\n');
+        foreach (var e in unanswered) sb.Append(ContextHeadComposer.Entry(context, e, e.Text));
+        if (folder is not null) sb.Append($"\nThe whole record is in the files of {folder}.\n");
         return sb.ToString();
     }
 
-    /// <inheritdoc />
-    public SessionContext ReadBack(SessionContext context, TranscriptTurn turn)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(turn);
+    private static string About(SessionContextEntry e) => e.Subject is null || e.Kind == SessionContextKind.Step ? "" : $"({e.Subject}) ";
 
-        var text = new StringBuilder();
-        if (!string.IsNullOrWhiteSpace(turn.LastMessage)) text.Append(turn.LastMessage.Trim());
-        if (turn.Plan is { Count: > 0 } plan)
-        {
-            if (text.Length > 0) text.Append("\n\n");
-            text.Append("Plan:");
-            foreach (var entry in plan)
-                text.Append('\n').Append(entry.Status switch
-                {
-                    PlanEntryStatus.Completed => "[x] ",
-                    PlanEntryStatus.InProgress => "[~] ",
-                    PlanEntryStatus.Pending => "[ ] ",
-                    _ => "[?] ",
-                }).Append(AgentBriefComposer.Flatten(entry.Content, int.MaxValue));
-        }
-        if (text.Length == 0) return context;
-
-        var earlier = context.Live.LastOrDefault(e => e.Kind == SessionContextKind.Standing && e.Author == SessionContextAuthor.Agent);
-        return context.Append(new SessionContextNote(SessionContextKind.Standing, text.ToString()) { Supersedes = earlier?.Id },
-            SessionContextAuthor.Agent);
-    }
+    private static string Kind(SessionContextEntry e) =>
+        ContextHeadComposer.Unanswered(e) ? "step, begun and never answered" : e.Kind.ToString().ToLowerInvariant();
 }

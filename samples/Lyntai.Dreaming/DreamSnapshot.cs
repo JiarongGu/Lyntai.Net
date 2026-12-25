@@ -35,15 +35,17 @@ public enum DreamCheck
 {
     /// <summary>Every claim is audited in detail, and a merge must keep every original it folds.</summary>
     Hard = 0,
-    /// <summary>Only a contradiction or a misattribution rejects. A summary may leave details out unless it deletes
-    /// the originals it folds. An unsupported statement becomes an intuition.</summary>
+    /// <summary>Only a contradiction or a misattribution rejects, a request for one occasion stated as a general rule
+    /// included. A summary may leave details out unless it deletes the originals it folds. An unsupported statement
+    /// becomes an intuition.</summary>
     Soft = 1,
     /// <summary>No separate check. Refused with DeleteOriginals.</summary>
     Off = 2,
 }
 
 /// <summary>Switches a host combines to measure a recipe variant against the <see cref="Incremental"/> default.
-/// A switch that would change nothing alone is refused: LinkedRows needs CompactRows, NearestOnly needs Increment.</summary>
+/// A switch that would change nothing alone is refused: LinkedRows needs CompactRows, NearestOnly needs Increment
+/// and BothEnds needs NearestOnly.</summary>
 [Flags]
 public enum DreamRecipe
 {
@@ -54,7 +56,8 @@ public enum DreamRecipe
     /// <summary>With CompactRows, a row lists the window rows already linked to it: graph links, the active
     /// generation's links and the host's own relations (DreamSourcePolicy.Related).</summary>
     LinkedRows = 2,
-    /// <summary>A link must state the use it enables for an agent, and the instruction carries invented examples.</summary>
+    /// <summary>A link must state the use it enables for an agent, shown as the dream's suggestion, and the instruction
+    /// carries invented examples. A check already being made for other proposals also judges the links it has room for.</summary>
     LinkUse = 4,
     /// <summary>Seed windows only with sources the active generation has not read, changed or deferred, oldest
     /// first; each still gathers its nearest neighbours and the dreams it touches. The rest keep the active generation.</summary>
@@ -65,6 +68,10 @@ public enum DreamRecipe
     /// <summary>The default: compact linked rows with the link contract, dreaming each increment beside its
     /// nearest neighbours, so a dream's cost follows what was added rather than the size of the memory.</summary>
     Incremental = CompactRows | LinkedRows | LinkUse | Increment | NearestOnly,
+    /// <summary>With NearestOnly, windows take turns between the two ends of what is unread: one takes the newest
+    /// sources, newest first, and the next begins with the oldest, as without this switch. The turn is kept with the
+    /// approved generation. Not in the default: add it to <see cref="Incremental"/> when a backlog hides recent sources.</summary>
+    BothEnds = 32,
 }
 
 public sealed record DreamSource(string Key, string Kind, string Text, DateTimeOffset CreatedAt, long? Revision,
@@ -106,9 +113,12 @@ public sealed record DreamGeneration(Guid Id, DateTimeOffset ProposedAt, Immutab
     ImmutableArray<DreamChange> Changes, ImmutableArray<DreamCall> Calls)
 {
     /// <summary>Sources a later dream still reads (Deferred): omitted from model windows because of size, insufficient
-    /// distinct evidence or call limits, or in a window whose call or check did not answer.</summary>
+    /// distinct evidence or call limits, in a window whose call or check did not answer, or unread by a pass without a
+    /// named client.</summary>
     public int SkippedSources { get; init; }
     public ImmutableArray<string> Deferred { get; init; } = [];
+    /// <summary>Under DreamRecipe.BothEnds, whether the next dream begins with the oldest unread source.</summary>
+    public bool OldestNext { get; init; }
     public bool DeleteOriginals { get; init; }
     public ImmutableArray<DreamChange> Retained { get; init; } = [];
     public ImmutableArray<DreamRebuild> Rebuilds { get; init; } = [];

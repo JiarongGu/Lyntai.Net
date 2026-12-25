@@ -37,6 +37,7 @@ export const RETIRED = [
   'Lyntai.Tools.Mcp.Hosting', //          folded into Lyntai.Tools.Mcp (D142)
   'Lyntai.Providers.Default', //          renamed to Lyntai.Providers.Basic (D144)
   'Lyntai.Storage.InMemory', //          folded into Lyntai.Storage.Basic (D173)
+  'Lyntai.Generation', //                retired with nothing in its place (D422)
 ];
 
 /**

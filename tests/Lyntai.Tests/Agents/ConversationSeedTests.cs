@@ -170,7 +170,6 @@ public class ConversationSeedTests
         var r = result.Rendered!;
         Assert.Equal(ContextForm.Seed, r.Form);
         Assert.Equal("seed-1", r.ResumeToken);
-        Assert.Equal(3, r.Through);
         Assert.Equal("", r.Text);
         Assert.Equal(["sessions/seed-1.jsonl"], r.Files.Select(f => f.Name));
 
@@ -243,24 +242,12 @@ public class ConversationSeedTests
     }
 
     [Fact]
-    public void A_seeded_conversation_the_agent_continues_is_read_back_as_the_agents_own()
+    public void A_seeded_conversation_the_agent_continues_goes_on_under_the_written_id()
     {
-        var rendering = Rendering(new JsonLinesWriter());
-        var context = Context();
-        var seeded = rendering.Render(context, Seed()).Rendered!;
-        var sent = seeded.Apply(new AgentSessionOptions { Prompt = "now ship it" });
+        var context = Context()
+            .Append(new(SessionContextKind.Work, "now ship it") { Conversation = new("claude-cli", "cli") { SessionId = "seed-1" } }, SessionContextAuthor.Host)
+            .Append(new(SessionContextKind.Standing, "Shipped.") { Conversation = new("claude-cli", "cli") { SessionId = "seed-1" } }, SessionContextAuthor.Agent);
 
-        var recorder = new AgentTranscriptRecorder();
-        recorder.BeginTurn(new AgentConversationSource("claude-cli", "cli"), sent);
-        recorder.Add(new SessionStarted("seed-1"));
-        recorder.Add(new TextDelta("Shipped."));
-        recorder.Add(new SessionEnded(ProviderVerdict.Ok, false, "success", "seed-1", null, null));
-        var transcript = recorder.Transcript;
-
-        // the next move can resume it: the seeded id is the conversation's own
-        Assert.Equal("seed-1", AgentHandover.Decide(transcript, Provider(), "cli").ResumeToken);
-        var after = rendering.ReadBack(context, transcript.Turns.Single());
-        Assert.Equal("Shipped.", after.Entries[^1].Text);
-        Assert.Equal(SessionContextAuthor.Agent, after.Entries[^1].Author);
+        Assert.Equal("seed-1", AgentHandover.Decide(context, Provider(), "cli").ResumeToken);
     }
 }

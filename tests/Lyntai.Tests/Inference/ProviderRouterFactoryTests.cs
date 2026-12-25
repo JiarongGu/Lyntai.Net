@@ -161,8 +161,7 @@ public class ProviderRouterFactoryTests
     {
         // Reachable in a default configuration: AddOnnxProvider defaults Id = "onnx", so an embedder and a
         // reranker keyed on the bare id would share one bench — a failing reranker silencing recalls. The
-        // factory scopes cooldown keys per closed shape ("vector::onnx" / "score::onnx"), the same rule
-        // MediaRouter applies with its "generation::" prefix.
+        // factory scopes cooldown keys per closed shape ("vector::onnx" / "score::onnx").
         var tracker = new DeadHostTracker(threshold: 1);
         var factory = new ProviderRouterFactory(tracker);
         var vector = new StubVectorProvider("onnx");
@@ -333,7 +332,28 @@ public class ProviderRouterFactoryTests
         Assert.Equal(1, totals.Calls);
     }
 
-    private sealed class UsageReportingVectorProvider(string id) : IVectorProvider
+    [Theory] // a backend that billed and failed is spend too, whether another one answers after it or none does
+    [InlineData(true, 11, 0.5)]
+    [InlineData(false, 4, 0.5)]
+    public async Task The_ledger_counts_every_attempt_behind_one_call_once(bool answered, long tokens, double cost)
+    {
+        var tracker = new Lyntai.Inference.Budgeting.InMemoryUsageTracker();
+        var factory = new ProviderRouterFactory(new DeadHostTracker(), options: new LyntaiOptions(), tracker: tracker);
+        var failing = new UsageReportingVectorProvider("bad",
+            VectorResponse.Failure(ProviderVerdict.Failed, "malformed") with { Usage = new ProviderUsage(4, CostUsd: 0.5) });
+        IModelProvider[] all = answered ? [failing, new UsageReportingVectorProvider("v")] : [failing];
+
+        var reply = await factory.For<VectorRequest, VectorResponse>(all, VectorResponse.Failure,
+                c => c.Supports(ProviderKinds.Vector, ProviderOperation.Complete, accepts: ProviderKinds.Text))
+            .CallAsync(new VectorRequest(["a"], Consumer: "memory"));
+
+        Assert.Equal(answered, reply.IsOk);
+        Assert.Equal(answered ? 7 : 4, reply.Usage!.InputTokens);   // the reply keeps its own attempt's figure
+        var totals = await tracker.TotalAsync("memory");
+        Assert.Equal((1L, tokens, cost), (totals.Calls, totals.InputTokens, totals.CostUsd));
+    }
+
+    private sealed class UsageReportingVectorProvider(string id, VectorResponse? answer = null) : IVectorProvider
     {
         public string Id { get; } = id;
         public bool IsAvailable => true;
@@ -345,7 +365,7 @@ public class ProviderRouterFactoryTests
         };
 
         public Task<VectorResponse> CallAsync(VectorRequest request, CancellationToken ct = default) =>
-            Task.FromResult(VectorResponse.Success([[1f]], usage: new ProviderUsage(7)));
+            Task.FromResult(answer ?? VectorResponse.Success([[1f]], usage: new ProviderUsage(7)));
     }
 
     [Fact]

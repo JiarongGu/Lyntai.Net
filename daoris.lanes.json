@@ -50,16 +50,6 @@
       ]
     },
     {
-      "id": "generation",
-      "title": "Generation",
-      "summary": "Media generation: its contracts in Core, the generation package, and their tests.",
-      "paths": [
-        "src/Lyntai.Core/Generation/**",
-        "src/Lyntai.Generation/**",
-        "tests/Lyntai.Tests/Generation/**"
-      ]
-    },
-    {
       "id": "platform",
       "title": "Platform",
       "summary": "The rest of Core: the composition root, options, jobs, agents, guards, secrets, prompts, cortex and diagnostics, the secrets and bundle packages, and their tests.",

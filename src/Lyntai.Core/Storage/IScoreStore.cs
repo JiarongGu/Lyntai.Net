@@ -2,7 +2,8 @@ using Lyntai.Cortex;
 
 namespace Lyntai.Storage;
 
-/// <summary>Persisted scorer results, grouped by session.</summary>
+/// <summary>Persisted scorer results, grouped by session. A lone surrogate or a U+0000 in a result's text is stored as
+/// U+FFFD, and a session id given with one finds the results stored from it.</summary>
 public interface IScoreStore
 {
     /// <summary>Persist a session's scores — an UPSERT on <c>(session_id, scorer_id)</c>: re-scoring a

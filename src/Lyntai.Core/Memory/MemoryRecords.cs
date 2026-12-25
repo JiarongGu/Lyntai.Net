@@ -86,6 +86,15 @@ public sealed record MemoryWrite(
     /// fact never overwrites what the host recorded on it. An engine that refreshes nothing by content ignores it.</summary>
     public bool KeepStoredMetadata { get; init; }
 
+    /// <summary>Which happening this is, when the same words are true more than once: the message, the diary line, the visit — the
+    /// caller's own key, opaque to the library and never matched or ranked. <see cref="Content"/> stays exactly what was said.
+    /// <para>Null is the ordinary entry: repeating its content refreshes it. Stated, the entry is one of its own beside every other
+    /// in those words, with its own metadata, valid time, re-check, links and end, and repeating content AND occurrence refreshes
+    /// that one alone; so a retry repeats the key, and a new happening takes a new one.</para>
+    /// <para>Not blank, and at most <see cref="MemoryLimits.MaxOccurrenceChars"/> characters. An engine that keeps one entry per text
+    /// THROWS <see cref="NotSupportedException"/> on a write that states one (<see cref="IOccurrenceMemory"/>).</para></summary>
+    public string? Occurrence { get; init; }
+
     /// <summary>Whether this write states valid time at all — what an engine that cannot hold it refuses.</summary>
     public bool StatesValidity => ValidFrom is not null || ValidTo is not null || Supersedes is { Count: > 0 };
 }
@@ -270,6 +279,10 @@ public sealed record MemoryItem(
     /// <summary>When a host last recorded that its check held, or null when none has.</summary>
     public DateTimeOffset? ConfirmedAt { get; init; }
 
+    /// <summary>Which happening this entry is (<see cref="MemoryWrite.Occurrence"/>), or null for the ordinary entry in its words
+    /// and for an engine that keeps one entry per text.</summary>
+    public string? Occurrence { get; init; }
+
     /// <summary>How a traversal reached this entry, or null for a direct hit — so a caller tells an answer from an
     /// association by one test. An engine that walks no edges leaves it null on every item.</summary>
     public MemoryReach? Reach { get; init; }
@@ -283,6 +296,9 @@ public static class MemoryLimits
 
     /// <summary>The longest operation key (<see cref="MemoryWrite.OperationKey"/>), in characters.</summary>
     public const int MaxOperationKeyChars = 200;
+
+    /// <summary>The longest <see cref="MemoryWrite.Occurrence"/>, in characters.</summary>
+    public const int MaxOccurrenceChars = 200;
 
     /// <summary>The default <see cref="MemoryQuery.SpanChars"/>: a few sentences, about 100 tokens.</summary>
     public const int DefaultSpanChars = 400;

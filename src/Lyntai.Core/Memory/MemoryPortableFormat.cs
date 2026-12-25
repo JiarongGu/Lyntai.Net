@@ -26,6 +26,10 @@ internal static class MemoryPortableFormat
     /// as it did, and every other record kind stays at version 1.</summary>
     public const int TemporalVersion = 2;
 
+    /// <summary>The version of a <see cref="Graph"/> line that names its occurrence, valid time or not. An older reader refuses it
+    /// rather than fold two happenings in the same words into one.</summary>
+    public const int OccurrenceVersion = 3;
+
     public const string Curated = "curated";
 
     /// <summary>A graph entry WITH its decay state; its <c>id</c> is the source's, read only to resolve links.</summary>
@@ -76,9 +80,9 @@ internal static class MemoryPortableFormat
                 throw Refuse(number, "carries no format version (\"v\")");
             var record = String(body, "record");
             var graphLine = record == Graph;
-            if (version != Version && !(graphLine && version == TemporalVersion))
+            if (version != Version && !(graphLine && version is TemporalVersion or OccurrenceVersion))
                 throw Refuse(number, $"was written in format version {version}; this reader understands "
-                    + (graphLine ? $"versions {Version} and {TemporalVersion}"
+                    + (graphLine ? $"versions {Version} to {OccurrenceVersion}"
                         : $"version {Version}{(record is null ? "" : $" for a '{record}' record")}"));
             if (record is null) throw Refuse(number, "names no \"record\"");
             lines.Add(new MemoryPortableLine(number, record, String(body, "engine"), body, text));

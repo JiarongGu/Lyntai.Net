@@ -22,6 +22,33 @@ public static class ScoreStoreContract
         Assert.Equal(0.3, results.Single(x => x.ScorerId == "b").Score); // b untouched
     }
 
+    /// <summary>A score's text is stored as every store stores text (D262, D359): a lone surrogate and a NUL become
+    /// U+FFFD, a judge's reason included, and a session or scorer written with one is found and replaced by the same
+    /// id.</summary>
+    [Unscoped("fixed session ids")]
+    public static async Task Text_no_backend_can_spell_is_stored_as_U_FFFD(IScoreStore store)
+    {
+        await store.SaveAsync("nul\0", [new ScoredResult("id\0", "name \0", "group \0", true, 0.1, "cut \uD83D")]);
+        await store.SaveAsync("nul\0", [new ScoredResult("id\0", "name \0", "group \0", true, 0.2, "cut \uD83D")]);
+
+        Assert.Equal([new ScoredResult("id\uFFFD", "name \uFFFD", "group \uFFFD", true, 0.2, "cut \uFFFD")],
+            await store.GetAsync("nul\0"));
+        Assert.Equal([new ScoreExportEntry("nul\uFFFD", "id\uFFFD", 0.2)], await store.ExportAsync());
+    }
+
+    /// <summary>"Byte-ordinally" is the UTF-8 bytes (D263): U+FF5A sorts before U+1F600, which UTF-16 units put the
+    /// other way round — for the sessions, the scorers and the greatest scorer name alike.</summary>
+    [Unscoped("reads the whole table")]
+    public static async Task Order_is_by_UTF_8_bytes(IScoreStore store)
+    {
+        const string low = "\uFF5A", high = "\U0001F600";
+        await store.SaveAsync(high, [new ScoredResult(high, low, "g", false, 0.1), new ScoredResult(low, low, "g", false, 0.1)]);
+        await store.SaveAsync(low, [new ScoredResult(low, high, "g", false, 0.1)]);
+
+        Assert.Equal([(low, low), (high, low), (high, high)], (await store.ExportAsync()).Select(r => (r.SessionId, r.ScorerId)));
+        Assert.Equal([(low, high), (high, low)], (await store.AggregateAsync()).Select(a => (a.ScorerId, a.ScorerName)));
+    }
+
     /// <summary>Two batches of one session naming the same scorers in OPPOSITE order, released together, round
     /// after round: each completes. A database that locks the rows in arrival order deadlocks one of them.</summary>
     [Unscoped("fixed session ids")]

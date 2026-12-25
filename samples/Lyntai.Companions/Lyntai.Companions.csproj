@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- samples/ is outside src/, so src/Directory.Build.props does not apply — set the shared bits here. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CodePage>65001</CodePage>
+    <IsPackable>false</IsPackable>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Recipe/ is a project of its own, referenced below: without this its sources and its obj/ would compile in here too -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Recipe\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- the recipe brings Core; SQLite is this demo's store -->
+  <ItemGroup>
+    <ProjectReference Include="Recipe\Lyntai.Companions.Recipe.csproj" />
+    <ProjectReference Include="..\..\src\Lyntai.Storage.Sqlite\Lyntai.Storage.Sqlite.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

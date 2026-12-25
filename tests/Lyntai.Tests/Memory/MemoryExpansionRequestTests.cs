@@ -71,12 +71,36 @@ public class MemoryExpansionRequestTests
         var expansion = new MemoryExpansion(new MemoryRef("rec", "7"))
         {
             Hops = 2, CharBudget = 99, Detail = MemoryDetail.Matching, Validity = MemoryValidityReading.History,
-            TaskKey = "t", Lens = "wander", Chosen = false,
+            TaskKey = "t", Lens = "wander", IncludedKinds = ["left-open-by"], Chosen = false,
         };
 
         await blend.ExpandAsync(expansion);
 
         Assert.Equal(expansion, Assert.Single(recording.Seen));
+    }
+
+    /// <summary>An expansion reports one link to each neighbour, the strongest, so what an entry was DECLARED to come from is asked
+    /// for by its kind.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(MemoryLenses.Wander)]
+    public async Task Naming_the_kinds_follows_those_alone_whatever_the_lens_weighs(string? lens)
+    {
+        var engine = Engine();
+        var letter = (await engine.RememberAsync(new MemoryWrite("t", "s", "posted a letter"))).Reference;
+        var walk = (await engine.RememberAsync(new MemoryWrite("t", "s", "a walk"))).Reference;
+        var waiting = (await engine.RememberAsync(new MemoryWrite("t", "s", "waiting for a reply") { Links = [new(letter, "left-open-by")] })).Reference;
+        await engine.LinkAsync(waiting, letter, "same-week", weight: 50);
+        await engine.LinkAsync(waiting, walk, "same-week");
+
+        async Task<List<(MemoryRef, string)>> Reached(params string[]? kinds) =>
+            [.. (await engine.ExpandAsync(new MemoryExpansion(waiting) { Lens = lens, IncludedKinds = kinds, Chosen = false })).Items.Skip(1)
+                .Select(i => (i.Reference, i.Reach!.Kind))];
+
+        Assert.Equal([(letter, "left-open-by")], await Reached("left-open-by"));
+        Assert.Equal([(letter, "same-week"), (walk, "same-week")], await Reached("same-week"));
+        Assert.Empty(await Reached([]));
+        Assert.Equal(2, (await Reached(null)).Count);
     }
 
     /// <summary>An expandable engine that implements only the record form and keeps what it was asked.</summary>

@@ -6,7 +6,7 @@ namespace Lyntai.Tests.Inference;
 
 public class ProviderAdmissionTests
 {
-    private static ProviderKey Key(string value, string slot = "local-diffusion") =>
+    private static ProviderKey Key(string value, string slot = "local-engine") =>
         ProviderKey.For(slot).With("v", value).Build();
 
     [Fact]
@@ -30,7 +30,7 @@ public class ProviderAdmissionTests
     public async Task A_slot_limit_bounds_concurrent_entries_for_that_configuration()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
 
         var first = await admission.EnterAsync(Key("a"));
@@ -47,7 +47,7 @@ public class ProviderAdmissionTests
     public async Task Different_configurations_of_one_backend_do_not_block_each_other()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
 
         var tenantA = await admission.EnterAsync(Key("tenant-a"));
@@ -75,7 +75,7 @@ public class ProviderAdmissionTests
     public async Task Releasing_twice_is_harmless()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
 
         var handle = await admission.EnterAsync(Key("a"));
@@ -95,7 +95,7 @@ public class ProviderAdmissionTests
     public async Task A_waiting_caller_observes_cancellation()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
         using var cts = new CancellationTokenSource();
 
@@ -115,7 +115,7 @@ public class ProviderAdmissionTests
     public async Task A_gate_is_removed_once_its_last_holder_disposes()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
 
         var handle = await admission.EnterAsync(Key("a"));
@@ -132,7 +132,7 @@ public class ProviderAdmissionTests
     public async Task A_cancelled_waiter_does_not_pin_a_gate()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
         using var cts = new CancellationTokenSource();
 
@@ -150,7 +150,7 @@ public class ProviderAdmissionTests
     public async Task Concurrent_callers_on_one_key_share_one_gate()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["local-diffusion"] = 1;
+        options.BySlot["local-engine"] = 1;
         var admission = new ProviderAdmission(options);
 
         var first = await admission.EnterAsync(Key("a"));

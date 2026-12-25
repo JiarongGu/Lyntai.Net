@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace Lyntai.Inference;
 
 /// <summary>Builds a <see cref="ProviderRouter{TRequest,TResponse}"/> over a provider set the CALLER
-/// chooses — the generic counterpart of <see cref="ITextRouterFactory"/> and
-/// <see cref="IMediaRouterFactory"/>, for the kinds that have no named router of their own: vector, score,
+/// chooses — the generic counterpart of <see cref="ITextRouterFactory"/>, for the kinds that have no named
+/// router of their own: vector, score,
 /// and whatever an application closes <see cref="IProviderCall{TRequest,TResponse}"/> over.
 ///
 /// <para><b>Building a router per call is cheap; what must NOT be rebuilt is the BOOKKEEPING.</b> The
@@ -47,7 +47,7 @@ public interface IProviderRouterFactory
 ///
 /// <para>Every dependency but the tracker is optional, so this composes in a container that registered
 /// none of them and in a test that wants bare routing.</para></summary>
-/// <param name="deadHosts">The ONE tracker. Shared with the text and media routers on purpose — every
+/// <param name="deadHosts">The ONE tracker. Shared with the text router on purpose — every
 /// router this builds scopes its keys per closed shape (<c>vector::</c>, <c>score::</c>, …), so a chat
 /// outage never benches a vector backend that happens to share an id, nor a reranker an embedder.</param>
 /// <param name="pool">Used only to attribute cooldown and admission to a CONFIGURATION. Null keys on the

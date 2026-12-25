@@ -6,7 +6,7 @@ using Lyntai.Benchmarks;
 // per operation, which is all BenchmarkSwitcher can report — so it is its own command, not a [Benchmark].
 // `node devtools/dev.mjs bench` never passes --sweep, so the BenchmarkSwitcher path below is unchanged.
 if (args.Contains("--sweep"))
-    return await MemoryPolicySweep.RunAsync();
+    return await MemoryPolicySweep.RunAsync(args);
 
 // `node devtools/dev.mjs memory-bounded` → --bounded. Does limiting the compounding beat removing growth?
 // The question the other studies converge on, and the one that decides a shipped default.
@@ -54,23 +54,10 @@ if (args.Contains("--annotation-drift"))
 if (args.Contains("--annotation"))
     return await MemoryAnnotationSweep.RunAsync();
 
-// `node devtools/dev.mjs memory-consolidation` → --consolidation. Does an OFFLINE pass over the stored graph
-// find same-entity links the write path missed? Measured against the write path's OWN similarity edges,
-// because an offline cosine pass is that detector without its cap. See MemoryConsolidationSweep.
-if (args.Contains("--consolidation"))
-    return await MemoryConsolidationSweep.RunAsync();
-
-// `node devtools/dev.mjs memory-affect` → --affect. Does a turn's emotional AROUSAL predict whether LoCoMo
-// later asks about it? The PREDICTOR half of affect-as-a-memory-axis; memory-importance already priced what a
-// perfect importance signal does once acted on. See MemoryAffectSweep.
-if (args.Contains("--affect"))
-    return await MemoryAffectSweep.RunAsync();
-
-// `node devtools/dev.mjs storage-scan` → --storage-scan. Can a file-per-record store answer substring
-// recall by SCANNING its files, or must it keep an in-process index? Model-free; `--large` adds 100,000.
-// See FileSystemScanSweep. `--writes` times a recall's write-back on the file graph store instead (D174).
-if (args.Contains("--storage-scan"))
-    return args.Contains("--writes") ? FileSystemWriteSweep.Run(args) : FileSystemScanSweep.Run(args);
+// `node devtools/dev.mjs storage-writes` → --storage-writes. What one recall's write-back costs the shipped file
+// graph store, against the layout it rejected (D174). Model-free. See FileSystemWriteSweep.
+if (args.Contains("--storage-writes"))
+    return FileSystemWriteSweep.Run();
 
 // `node devtools/dev.mjs memory-verification` → --verification. The only mechanism aimed at PollutionRate,
 // and the only 3.0 seam with no sweep until 2026-08-15. Every other recall-quality figure this repository
@@ -82,8 +69,9 @@ if (args.Contains("--verification"))
 // `node devtools/dev.mjs memory-fan` → --fan. ACT-R's fan effect as a fused RRF signal. Nothing consulted
 // GraphNode.Degree before 2026-08-15, so a hub spread exactly as much as a leaf; this measures whether
 // penalising it helps, because a ranking default moves on a measurement and never on an argument (D49/D54).
+// `--subjects` asks the same of a graph whose edges are shared subjects and not co-recall (D62).
 if (args.Contains("--fan"))
-    return await MemoryFanSweep.RunAsync();
+    return await MemoryFanSweep.RunAsync(args.Contains("--subjects"));
 
 // `node devtools/dev.mjs memory-enrichment` → --enrichment. WHY registering a vector backend costs recall
 // quality: the two WRITE-TIME mechanisms (similarity linking, novelty→salience) varied independently, which
@@ -124,8 +112,8 @@ if (args.Contains("--end-proposal"))
     return await MemoryLongMemEvalBench.RunEndProposalAsync(args);
 
 // `node devtools/dev.mjs memory-density` → --density. Whether a CORRECTION and a RECURRENCE separate on
-// SalienceContext.SimilarCount at all. This is the cheapest possible refutation of the gist tier: if they
-// do not separate here, on authored fixtures with a real vector backend, nothing downstream can work.
+// SalienceContext.SimilarCount, which ships, with a REAL vector backend: the unit tests place their vectors by
+// hand and cannot say. `--languages` runs all five fixture sets; without it the verdict is withheld.
 if (args.Contains("--density"))
     return await MemoryDensitySweep.RunAsync(args.Contains("--languages"));
 
@@ -182,11 +170,21 @@ if (args.Contains("--affordance"))
 if (args.Contains("--corpus"))
     return await MemoryCorpusBench.RunAsync(args);
 
+// `node devtools/dev.mjs memory-divergent` → --divergent. What a walk reaches beyond its first page, each default-off
+// option off and on: the instrument a change to `wander`'s defaults is argued from. See MemoryDivergentBench.
+if (args.Contains("--divergent"))
+    return await MemoryDivergentBench.RunAsync(args);
+
 // `node devtools/dev.mjs memory-profile` → --profile-track-a. RV27's Track A: the model-free gate a profile over
 // curated memory must pass, scored per bucket, plus five broken projections that show each bucket can fail.
 // Model-free and a minute or two; it writes one RV8 row per case. See ProfileTrackABench and docs/memory-measurements.md §5.
 if (args.Contains("--profile-track-a"))
     return await ProfileTrackABench.RunAsync(args);
+
+// `--handover <check|prepare|dream|answer|grade|smoke>` (no dev command yet): what a newcomer of another maker answers from
+// nothing, a brief, memory, both, and both with a dream. See Handover/README.md for the arms and the bar.
+if (args.Contains("--handover"))
+    return await MemoryHandoverBench.RunAsync(args);
 
 // A `--evidence` study lived here on 2026-08-12 and was removed with the `GraphMemoryOptions.ReinforceOn`
 // seam it drove — see that option's own reverted-here note. Its FINDING survives in

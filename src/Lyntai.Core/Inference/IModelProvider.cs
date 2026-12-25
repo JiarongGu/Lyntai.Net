@@ -1,5 +1,3 @@
-using Lyntai.Generation;
-
 namespace Lyntai.Inference;
 
 /// <summary>A backend. THE provider seam — one interface for every domain this library routes over.
@@ -11,19 +9,13 @@ namespace Lyntai.Inference;
 ///
 /// <para><b>A seam per SIGNATURE is not a seam per kind, and the distinction is the whole of D153.</b>
 /// <see cref="IVectorProvider"/> exists because its types differ, not because embedding is a different
-/// class of backend — image and video share one seam for exactly the same reason. Which KIND a backend
-/// serves stays in <see cref="ProviderCapabilities.Produces"/>, never in the interface it
-/// implements.</para></para>
+/// class of backend. Which KIND a backend serves stays in <see cref="ProviderCapabilities.Produces"/>,
+/// never in the interface it implements.</para></para>
 ///
 /// <para><b>Every operation here is DEFAULTED to <c>Unsupported</c></b>, so a backend implements only what
-/// it does — a CLI chat backend overrides <see cref="CompleteAsync"/> and
-/// <see cref="StreamAsync(TextRequest,CancellationToken)"/> and nothing else. A backend whose SIGNATURE
-/// differs implements its own seam instead: <see cref="IVectorProvider"/> is the worked example
-/// (<c>docs/DECISIONS.md</c> D153).</para>
-///
-/// <para><b>The stateful JOB protocol is NOT here</b> — <see cref="IMediaJobProvider"/> keeps
-/// submit/poll/fetch/cancel, because that is an operation SHAPE keyed on a handle rather than a content
-/// type, and it is meaningless one method at a time.</para></summary>
+/// it does — a chat backend overrides <see cref="CompleteAsync"/> and <see cref="StreamAsync"/> and nothing
+/// else. A backend whose SIGNATURE differs implements its own seam instead: <see cref="IVectorProvider"/> is
+/// the worked example (<c>docs/DECISIONS.md</c> D153).</para></summary>
 public interface IModelProvider : IProviderIdentity
 {
     /// <summary>Stable id a router matches candidates against ("claude-cli", "openai", "onnx").</summary>
@@ -55,18 +47,10 @@ public interface IModelProvider : IProviderIdentity
     /// <summary>Text in, text out incrementally. Ends with exactly one terminal chunk either way.</summary>
     IAsyncEnumerable<TextChunk> StreamAsync(TextRequest req, CancellationToken ct = default) =>
         ProviderDefaults.One(TextChunk.Error(ProviderVerdict.Unsupported, ProviderDefaults.NotServed(Id, nameof(StreamAsync))));
-
-    /// <summary>Media in, media out — one request, artifacts back.</summary>
-    Task<MediaResponse> GenerateAsync(MediaRequest request, CancellationToken ct = default) =>
-        Task.FromResult(new MediaResponse(ProviderVerdict.Unsupported, [], Detail: ProviderDefaults.NotServed(Id, nameof(GenerateAsync))));
-
-    /// <summary>Media out incrementally. Ends with exactly one terminal chunk either way.</summary>
-    IAsyncEnumerable<MediaChunk> StreamAsync(MediaRequest request, CancellationToken ct = default) =>
-        ProviderDefaults.One(MediaChunk.Failure(ProviderVerdict.Unsupported, ProviderDefaults.NotServed(Id, nameof(StreamAsync))));
 }
 
 /// <summary>The bodies <see cref="IModelProvider"/>'s defaults delegate to — an interface cannot hold an
-/// iterator, and one phrasing of "not served" is better than eight.</summary>
+/// iterator, and "not served" is phrased in one place.</summary>
 internal static class ProviderDefaults
 {
     public static string NotServed(string id, string operation) =>

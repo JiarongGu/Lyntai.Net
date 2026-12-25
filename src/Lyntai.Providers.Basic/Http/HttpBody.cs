@@ -5,10 +5,10 @@ using Lyntai.Providers.Basic;
 namespace Lyntai.Providers.Http;
 
 /// <summary>
-/// The HTTP error-reporting conventions every HTTP surface in this package shares, whichever wire — the chat
-/// provider and the vector backend read and trim a failure body identically, so it lives here once for the same
-/// reason <see cref="HttpEndpoint"/> does: two copies drift silently, and the drift shows up as a worse
-/// diagnostic on one surface only.
+/// The body reads every HTTP surface in this package shares, whichever wire — how a failure body is read and
+/// trimmed, and what an embed or rerank answer says it spent — so they live here once for the same reason
+/// <see cref="HttpEndpoint"/> does: two copies drift silently, and the drift shows up as a worse
+/// diagnostic, or a wrong spend, on one surface only.
 /// </summary>
 internal static class HttpBody
 {
@@ -72,5 +72,24 @@ internal static class HttpBody
             _ => error.GetRawText(),
         };
         return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    /// <summary>What an embed or rerank answer says it spent: <c>usage.prompt_tokens</c> (which llama.cpp reports for a
+    /// rerank too, counting every piece sent), else Ollama's <c>prompt_eval_count</c>. Null where the wire states no
+    /// such count, never a zero, which would record the call as free (D162).</summary>
+    internal static ProviderUsage? PromptUsage(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var tokens = (WireJson.Object(root, "usage") is { } usage ? WireJson.Int64(usage, "prompt_tokens") : null)
+                ?? WireJson.Int64(root, "prompt_eval_count");
+            return tokens is { } stated ? new ProviderUsage(stated) : null;
+        }
+        catch (Exception ex) when (WireJson.IsShapeFault(ex))
+        {
+            return null;
+        }
     }
 }

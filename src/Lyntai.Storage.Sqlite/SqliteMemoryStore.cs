@@ -51,7 +51,7 @@ public sealed class SqliteMemoryStore(
                 (ids, c) => conn.ExecuteAsync(new CommandDefinition(
                     "DELETE FROM lyntai_memory_entry WHERE id IN (SELECT value FROM json_each(@ids))",
                     new { ids = IdArray(ids) }, cancellationToken: c)),
-                writtenId, ct).ConfigureAwait(false);
+                ct, writtenId).ConfigureAwait(false);
         else if (policy.MaxEntriesPerScope is int cap and > 0)
             await CapEvictAsync(conn, taskKey, scope, cap, policy.Mode, now, writtenId, ct).ConfigureAwait(false);
     }
@@ -188,10 +188,9 @@ public sealed class SqliteMemoryStore(
     public async Task ForgetAsync(string taskKey, string? scope = null, CancellationToken ct = default)
     {
         (taskKey, scope) = (Utf8Text.Scrub(taskKey), Utf8Text.Scrub(scope));
-        await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
-        await conn.ExecuteAsync(new CommandDefinition("""
+        await SqliteForget.RunAsync(factory, """
             DELETE FROM lyntai_memory_entry WHERE task_key = @taskKey AND (@scope IS NULL OR scope = @scope)
-            """, new { taskKey, scope }, cancellationToken: ct)).ConfigureAwait(false);
+            """, new { taskKey, scope }, "lyntai_memory_fts", ct).ConfigureAwait(false);
     }
 
 }

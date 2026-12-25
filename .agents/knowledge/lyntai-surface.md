@@ -27,15 +27,15 @@ the next upgrade.
 | Backends needing nothing beyond Core: the `claude`/`codex` CLIs and agent sessions (CLI, Agent Client Protocol, chat-completions), OpenAI-shaped HTTP (chat, embeddings, reranking), Ollama's native API, an in-process model2vec embedder | `Lyntai.Providers.Basic` | `docs/guide.md` §Install and compose |
 | In-process GGUF inference | `Lyntai.Providers.LlamaSharp` | `docs/guide.md` §Local in-process inference |
 | In-process ONNX embeddings / reranking | `Lyntai.Providers.Onnx` | its csproj `Description` |
-| Media generation backends (image, video, audio, 3D) | `Lyntai.Generation`, namespace `Lyntai.Generation.Providers` | `docs/generation.md` |
 | Storage backends | `Lyntai.Storage.Sqlite`, `Lyntai.Storage.Postgres`, `Lyntai.Storage.Basic` (in-memory + file system) | `lyntai-storage-contract.md` |
 | MCP tools, both directions | `Lyntai.Tools.Mcp` | `docs/guide.md` §Tool-calling |
 | Windows DPAPI binding for the secret vault | `Lyntai.Secrets.Dpapi` | its csproj `Description` |
 
 The live roster is `src/*/*.csproj` (`src/Shared` is linked source, not a package). Retired ids are the
-`RETIRED` array in `devtools/nuget-unlist.mjs` — among them `Lyntai.Providers.Default`, <!-- drift-ok: names a retired package id on purpose -->
+`RETIRED` array in `devtools/nuget-unlist.mjs` — among them `Lyntai.Generation`, which nothing absorbed (**D422**), `Lyntai.Providers.Default`, <!-- drift-ok: names a retired package id on purpose -->
 `Lyntai.Storage.InMemory` and `Lyntai.Providers.ExtensionsAi`. A consumer still referencing one is on a <!-- drift-ok: names a retired package id on purpose -->
-release before its retirement and moves to the package that absorbed it (`CHANGELOG.md` names which).
+release before its retirement and moves to the package that absorbed it, or for `Lyntai.Generation` stays pinned
+(`CHANGELOG.md` says which).
 
 ### What is promised
 

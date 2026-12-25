@@ -7,12 +7,13 @@ public sealed class SqliteScoreStore(IDbConnectionFactory factory) : IScoreStore
 {
     public async Task SaveAsync(string sessionId, IReadOnlyList<ScoredResult> results, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await using var tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
         var now = DateTimeOffset.UtcNow;
-        foreach (var r in results)
+        foreach (var r in results.Select(Utf8Text.Scrub))
         {
-                await conn.ExecuteAsync(new CommandDefinition("""
+            await conn.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO lyntai_score_result (session_id, scorer_id, scorer_name, score_group, is_llm, score, reason, created_at)
                 VALUES (@sessionId, @ScorerId, @ScorerName, @Group, @IsLlm, @Score, @Reason, @now)
                 ON CONFLICT(session_id, scorer_id) DO UPDATE SET
@@ -47,6 +48,7 @@ public sealed class SqliteScoreStore(IDbConnectionFactory factory) : IScoreStore
 
     public async Task<IReadOnlyList<ScoredResult>> GetAsync(string sessionId, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         // CAST(score AS REAL): the SQLite integer-affinity trap — a stored 1.0 must come back a double.
         // Mutable row shape: Dapper's record-constructor matching wants exact provider types (is_llm
@@ -58,7 +60,4 @@ public sealed class SqliteScoreStore(IDbConnectionFactory factory) : IScoreStore
             """, new { sessionId }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => r.ToRecord())];
     }
-
-
-
 }

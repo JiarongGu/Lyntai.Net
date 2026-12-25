@@ -31,7 +31,12 @@ internal sealed class ProfilePostgresSites
     internal static ProfilePostgresSites For(PostgresFixture pg)
     {
         pg.Require();
-        return Cache.GetOrAdd(pg.ConnectionString, c => new Lazy<ProfilePostgresSites>(() => new ProfilePostgresSites(c))).Value;
+        return Cache.GetOrAdd(pg.ConnectionString, c => new Lazy<ProfilePostgresSites>(() =>
+        {
+            var sites = new ProfilePostgresSites(c);
+            pg.Own(sites._template);
+            return sites;
+        })).Value;
     }
 
     internal (ICuratedMemoryStore Store, IDisposable Lease) Open()

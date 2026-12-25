@@ -50,6 +50,7 @@ public sealed class PostgresConcurrentMigrationTests(PostgresFixture pg)
         var name = "lyntai_race_" + Guid.NewGuid().ToString("N");
         await using (var admin = new NpgsqlConnection(pg.ConnectionString))
             await admin.ExecuteAsync($"CREATE DATABASE {name}");
+        pg.Own(name);
         return new NpgsqlConnectionStringBuilder(pg.ConnectionString) { Database = name, Pooling = false }.ToString();
     }
 }

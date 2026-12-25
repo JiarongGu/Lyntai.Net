@@ -10,11 +10,14 @@
     <Project Path="src/Lyntai.Tools.Mcp/Lyntai.Tools.Mcp.csproj" />
       <Project Path="src/Lyntai.Secrets.Dpapi/Lyntai.Secrets.Dpapi.csproj" />
     <Project Path="src/Lyntai.Providers.Onnx/Lyntai.Providers.Onnx.csproj" />
-    <Project Path="src/Lyntai.Generation/Lyntai.Generation.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Lyntai.Companions/Lyntai.Companions.csproj" />
+    <Project Path="samples/Lyntai.Companions/Recipe/Lyntai.Companions.Recipe.csproj" />
     <Project Path="samples/Lyntai.Dreaming/Lyntai.Dreaming.csproj" />
-    <Project Path="samples/Lyntai.ImagePipeline/Lyntai.ImagePipeline.csproj" />
+    <Project Path="samples/Lyntai.EmbeddedAssistant/Lyntai.EmbeddedAssistant.csproj" />
+    <Project Path="samples/Lyntai.EmbeddedAssistant/Recipe/Lyntai.EmbeddedAssistant.Recipe.csproj" />
+    <Project Path="samples/Lyntai.OpenMatters/Lyntai.OpenMatters.csproj" />
     <Project Path="samples/Lyntai.Playground/Lyntai.Playground.csproj" />
   </Folder>
   <Folder Name="/tests/">

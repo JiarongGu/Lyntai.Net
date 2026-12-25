@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the database `tests/Lyntai.Tests/Storage/OldDatabases/` holds, with a RELEASED Lyntai from nuget.org and never with this
+       tree: what the import is tested against has to be what an old version really wrote. Not in the solution, so no build restores it.
+       Program.cs says how to run it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LyntaiVersion Condition="'$(LyntaiVersion)' == ''">3.5.3</LyntaiVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Lyntai.Core" Version="[$(LyntaiVersion)]" />
+    <PackageReference Include="Lyntai.Storage.Sqlite" Version="[$(LyntaiVersion)]" />
+    <PackageReference Include="Lyntai.Storage.Postgres" Version="[$(LyntaiVersion)]" />
+    <PackageReference Include="Lyntai.Storage.Basic" Version="[$(LyntaiVersion)]" />
+  </ItemGroup>
+</Project>

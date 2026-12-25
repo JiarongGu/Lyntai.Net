@@ -4,7 +4,10 @@ namespace Lyntai.Storage.FileSystem;
 /// holds the thread, and each event is <c>000001.md</c> by its sequence number with the payload as its body.
 /// <para><b>Threads load on first use; a thread's events load the first time that thread is read</b>, because
 /// nothing here reads across threads and a store may hold far more events than it will ever be asked
-/// for.</para></summary>
+/// for.</para>
+/// <para><b>A hand-made copy is the same record</b>, as in the key-value store: of two directories holding one
+/// thread the later by name is read and a delete removes both, and of two files holding one event the later is
+/// read.</para></summary>
 internal sealed class FileSystemConversationStore(FileSystemRoot root, Func<DateTimeOffset>? clock = null)
     : IConversationStore
 {
@@ -14,6 +17,7 @@ internal sealed class FileSystemConversationStore(FileSystemRoot root, Func<Date
     {
         public ChatThread Value { get; set; } = value;
         public string Directory { get; } = directory;
+        public List<string> Copies { get; } = []; // the other directories holding the same thread
         public List<ChatMessage>? Messages { get; set; }
     }
 
@@ -31,7 +35,11 @@ internal sealed class FileSystemConversationStore(FileSystemRoot root, Func<Date
                 if (root.TryLoad(Path.Combine(dir, ThreadFile), (_, h, _) => new ChatThread(h.RequiredString("id"),
                         h.String("title"), h.Time("created") ?? throw new FormatException("'created' is required"),
                         h.String("metadata")), out var thread))
-                    threads[thread.Id] = new Thread(thread, dir);
+                {
+                    var held = new Thread(thread, dir);
+                    if (threads.TryGetValue(thread.Id, out var earlier)) held.Copies.AddRange([.. earlier.Copies, earlier.Directory]);
+                    threads[thread.Id] = held;
+                }
         return _threads = threads;
     }
 
@@ -42,6 +50,7 @@ internal sealed class FileSystemConversationStore(FileSystemRoot root, Func<Date
                     h.RequiredString("kind"), body, h.String("metadata"),
                     h.Time("created") ?? throw new FormatException("'created' is required")))
         .OfType<ChatMessage>()
+        .GroupBy(m => m.Id, StringComparer.Ordinal).Select(held => held.Last())
         .OrderBy(m => m.Seq)];
 
     private void WriteThread(Thread t) =>
@@ -144,7 +153,8 @@ internal sealed class FileSystemConversationStore(FileSystemRoot root, Func<Date
         {
             if (Threads().TryGetValue(id, out var t))
             {
-                FileSystemRoot.DeleteDirectory(t.Directory); // the directory first, as every delete here
+                // the directories first, as every delete here
+                foreach (var directory in t.Copies.Append(t.Directory)) FileSystemRoot.DeleteDirectory(directory);
                 Threads().Remove(id);
             }
         }

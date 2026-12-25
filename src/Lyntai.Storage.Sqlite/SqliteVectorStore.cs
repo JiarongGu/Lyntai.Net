@@ -20,6 +20,7 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
     public async Task UpsertAsync(string collection, string id, float[] vector, string payload, CancellationToken ct = default)
     {
         FiniteVector.Require(vector);
+        (collection, id, payload) = (Utf8Text.Scrub(collection), Utf8Text.Scrub(id), Utf8Text.Scrub(payload));
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition("""
             INSERT INTO lyntai_vector (collection, vec_id, vector, vector_blob, payload)
@@ -43,14 +44,15 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
     }
 
     /// <summary>A scan, and kept one: score every vector in the collection against the query, hold the best
-    /// <paramref name="k"/>, and read the payload of those alone. Scoring streams each vector's JSON text
-    /// straight into the dot product, so a search allocates no float array and no payload per row — at 11,000
-    /// vectors the per-row materialisation, not the arithmetic, was what a search cost. A row reads its blob, and
-    /// its JSON text only where the blob is NULL (written before the column, or text that is not a vector).</summary>
+    /// <paramref name="k"/>, and read the payload of those alone. Each row's blob is read into one reused buffer, so a
+    /// search allocates no float array and no payload per row — at 11,000 vectors the per-row materialisation, not the
+    /// arithmetic, was what a search cost. A row reads its JSON text only where the blob is NULL (written before the
+    /// column, or text that is not a vector).</summary>
     private async Task<IReadOnlyList<VectorMatch>> SearchCoreAsync(string collection, float[] query, int k,
         VectorSearchFilter? filter, CancellationToken ct)
     {
         if (k <= 0 || filter?.Ids is { Count: 0 }) return [];
+        collection = Utf8Text.Scrub(collection);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         // the fragments are compile-time constants; every value is a parameter
         await using var scan = conn.CreateCommand();
@@ -58,8 +60,8 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
             + (filter?.Ids is null ? "" : " AND vec_id IN (SELECT value FROM json_each(@ids))")
             + (filter?.ExcludeIds is null ? "" : " AND vec_id NOT IN (SELECT value FROM json_each(@exclude))");
         AddParameter(scan, "@collection", collection);
-        if (filter?.Ids is { } ids) AddParameter(scan, "@ids", ReflectionJson.Serialize(ids.ToArray()));
-        if (filter?.ExcludeIds is { } exclude) AddParameter(scan, "@exclude", ReflectionJson.Serialize(exclude.ToArray()));
+        if (filter?.Ids is { } ids) AddParameter(scan, "@ids", ReflectionJson.Serialize(Utf8Text.Scrub(ids)));
+        if (filter?.ExcludeIds is { } exclude) AddParameter(scan, "@exclude", ReflectionJson.Serialize(Utf8Text.Scrub(exclude)));
 
         // The heap's root is the WORST kept entry: lowest score, and among equal scores the greatest id —
         // the exact reverse of the result order (score descending, id ascending), so a tie at the k boundary
@@ -173,11 +175,12 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0) return [];
+        collection = Utf8Text.Scrub(collection);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var rows = await conn.QueryAsync<Row>(new CommandDefinition("""
             SELECT vec_id AS VecId, vector AS Vector, vector_blob AS Blob, payload AS Payload FROM lyntai_vector
             WHERE collection = @collection AND vec_id IN (SELECT value FROM json_each(@ids))
-            """, new { collection, ids = ReflectionJson.Serialize(ids.Distinct(StringComparer.Ordinal).ToArray()) },
+            """, new { collection, ids = ReflectionJson.Serialize(Utf8Text.Scrub(ids).Distinct(StringComparer.Ordinal).ToArray()) },
             cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows
             .Select(r => new VectorEntry(r.VecId, r.Blob is { Length: var n } && n % VectorBlob.Width == 0
@@ -187,6 +190,7 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
 
     public async Task DeleteAsync(string collection, string id, CancellationToken ct = default)
     {
+        (collection, id) = (Utf8Text.Scrub(collection), Utf8Text.Scrub(id));
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition(
             "DELETE FROM lyntai_vector WHERE collection = @collection AND vec_id = @id",
@@ -195,6 +199,7 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
 
     public async Task RemoveCollectionAsync(string collection, CancellationToken ct = default)
     {
+        collection = Utf8Text.Scrub(collection);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await conn.ExecuteAsync(new CommandDefinition(
             "DELETE FROM lyntai_vector WHERE collection = @collection", new { collection }, cancellationToken: ct)).ConfigureAwait(false);
@@ -209,6 +214,7 @@ public sealed class SqliteVectorStore(IDbConnectionFactory factory) : IListableV
     public async Task<IReadOnlyList<string>> ListCollectionsAsync(string prefix, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prefix);
+        prefix = Utf8Text.Scrub(prefix);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var rows = await conn.QueryAsync<string>(new CommandDefinition(
             "SELECT DISTINCT collection FROM lyntai_vector WHERE substr(collection, 1, length(@prefix)) = @prefix",

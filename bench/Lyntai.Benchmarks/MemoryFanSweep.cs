@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Lyntai.Memory;
+using Lyntai.Memory.Annotation;
 using Lyntai.Memory.Engines;
 using Lyntai.Memory.Forgetting;
 using Lyntai.Memory.Interference;
+using Lyntai.Memory.Linking;
 using Lyntai.Memory.Ranking;
 using Lyntai.Storage.Sqlite;
 using Lyntai.Tests.Memory.Corpus;
@@ -30,23 +32,40 @@ namespace Lyntai.Benchmarks;
 /// <para><b>The confound worth naming up front.</b> Degree is not independent of relevance in this corpus:
 /// co-activation links whatever a recall returned together, so a frequently-returned entry ACCUMULATES
 /// degree. Penalising degree therefore partly penalises "has been useful before", which is the opposite of
-/// the intent. A shape with annotation off (no deliberate hubs) and one with it on would separate them; this
-/// run reports the aggregate and says so rather than implying a clean read.</para>
+/// the intent. <c>--subjects</c> separates them: two graphs with no co-recall edge, where every edge is a shared
+/// subject, so a hub is an entry that shares a handle with many and not one that was often useful.</para>
 /// </summary>
 internal static class MemoryFanSweep
 {
     private const int BaseSeed = 12345;
     private const int SeedCount = 20;
+    private const int SubjectSeedCount = 8;   // of the subject graphs, whose replays are far slower
     private const int QueryLimit = 10;
 
     private sealed record Arm(string Label, double Weight);
 
-    private sealed record Shape(string Label, CorpusShape Value);
+    private sealed record Shape(string Label, CorpusShape Value, Subjects Subjects = Subjects.None);
+
+    /// <summary>Which entries carry a subject: none (the shipped graph, of co-recall edges), every entry one a family
+    /// (<c>topic</c>, <c>critical</c>, noise), or the noise alone, which is the graph the fan effect is argued for.</summary>
+    private enum Subjects { None, EveryFamily, NoiseOnly }
+
+    private sealed class FamilyAnnotator(bool noiseOnly) : IMemoryAnnotationPolicy
+    {
+        public Task<MemoryAnnotation> AnnotateAsync(MemoryAnnotationRequest request, CancellationToken ct = default)
+        {
+            var family = MemoryPolicySweep.ExtractCorpusId(request.Write.Content).TrimEnd([.. "0123456789"]);
+            var noise = family is "noise" or "filler";
+            return Task.FromResult(noise ? new MemoryAnnotation(["chatter"])
+                : noiseOnly || family.Length == 0 ? MemoryAnnotation.None
+                : new MemoryAnnotation([family]));
+        }
+    }
 
     private sealed record Row(int Seed, string Shape, string Class, string Arm,
         double MissRate, double PollutionRate);
 
-    public static async Task<int> RunAsync()
+    public static async Task<int> RunAsync(bool subjects)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -63,7 +82,11 @@ internal static class MemoryFanSweep
             new("critical-rare", baseline with { CriticalRarity = 12 }),
         };
 
-        PrintPreamble(arms, shapes);
+        if (subjects)
+            shapes = [new("subjects-every-family", baseline, Subjects.EveryFamily), new("subjects-noise-only", baseline, Subjects.NoiseOnly)];
+        var seedCount = subjects ? SubjectSeedCount : SeedCount;
+
+        PrintPreamble(arms, shapes, seedCount);
 
         var rows = new ConcurrentBag<Row>();
 
@@ -80,8 +103,13 @@ internal static class MemoryFanSweep
             });
 
             using var db = new MemoryPolicySweep.SweepDb();
-            var engine = new GraphMemoryEngine("fan", new SqliteMemoryGraphStore(db.Factory), seams: new GraphMemorySeams
+            var bySubject = shape.Subjects is not Subjects.None;
+            var engine = new GraphMemoryEngine("fan", new SqliteMemoryGraphStore(db.Factory),
+                bySubject ? new GraphMemoryOptions { CoRecallCap = 0 } : null, new GraphMemorySeams
                 {
+                    Annotation = bySubject ? new FamilyAnnotator(shape.Subjects is Subjects.NoiseOnly) : null,
+                    // ten links a subject, not the shipped three, so a shared subject does become a hub
+                    Linking = bySubject ? [new SubjectLinkingPolicy(new SubjectLinkingOptions { Links = 10 })] : null,
                     Retrievability = new DsrRetrievability(),
                     AgePolicies = [new PerWriteAgePolicy()],
                     Ranking = ranking,
@@ -93,7 +121,7 @@ internal static class MemoryFanSweep
                     quality.Average(q => q.MissRate), quality.Average(q => q.PollutionRate)));
         }
 
-        var seeds = Enumerable.Range(0, SeedCount).Select(i => BaseSeed + i).ToList();
+        var seeds = Enumerable.Range(0, seedCount).Select(i => BaseSeed + i).ToList();
         await Parallel.ForEachAsync(
             from seed in seeds
             from shape in shapes
@@ -108,12 +136,12 @@ internal static class MemoryFanSweep
         return 0;
     }
 
-    private static void PrintPreamble(Arm[] arms, Shape[] shapes)
+    private static void PrintPreamble(Arm[] arms, Shape[] shapes, int seedCount)
     {
         Console.WriteLine("memory-fan — ACT-R's fan effect as a fused RRF signal (DiagnosticityWeight)\n");
         Console.WriteLine($"  arms:   {string.Join(", ", arms.Select(a => a.Label))}");
         Console.WriteLine($"  shapes: {string.Join(", ", shapes.Select(s => s.Label))}");
-        Console.WriteLine($"  seeds:  {SeedCount}, limit {QueryLimit}");
+        Console.WriteLine($"  seeds:  {seedCount}, limit {QueryLimit}");
         Console.WriteLine();
         Console.WriteLine("  `off` is the SHIPPED default and must reproduce the policy sweep's own numbers;");
         Console.WriteLine("  a difference there is an instrument bug, not a finding.\n");
@@ -129,9 +157,13 @@ internal static class MemoryFanSweep
                 {
                     var cells = rows.Where(r => r.Shape == shape.Label && r.Class == cls && r.Arm == arm.Label).ToList();
                     if (cells.Count == 0) continue;
+                    // paired with the same seed at weight 0: how many seeds missed less, and how many more
+                    var off = rows.Where(r => r.Shape == shape.Label && r.Class == cls && r.Arm == arms[0].Label)
+                        .ToDictionary(r => r.Seed, r => r.MissRate);
                     Console.WriteLine($"    {shape.Label}/{cls}/w={arm.Label}: {cells.Count} seed(s), " +
                         $"mean miss={cells.Average(c => c.MissRate):F3} " +
-                        $"pollution={cells.Average(c => c.PollutionRate):F3}");
+                        $"pollution={cells.Average(c => c.PollutionRate):F3} " +
+                        $"(less {cells.Count(c => c.MissRate < off[c.Seed])}, more {cells.Count(c => c.MissRate > off[c.Seed])})");
                 }
             }
         }
@@ -142,10 +174,11 @@ internal static class MemoryFanSweep
         Console.WriteLine("\nNOT swept (stated rather than left implicit):");
         Console.WriteLine("  - The BEST value. Four coarse arms show direction and rough magnitude; they are");
         Console.WriteLine("    not a search, and no default should move off zero on this run alone.");
-        Console.WriteLine("  - Degree's CONFOUND with usefulness. Co-activation links whatever a recall");
-        Console.WriteLine("    returned together, so a frequently-returned entry accumulates degree —");
-        Console.WriteLine("    penalising degree partly penalises \"has been useful before\". Separating them");
-        Console.WriteLine("    needs an annotation-off vs annotation-on pair, which this run does not do.");
+        Console.WriteLine("  - Degree's CONFOUND with usefulness, unless --subjects was passed. Co-activation");
+        Console.WriteLine("    links whatever a recall returned together, so a frequently-returned entry");
+        Console.WriteLine("    accumulates degree and penalising it partly penalises \"has been useful before\".");
+        Console.WriteLine("  - Under --subjects: a REAL annotator, or a graph that mixes both kinds of edge.");
+        Console.WriteLine("    The subjects come from the corpus's own ids, and co-recall is off.");
         Console.WriteLine("  - The MultiplicativeRankingPolicy arm — the fan term is on RRF only, because RRF");
         Console.WriteLine("    is the registered default and a second implementation before a measurement");
         Console.WriteLine("    would be two unmeasured knobs instead of one.");

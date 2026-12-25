@@ -47,9 +47,11 @@ internal static class ClaudeMcpConfig
             return stdio;
         }
 
-        var http = new JsonObject { ["type"] = "http", ["url"] = server.Url };
-        if (server.AuthToken is { Length: > 0 } token)
-            http["headers"] = new JsonObject { ["Authorization"] = $"Bearer {token}" };
+        var http = new JsonObject { ["type"] = server.Transport == McpTransport.Sse ? "sse" : "http", ["url"] = server.Url };
+        var headers = new JsonObject();
+        if (server.AuthToken is { Length: > 0 } token) headers["Authorization"] = $"Bearer {token}";
+        foreach (var (name, value) in server.Headers) headers[name] = value;
+        if (headers.Count > 0) http["headers"] = headers;
         return http;
     }
 }

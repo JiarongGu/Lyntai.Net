@@ -147,6 +147,43 @@ public class HttpVectorTransportTests
         Assert.Null(response.Usage);
     }
 
+    [Theory]
+    [InlineData("""{"data":[{"index":0,"embedding":[1.0]}],"usage":{}}""")]
+    [InlineData("""{"data":[{"index":0,"embedding":[1.0]}],"usage":{"total_tokens":9}}""")]
+    [InlineData("""{"embeddings":[[1.0]],"prompt_eval_count":"9"}""")]
+    public async Task A_usage_that_counts_no_prompt_tokens_is_null_rather_than_zero(string body)
+    {
+        var handler = new StubHttpHandler().Enqueue(HttpStatusCode.OK, body);
+
+        Assert.Null((await VectorProvider(handler).CallAsync(new VectorRequest(["a"]))).Usage);
+    }
+
+    [Fact] // the batches before the failed one were billed
+    public async Task A_batch_that_fails_carries_what_the_earlier_batches_spent()
+    {
+        var handler = new StubHttpHandler()
+            .Enqueue(HttpStatusCode.OK, OpenAiBodyOne)   // prompt_tokens: 2
+            .Enqueue(HttpStatusCode.InternalServerError, "boom");
+
+        var response = await VectorProvider(handler, c => c.BatchSize = 1).CallAsync(new VectorRequest(["a", "b"]));
+
+        Assert.False(response.IsOk);
+        Assert.Equal(new ProviderUsage(2), response.Usage);
+    }
+
+    [Theory] // an answer this cannot use was billed all the same
+    [InlineData("""{"data":[],"usage":{"prompt_tokens":4}}""")]
+    [InlineData("""{"data":[{"index":0,"embedding":[1.0]}],"usage":{"prompt_tokens":4}}""")]
+    public async Task An_unusable_answer_carries_the_usage_it_stated(string body)
+    {
+        var handler = new StubHttpHandler().Enqueue(HttpStatusCode.OK, body);
+
+        var response = await VectorProvider(handler).CallAsync(new VectorRequest(["a", "b"]));
+
+        Assert.Equal(ProviderVerdict.Failed, response.Verdict);
+        Assert.Equal(new ProviderUsage(4), response.Usage);
+    }
+
     [Fact]
     public async Task A_429_is_RATE_LIMITED_so_the_router_can_cool_this_host()
     {
@@ -503,13 +540,14 @@ public class HttpVectorTransportTests
     [Fact]
     public async Task Pieces_of_one_input_answering_in_different_DIMENSIONS_are_a_malformed_answer()
     {
-        var handler = Embedder((i, _) => i == 0 ? [1f, 0f] : [1f, 0f, 0f]);
+        var handler = Embedder((i, _) => i == 0 ? [1f, 0f] : [1f, 0f, 0f], promptTokens: 5);
 
         var response = await VectorProvider(handler, c => c.MaxInputChars = 40)
             .CallAsync(new VectorRequest([Words30]));
 
         Assert.Equal(ProviderVerdict.Failed, response.Verdict);
         Assert.Empty(response.Vectors);
+        Assert.Equal(5 * handler.Requests.Count, response.Usage!.InputTokens);   // every request was billed
     }
 
     [Fact]

@@ -121,13 +121,13 @@ public class JobRunnerTests
     public async Task Poll_requeues_without_spending_an_attempt_so_a_long_operation_is_never_dead_lettered()
     {
         // Polling is not retrying. A retry SPENDS an attempt, so "still running, come back later" expressed as
-        // Retry dead-letters a long render at MaxAttempts and tells the operator "retries exhausted" while a
-        // PAID render carries on unwatched. Retry is a failed attempt worth repeating; Poll spends nothing.
+        // Retry dead-letters a long operation at MaxAttempts and tells the operator "retries exhausted" while a
+        // PAID operation carries on unwatched. Retry is a failed attempt worth repeating; Poll spends nothing.
         var polls = 0;
-        var handler = new FakeJobHandler("render",
+        var handler = new FakeJobHandler("watch",
             _ => Task.FromResult(++polls < 5 ? JobOutcome.Poll(TimeSpan.FromSeconds(1)) : JobOutcome.Complete));
         var (runner, store, queue, clock) = Build(o => o.Jobs.DefaultMaxAttempts = 2, handler);
-        var id = await queue.EnqueueAsync("default", "render", "{}");
+        var id = await queue.EnqueueAsync("default", "watch", "{}");
 
         for (var i = 0; i < 5; i++)
         {

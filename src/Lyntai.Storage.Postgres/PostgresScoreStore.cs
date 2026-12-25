@@ -7,6 +7,7 @@ public sealed class PostgresScoreStore(IDbConnectionFactory factory) : IScoreSto
 {
     public async Task SaveAsync(string sessionId, IReadOnlyList<ScoredResult> results, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         await using var tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
         // two batches of one session in opposite scorer order take the same row locks in opposite order and
@@ -14,9 +15,9 @@ public sealed class PostgresScoreStore(IDbConnectionFactory factory) : IScoreSto
         await conn.ExecuteAsync(new CommandDefinition("SELECT pg_advisory_xact_lock(hashtext('lyntai_score:' || @sessionId))",
             new { sessionId }, tx, cancellationToken: ct)).ConfigureAwait(false);
         var now = DateTimeOffset.UtcNow;
-        foreach (var r in results)
+        foreach (var r in results.Select(Utf8Text.Scrub))
         {
-                await conn.ExecuteAsync(new CommandDefinition("""
+            await conn.ExecuteAsync(new CommandDefinition("""
                 INSERT INTO lyntai_score_result (session_id, scorer_id, scorer_name, score_group, is_llm, score, reason, created_at)
                 VALUES (@sessionId, @ScorerId, @ScorerName, @Group, @IsLlm, @Score, @Reason, @now)
                 ON CONFLICT (session_id, scorer_id) DO UPDATE SET
@@ -51,6 +52,7 @@ public sealed class PostgresScoreStore(IDbConnectionFactory factory) : IScoreSto
 
     public async Task<IReadOnlyList<ScoredResult>> GetAsync(string sessionId, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         // Postgres double precision needs no CAST (unlike SQLite's affinity trap); is_llm is a real
         // boolean. A property-mapped row still sidesteps Dapper's record-ctor exact-type matching.
@@ -61,7 +63,4 @@ public sealed class PostgresScoreStore(IDbConnectionFactory factory) : IScoreSto
             """, new { sessionId }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => r.ToRecord())];
     }
-
-
-
 }

@@ -39,7 +39,7 @@ public sealed class SqliteMemoryGraphStore(
     ILogger<SqliteMemoryGraphStore>? logger = null,
     Func<DateTimeOffset>? clock = null) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
     ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IUnsetPruningMemoryGraphStore
+    IUnsetPruningMemoryGraphStore, IOccurrenceMemoryGraphStore
 {
     private readonly ILogger _logger = logger ?? NullLogger<SqliteMemoryGraphStore>.Instance;
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -77,7 +77,7 @@ public sealed class SqliteMemoryGraphStore(
     {
         // lyntai_memory_position.engine is a TEXT PRIMARY KEY, which SQLite lets be NULL and Postgres refuses
         ArgumentNullException.ThrowIfNull(write.Engine);
-        var hash = MemoryContentKey.Of(write.Content);
+        var hash = MemoryContentKey.Of(write.Content, write.Occurrence);
         var metadata = CuratedMetadataJson.Serialize(write.Metadata);
         // NULL, not "{}", for an empty bag — the DO UPDATE SET below reads NULL as "no opinion" and keeps
         // the stored signals. See GraphNodeWrite.Signals.
@@ -117,11 +117,11 @@ public sealed class SqliteMemoryGraphStore(
                 (engine, task_key, scope, headline, content, content_hash, grade, metadata, signals, salience,
                  created_at, last_recalled_position, recall_count, stability, difficulty,
                  encoding_ordinal, encoding_chars, encoding_at,
-                 provenance_retrievability, provenance_salience, valid_from, valid_to, recheck)
+                 provenance_retrievability, provenance_salience, valid_from, valid_to, recheck, occurrence)
             VALUES (@engine, @taskKey, @scope, @headline, @content, @hash, @grade, @metadata, @signals, @salience,
                     @now, @position, 0, @stability, @difficulty, @ordinal, @chars, @now,
                     @provenanceRetrievability, @provenanceSalience,
-                    COALESCE(@validFrom, @validFromIfUnset), @validTo, @recheck)
+                    COALESCE(@validFrom, @validFromIfUnset), @validTo, @recheck, @occurrence)
             ON CONFLICT(engine, task_key, scope, content_hash)
                 DO UPDATE SET last_recalled_position = @position,
                               -- an AUTHORED headline survives a refresh that does not restate it:
@@ -176,7 +176,7 @@ public sealed class SqliteMemoryGraphStore(
             metadata, signals, salience, difficulty, hasDifficultySignal, now, position = totals.Position,
             gradeStated = write.GradeStated, headlineStated = write.HeadlineStated, keepMetadata = write.KeepStoredMetadata,
             validFrom = write.ValidFrom?.ToUniversalTime(), validTo = write.ValidTo?.ToUniversalTime(),
-            validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck,
+            validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck, occurrence = write.Occurrence,
             stability = GraphFinite.Stability(write.InitialStability), ordinal = totals.Ordinal, chars = totals.Chars,
             provenanceRetrievability = write.ProvenanceRetrievability, provenanceSalience = write.ProvenanceSalience,
         }, transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
@@ -435,6 +435,8 @@ public sealed class SqliteMemoryGraphStore(
         var kindFilter = (kinds is null ? "" : " AND e.kind IN @kinds") + (excluded is null ? "" : " AND e.kind NOT IN @excluded");
         // RAW weight and staleness — the engine applies the decay curve and re-ranks; ordering here is a cheap pre-sort.
         // The task filter sits INSIDE the per-kind ranking, so an entry across the boundary costs the cut nothing.
+        // CROSS JOIN is SQLite's way to fix the join order: left to choose, it reads every entry of the task and probes each for an
+        // edge, because the store keeps no statistics.
         var rows = await conn.QueryAsync<MemoryNodeRow, MemoryEdgeRow, GraphNeighbour>(
             new CommandDefinition($"""
                 SELECT {MemoryGraphSql.NodeColumns},
@@ -443,15 +445,14 @@ public sealed class SqliteMemoryGraphStore(
                        CAST(@position - x.strengthened_position AS REAL) AS EdgeAge,
                        CAST(@ordinal - x.strengthened_ordinal AS REAL) AS EdgeOrdinalAge,
                        CAST(@chars - x.strengthened_chars AS REAL) AS EdgeVolumeAge,
-                       x.strengthened_at AS EdgeStrengthenedAt,
-                       (SELECT COUNT(*) FROM lyntai_memory_edge d WHERE d.from_id = x.to_id AND d.kind = x.kind) AS EdgeKindDegree
+                       x.strengthened_at AS EdgeStrengthenedAt
                 FROM (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.kind ORDER BY p.weight DESC, p.to_id DESC) AS kind_rank
                       FROM (SELECT e.from_id, e.to_id, e.kind, e.weight, e.strengthened_position, e.strengthened_ordinal,
                                    e.strengthened_chars, e.strengthened_at,
                                    ROW_NUMBER() OVER (PARTITION BY e.to_id, e.kind
                                                       ORDER BY e.weight DESC, e.from_id DESC) AS pair_rank
                             FROM lyntai_memory_edge e
-                            JOIN lyntai_memory_node t ON t.id = e.to_id
+                            CROSS JOIN lyntai_memory_node t ON t.id = e.to_id
                             WHERE e.from_id IN (SELECT value FROM json_each(@idList))
                               AND e.to_id NOT IN (SELECT value FROM json_each(@idList))
                               AND t.engine = @engine AND t.task_key = @taskKey{kindFilter}) p
@@ -472,7 +473,7 @@ public sealed class SqliteMemoryGraphStore(
                 EdgeOrdinalAge: edge.EdgeOrdinalAge, EdgeVolumeAge: edge.EdgeVolumeAge,
                 EdgeElapsedAge: edge.EdgeStrengthenedAt is { } at
                     ? (totals.EncodedAt - at).TotalDays
-                    : 0) { KindDegree = (int)edge.EdgeKindDegree },
+                    : 0),
             splitOn: "EdgeFrom").ConfigureAwait(false);
         return [.. rows];
     }
@@ -529,12 +530,13 @@ public sealed class SqliteMemoryGraphStore(
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var idList = IdArray(ids);
         var kindList = kinds.ToList();
-        // both ends are checked against the task, so an edge that crosses one is never reported
+        // both ends are checked against the task, so an edge that crosses one is never reported. CROSS JOIN fixes the join order,
+        // as in NeighboursAsync
         var rows = await conn.QueryAsync<TypedLinkRow>(new CommandDefinition("""
             SELECT e.from_id AS FromId, e.to_id AS ToId, e.kind AS Kind
             FROM lyntai_memory_edge e
-            JOIN lyntai_memory_node a ON a.id = e.from_id
-            JOIN lyntai_memory_node b ON b.id = e.to_id
+            CROSS JOIN lyntai_memory_node a ON a.id = e.from_id
+            CROSS JOIN lyntai_memory_node b ON b.id = e.to_id
             WHERE e.from_id IN (SELECT value FROM json_each(@idList))
               AND e.to_id IN (SELECT value FROM json_each(@idList)) AND e.kind IN @kindList
               AND a.engine = @engine AND a.task_key = @taskKey AND b.engine = @engine AND b.task_key = @taskKey
@@ -557,6 +559,20 @@ public sealed class SqliteMemoryGraphStore(
     }
 
     /// <inheritdoc />
+    public async Task<GraphNode?> FindAsync(string engine, string taskKey, string scope, string content, string? occurrence,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var hash = MemoryContentKey.Of(content, occurrence);
+        await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
+        var totals = await TotalsAsync(conn, engine, ct).ConfigureAwait(false);
+        var row = await conn.QuerySingleOrDefaultAsync<MemoryNodeRow>(new CommandDefinition(MemoryGraphSql.NodeByIdentity,
+            new { engine, taskKey, scope, hash, position = totals.Position, ordinal = totals.Ordinal, chars = totals.Chars },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return row?.ToNode(totals.EncodedAt);
+    }
+
+    /// <inheritdoc />
     public async Task<GraphNode?> PrecedingAsync(string engine, string taskKey, GraphPrecedingRequest request,
         CancellationToken ct = default)
     {
@@ -565,16 +581,18 @@ public sealed class SqliteMemoryGraphStore(
         ct.ThrowIfCancellationRequested();
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var totals = await TotalsAsync(conn, engine, ct).ConfigureAwait(false);
-        // by metadata, driven from the side index's (key, value, node_id) order; by scope, from the node scope index
+        // by metadata, driven from the side index's (key, value, node_id) order; by scope, one seek in the node scope index, which an
+        // "@scope IS NULL OR" beside it would rule out. With neither, every entry of the task is read.
+        var inScope = request.Scope is null ? "" : " AND x.scope = @scope";
         var pick = request.MetadataKey is null
-            ? """
+            ? $"""
               SELECT MAX(x.id) FROM lyntai_memory_node x
-              WHERE x.engine = @engine AND x.task_key = @taskKey AND x.id < @beforeId AND (@scope IS NULL OR x.scope = @scope)
+              WHERE x.engine = @engine AND x.task_key = @taskKey AND x.id < @beforeId{inScope}
               """
-            : """
+            : $"""
               SELECT MAX(m.node_id) FROM lyntai_memory_node_meta m JOIN lyntai_memory_node x ON x.id = m.node_id
               WHERE m.key = @key AND m.value = @value AND m.node_id < @beforeId
-                AND x.engine = @engine AND x.task_key = @taskKey AND (@scope IS NULL OR x.scope = @scope)
+                AND x.engine = @engine AND x.task_key = @taskKey{inScope}
               """;
         var row = await conn.QuerySingleOrDefaultAsync<MemoryNodeRow>(new CommandDefinition($"""
             SELECT {MemoryGraphSql.NodeColumns} FROM lyntai_memory_node n WHERE n.id = ({pick})
@@ -798,13 +816,11 @@ public sealed class SqliteMemoryGraphStore(
         "[" + string.Join(',', ids.Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]";
 
     /// <inheritdoc />
-    public async Task ForgetAsync(string engine, string taskKey, string? scope,
+    public Task ForgetAsync(string engine, string taskKey, string? scope,
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
-        await conn.ExecuteAsync(new CommandDefinition(MemoryGraphSql.Forget,
-            new { engine, taskKey, scope }, cancellationToken: ct)).ConfigureAwait(false);
+        return SqliteForget.RunAsync(factory, MemoryGraphSql.Forget, new { engine, taskKey, scope }, "lyntai_memory_node_fts", ct);
     }
 
     /// <inheritdoc />
@@ -935,7 +951,7 @@ public sealed class SqliteMemoryGraphStore(
         foreach (var node in nodes)
         {
             ct.ThrowIfCancellationRequested();
-            var hash = MemoryContentKey.Of(node.Content);
+            var hash = MemoryContentKey.Of(node.Content, node.Occurrence);
             // DO NOTHING: a held identity keeps every column it has (IPortableMemoryGraphStore.ImportNodesAsync)
             var id = await conn.ExecuteScalarAsync<long?>(new CommandDefinition("""
                 INSERT INTO lyntai_memory_node
@@ -943,11 +959,11 @@ public sealed class SqliteMemoryGraphStore(
                      created_at, last_recalled_position, recall_count, stability, difficulty,
                      encoding_ordinal, encoding_chars, encoding_at,
                      provenance_retrievability, provenance_salience, valid_from, valid_to, superseded_at, ended_reason,
-                     recheck, confirmed_at)
+                     recheck, confirmed_at, occurrence)
                 VALUES (@engine, @taskKey, @scope, @headline, @content, @hash, @grade, @metadata, @signals, @salience,
                         @createdAt, @position, @recallCount, @stability, @difficulty, @ordinal, @chars, @at,
                         @provenanceRetrievability, @provenanceSalience, @validFrom, @validTo, @supersededAt, @endedReason,
-                        @recheck, @confirmedAt)
+                        @recheck, @confirmedAt, @occurrence)
                 ON CONFLICT(engine, task_key, scope, content_hash) DO NOTHING
                 RETURNING id
                 """, ImportArgs(engine, taskKey, node, hash, head), transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
@@ -983,7 +999,7 @@ public sealed class SqliteMemoryGraphStore(
         provenanceRetrievability = node.ProvenanceRetrievability, provenanceSalience = node.ProvenanceSalience,
         validFrom = node.ValidFrom?.ToUniversalTime(), validTo = node.ValidTo?.ToUniversalTime(),
         supersededAt = node.SupersededAt?.ToUniversalTime(), endedReason = node.EndedReason,
-        recheck = node.Recheck, confirmedAt = node.ConfirmedAt?.ToUniversalTime(),
+        recheck = node.Recheck, confirmedAt = node.ConfirmedAt?.ToUniversalTime(), occurrence = node.Occurrence,
     };
 
     /// <inheritdoc />

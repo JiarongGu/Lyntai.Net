@@ -192,16 +192,16 @@ describe('check-counts — the counters, pinned against the real tree', () => {
     // verify-gate counter earned: a counter and a hard-coded number agree until the counter is wrong, and
     // then they agree anyway. This one re-derives from `git ls-files` instead of a manual directory walk.
     const tracked = execFileSync('git', ['ls-files', '-z', 'src/Lyntai.Core/Memory'], { cwd: repo, encoding: 'utf8' })
-      .split('\0').filter((f) => f.endsWith('.cs'));
+      .split('\0').filter((f) => f.endsWith('.cs') && fs.existsSync(path.join(repo, f)));   // a deletion not staged yet is still listed
     const independent = tracked.reduce(
       (t, f) => t + (fs.readFileSync(path.join(repo, f), 'utf8').match(/MemoryOption\.Require\b/g) ?? []).length, 0);
     assert.equal(n, independent, 'the counter must agree with an independent walk of the same tree');
 
-    // The claim is per-FILE as well as per-site, and D78's prose names fifteen files. A counter that only
+    // The claim is per-FILE as well as per-site, and D78's prose names fourteen files. A counter that only
     // checked the total would pass while the "across eight files" half rotted — which is exactly how the
     // original pair (23 / four files) went wrong: BOTH numbers were stale, and only one was ever quoted twice.
     const files = tracked.filter((f) => /MemoryOption\.Require\b/.test(fs.readFileSync(path.join(repo, f), 'utf8')));
-    assert.equal(files.length, 15, `D78 says fifteen files; the tree has ${files.length}`);
+    assert.equal(files.length, 14, `D78 says fourteen files; the tree has ${files.length}`);
 
     // The pattern must read the LIVE count and ignore the historical one sitting in the same paragraph —
     // the distinction that keeps this gate from failing every time a new option is guarded.
@@ -232,7 +232,7 @@ describe('check-counts — the counters, pinned against the real tree', () => {
     // On the REAL tree the counter only has to agree with an independent walk — which holds at zero, and
     // is the check that keeps the registry entry honest as sites are added or answered.
     const tracked = execFileSync('git', ['ls-files', '-z', 'src/Lyntai.Core/Memory'], { cwd: repo, encoding: 'utf8' })
-      .split('\0').filter((f) => f.endsWith('.cs'));
+      .split('\0').filter((f) => f.endsWith('.cs') && fs.existsSync(path.join(repo, f)));   // a deletion not staged yet is still listed
     const lines = tracked.flatMap((f) => fs.readFileSync(path.join(repo, f), 'utf8').split(/\r?\n/))
       .filter((l) => /catch\s*\(\s*OperationCanceledException/.test(l));
     const guarded = lines.filter((l) => /when\s*\(\s*ct\.IsCancellationRequested\s*\)/.test(l));

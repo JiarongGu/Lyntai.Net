@@ -3,10 +3,11 @@ namespace Lyntai.Benchmarks;
 /// <summary><c>--layers</c> on both field benches: per question, was the gold evidence a CANDIDATE (an
 /// <c>Explain</c> recall's pool), in the RANKED page the reader saw, and was the ANSWER right — so a loss is
 /// placed in retrieval, ranking or reading rather than read off one end-to-end score.</summary>
-internal sealed class RecallLayers(string bench, IEnumerable<string> args)
+internal sealed class RecallLayers(string bench, IEnumerable<string> args, string? option = null,
+    BenchShard? shard = null)
 {
     private readonly Dictionary<string, List<(bool C, bool R, bool A, double F1)>> _rows = new(StringComparer.Ordinal);
-    private readonly BenchResults _results = new(bench, "recall-layers", args);
+    private readonly BenchResults _results = new(bench, "recall-layers", args, option, shard);
 
     /// <summary>Explained recalls whose returned set differed from the one the reader got — must be 0, or
     /// the candidate layer describes a different recall from the ranked one.</summary>

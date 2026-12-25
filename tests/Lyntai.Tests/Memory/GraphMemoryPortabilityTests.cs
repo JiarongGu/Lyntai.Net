@@ -307,6 +307,8 @@ public class GraphMemoryPortabilityTests
         // a reason with no end would read current under Current and as history to everything that asks StatesEnd
         { Second.Replace("\"elapsedAge\":0}", "\"elapsedAge\":0,\"endedReason\":\"moved away\"}", StringComparison.Ordinal), "endedReason" },
         { Second.Replace("\"elapsedAge\":0}", "\"elapsedAge\":0,\"recheck\":{\"on\":\"friday\"}}", StringComparison.Ordinal), "recheck" },
+        { Second.Replace("\"elapsedAge\":0}", "\"elapsedAge\":0,\"occurrence\":\" \"}", StringComparison.Ordinal), "occurrence" },
+        { Second.Replace("\"v\":1", "\"v\":4", StringComparison.Ordinal), "versions 1 to 3" },
     };
 
     /// <summary>The whole file is checked before the first write, exactly as a curated import is.</summary>

@@ -23,7 +23,7 @@ namespace Lyntai.Storage.FileSystem;
 internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateTimeOffset>? clock = null,
     int compactionFloor = 4096) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
     ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IUnsetPruningMemoryGraphStore
+    IUnsetPruningMemoryGraphStore, IOccurrenceMemoryGraphStore
 {
     private const string StateDirectory = "state";
 
@@ -220,7 +220,7 @@ internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateT
         h.Time("created") ?? throw new FormatException("'created' is required"), MemoryGraphState.Own(h.Map("metadata")),
         ValidFrom: h.Time("validFrom"), ValidTo: h.Time("validTo"), SupersededBy: h.Long("supersededBy"),
         SupersededAt: h.Time("supersededAt"), EndedReason: h.String("endedReason"), Revision: h.Long("revision") ?? 0,
-        Recheck: h.String("recheck"), ConfirmedAt: h.Time("confirmedAt"));
+        Recheck: h.String("recheck"), ConfirmedAt: h.Time("confirmedAt"), Occurrence: h.String("occurrence"));
 
     // the valid-time fields are written only where set, so a memory that never had any is the file it always was
     private static string MemoryFile(GraphNodeRecord r)
@@ -237,6 +237,7 @@ internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateT
         if (r.Revision > 0) header.Add("revision", r.Revision);
         if (r.Recheck is { } recheck) header.Add("recheck", recheck);
         if (r.ConfirmedAt is { } confirmed) header.Add("confirmedAt", confirmed);
+        if (r.Occurrence is { } occurrence) header.Add("occurrence", occurrence);
         return RecordFile.Write(header, r.Content);
     }
 
@@ -885,6 +886,17 @@ internal sealed class FileSystemMemoryGraphStore(FileSystemRoot root, Func<DateT
         {
             Load();
             return Task.FromResult(_graph.Get(engine, id));
+        }
+    }
+
+    public Task<GraphNode?> FindAsync(string engine, string taskKey, string scope, string content, string? occurrence,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (_lock)
+        {
+            Load();
+            return Task.FromResult(_graph.Find(engine, taskKey, scope, content, occurrence));
         }
     }
 

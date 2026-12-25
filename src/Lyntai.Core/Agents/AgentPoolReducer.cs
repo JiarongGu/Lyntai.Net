@@ -15,7 +15,7 @@ namespace Lyntai.Agents;
 /// success, a clear or an evidence observation names the revision it is about, and one that does not match the hold's
 /// is ignored. A lease is resolved only by the token that owns it. A hold's identity is never reused: a hold recreated
 /// under a removed id continues from the highest revision that id reached.</para></summary>
-public static class AgentPoolReducer
+internal static class AgentPoolReducer
 {
     // ── scopes ───────────────────────────────────────────────────────────────────────────────────
 

@@ -26,6 +26,7 @@ public class SqliteConnectionFactoryTests : IDisposable
         Assert.Equal("wal", await conn.ExecuteScalarAsync<string>("PRAGMA journal_mode"));
         Assert.Equal(1L, await conn.ExecuteScalarAsync<long>("PRAGMA foreign_keys"));
         Assert.Equal(5000L, await conn.ExecuteScalarAsync<long>("PRAGMA busy_timeout"));
+        Assert.Equal(1L, await conn.ExecuteScalarAsync<long>("PRAGMA secure_delete"));
         Assert.Equal(42L, await conn.ExecuteScalarAsync<long>("SELECT 42"));
     }
 
@@ -58,6 +59,7 @@ public class SqliteConnectionFactoryTests : IDisposable
         Assert.Equal("wal", conn.ExecuteScalar<string>("PRAGMA journal_mode"));
         Assert.Equal(1L, conn.ExecuteScalar<long>("PRAGMA foreign_keys"));
         Assert.Equal(5000L, conn.ExecuteScalar<long>("PRAGMA busy_timeout"));
+        Assert.Equal(1L, conn.ExecuteScalar<long>("PRAGMA secure_delete"));
     }
 
 }

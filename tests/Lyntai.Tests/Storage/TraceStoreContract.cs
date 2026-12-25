@@ -104,6 +104,24 @@ public static class TraceStoreContract
         await writer;
     }
 
+    /// <summary>A trace's text is stored as every store stores text (D262, D359): a lone surrogate and a NUL become
+    /// U+FFFD, and a session id written with one finds its trace. A step's detail carries a provider's own words, so a
+    /// store that refused them would lose the whole trace.</summary>
+    public static async Task Text_no_backend_can_spell_is_stored_as_U_FFFD(ITraceStore store, string key)
+    {
+        await store.SaveAsync(Sample(key + "\0") with
+        {
+            Mode = "mode \0",
+            Steps = [new TraceStep { Kind = "llm \0", Label = "label \uD83D", Detail = "cut \uD83D nul \0" }],
+        });
+
+        var loaded = await store.GetAsync(key + "\0");
+
+        Assert.Equal((key + "\uFFFD", "mode \uFFFD"), (loaded?.SessionId, loaded?.Mode));
+        var step = Assert.Single(loaded!.Steps);
+        Assert.Equal(("llm \uFFFD", "label \uFFFD", "cut \uFFFD nul \uFFFD"), (step.Kind, step.Label, step.Detail));
+    }
+
     public static async Task Unknown_session_returns_null(ITraceStore store, string key)
     {
         Assert.Null(await store.GetAsync(key + "-nope"));

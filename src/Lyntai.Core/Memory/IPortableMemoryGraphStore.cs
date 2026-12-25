@@ -78,7 +78,7 @@ public sealed record GraphLink(long From, long To, string Kind, double Weight,
 /// node is imported into.</summary>
 /// <param name="Scope">Variant scope.</param>
 /// <param name="Headline">The one-line form.</param>
-/// <param name="Content">The full text; with the scope, the engine and the task, its identity.</param>
+/// <param name="Content">The full text; with the scope, the engine, the task and <see cref="Occurrence"/>, its identity.</param>
 /// <param name="Grade">Associative or authoritative; never <see cref="MemoryGrade.Inherit"/>.</param>
 /// <param name="CreatedAt">When it was first stored, wherever that was.</param>
 /// <param name="RecallCount">How many times it has been recalled.</param>
@@ -123,6 +123,10 @@ public sealed record GraphNodeImport(
 
     /// <summary>When a check last held, or null; honoured as <see cref="Recheck"/> is.</summary>
     public DateTimeOffset? ConfirmedAt { get; init; }
+
+    /// <summary>Which happening it is, or null; honoured only by a store implementing <see cref="IOccurrenceMemoryGraphStore"/>, and
+    /// the engine refuses to import one into any other.</summary>
+    public string? Occurrence { get; init; }
 }
 
 /// <summary>Where one imported node landed: <paramref name="Id"/> in this store, and whether this import

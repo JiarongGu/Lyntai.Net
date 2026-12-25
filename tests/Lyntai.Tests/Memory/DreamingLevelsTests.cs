@@ -118,6 +118,7 @@ public sealed class DreamingLevelsTests : IDisposable
     [Theory]
     [InlineData(DreamRecipe.LinkedRows)]
     [InlineData(DreamRecipe.NearestOnly)]
+    [InlineData(DreamRecipe.BothEnds)]
     [InlineData((DreamRecipe)64)]
     public async Task A_recipe_flag_that_would_change_nothing_is_refused(DreamRecipe recipe)
     {

@@ -1,7 +1,7 @@
 namespace Lyntai.Inference;
 
-/// <summary>The cooldown-and-admission bookkeeping every router carries — one copy of what the three routers
-/// share, which is not the merge <c>docs/DECISIONS.md</c> D153 refused: each keeps its own key SHAPE, and this
+/// <summary>The cooldown-and-admission bookkeeping every router carries — one copy of what the text and the
+/// generic router share, which is not the merge <c>docs/DECISIONS.md</c> D153 refused: each keeps its own key SHAPE, and this
 /// holds only the identity, the permit and the bench test.
 ///
 /// <para><b>The configuration delegate must return a STABLE key for a given instance.</b> One attempt asks it
@@ -12,7 +12,7 @@ namespace Lyntai.Inference;
 /// <param name="admission">Bounds concurrent attempts per configuration, or null for unbounded.</param>
 /// <param name="configuration">Which configuration a provider runs under; null (or a null return) keys on its
 /// id and applies no admission.</param>
-/// <param name="scope">The domain prefix on every cooldown key (<c>generation::</c>, <c>vector::</c>), so one
+/// <param name="scope">The domain prefix on every cooldown key (<c>vector::</c>, <c>score::</c>), so one
 /// domain's outage never benches another's backend sharing an id; empty for the text router's bare keys.</param>
 internal sealed class RouterBookkeeping(
     DeadHostTracker? deadHosts,
@@ -23,9 +23,6 @@ internal sealed class RouterBookkeeping(
     // resolved once: the no-delegate case must cost nothing per candidate, and a null-returning delegate must
     // be indistinguishable from no delegate at all
     private readonly Func<IModelProvider, ProviderKey?> _configuration = configuration ?? (_ => null);
-
-    /// <summary>The shared tracker, or null.</summary>
-    public DeadHostTracker? DeadHosts => deadHosts;
 
     /// <summary>A provider's cooldown key: its CONFIGURATION when one is known, else its id — so two
     /// configurations of one backend bench independently while two consumers of one downed host share a bench —

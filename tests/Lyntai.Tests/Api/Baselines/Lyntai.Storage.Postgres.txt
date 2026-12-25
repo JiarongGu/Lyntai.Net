@@ -88,6 +88,7 @@ sealed class Lyntai.Storage.Postgres.PostgresMemoryGraphStore
     EndAsync(String engine, GraphEnd end, CancellationToken ct = default) : Task<GraphEndResult>
     EndKeyedAsync(String engine, GraphEnd end, GraphOperationKey key, CancellationToken ct = default) : Task<GraphKeyed<GraphEndResult>>
     ExportAsync(String engine, String taskKey, String scope, CancellationToken ct = default) : Task<MemoryGraphExport>
+    FindAsync(String engine, String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<GraphNode>
     ForgetAsync(String engine, String taskKey, String scope, CancellationToken ct = default) : Task
     GetAsync(String engine, Int64 id, CancellationToken ct = default) : Task<GraphNode>
     ImportLinksAsync(String engine, IReadOnlyList<GraphLink> links, CancellationToken ct = default) : Task<Int32>

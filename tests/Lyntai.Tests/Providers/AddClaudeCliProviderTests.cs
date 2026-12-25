@@ -26,7 +26,8 @@ public class AddClaudeCliProviderTests
             var reply = await router.CompleteAsync([new("claude-cli")],
                 new TextRequest { Messages = [TextMessage.User("via router")] });
 
-            Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
+            // an intermittent failure here carries its cause only in the detail (TASKS.md, the nine that spawn a process)
+            Assert.True(reply.Verdict == ProviderVerdict.Ok, $"{reply.Verdict}: {reply.Detail}");
             Assert.Equal("stub reply: via router", reply.Text);
         }
         finally

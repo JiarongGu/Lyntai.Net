@@ -27,6 +27,8 @@ public class AgentFailureSentenceTests
     [Theory] // each sentence recorded or source-derived (docs/agent-provider-layer.md §2), read as its kind and detail
     [InlineData("Internal error: Your workspace is out of credits. Ask your workspace owner to refill in order to continue.",
         AgentFailureKind.Limit, RestrictionCause.Credit, RestrictionSubject.Account, RecoveryKind.OwnerAction)]
+    [InlineData("Internal error: Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)",
+        AgentFailureKind.Limit, RestrictionCause.Credit, RestrictionSubject.Account, RecoveryKind.OwnerAction)]   // REAL: a host's record of claude-agent-acp 0.109.1, code -32603 with no data
     [InlineData("You’ve hit your usage limit. Upgrade to Pro, or try again later.",
         AgentFailureKind.Limit, RestrictionCause.Quota, RestrictionSubject.Account, RecoveryKind.Unknown)]
     [InlineData("You’ve hit your usage limit for gpt-5-codex. Switch to another model now, or try again later.",

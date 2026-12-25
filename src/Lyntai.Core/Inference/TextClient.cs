@@ -38,10 +38,17 @@ public sealed class TextClient : ITextClient, IRoutedCandidates
     IReadOnlyList<ProviderCandidate>? IRoutedCandidates.RoutedCandidates => Candidates;
 
     public Task<TextResponse> CompleteAsync(TextRequest req, CancellationToken ct = default) =>
-        _router.CompleteAsync(Candidates, req, ct);
+        _router.CompleteAsync(CandidatesFor(req), req, ct);
 
     public IAsyncEnumerable<TextChunk> StreamAsync(TextRequest req, CancellationToken ct = default) =>
-        _router.StreamAsync(Candidates, req, ct);
+        _router.StreamAsync(CandidatesFor(req), req, ct);
+
+    private IReadOnlyList<ProviderCandidate> CandidatesFor(TextRequest req)
+    {
+        var candidates = Candidates;
+        req.Keyed?.Check(candidates);
+        return candidates;
+    }
 
     public ValueTask<ProviderCapabilities?> GetCapabilitiesAsync(TextRequest req, CancellationToken ct = default) =>
         _router.GetCapabilitiesAsync(Candidates, req, ct);

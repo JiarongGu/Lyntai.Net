@@ -67,7 +67,7 @@ internal sealed class HttpExchanges(TimeProvider? time = null)
     public void Broke(bool timedOut) =>
         Failure = new AgentFailure(AgentFailureKind.Transient, timedOut ? "http:inactivity-timeout" : "http:stream-broke");
 
-    // The same set `ProviderVerdictClassifier.NeverReachedTheBackend` states for a submit (internal to Core): a
+    // A refused connection, a name that would not resolve, a TLS handshake that never completed. Not a catch-all: a
     // timeout, a protocol error mid-response or anything unrecognised may have been delivered.
     private static bool NeverReached(Exception ex) => ex switch
     {

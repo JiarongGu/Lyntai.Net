@@ -31,7 +31,9 @@ public static class SqliteStorageBuilderExtensions
     /// (it wins — the domain stores register with <c>TryAdd</c>).
     /// <para><paramref name="migration"/> picks the schema-migration mode — see
     /// <see cref="SchemaMigration"/> (<c>OnStartup</c> default · <c>OnFirstUse</c> deferred ·
-    /// <c>None</c> app-owned schema, e.g. via <see cref="MigrationRunnerService.MigrateUp(string)"/>).</para></summary>
+    /// <c>None</c> app-owned schema, e.g. via <see cref="MigrationRunnerService.MigrateUp(string)"/>).</para>
+    /// <para>A database that an earlier version made and that holds data is refused with an <see cref="InvalidOperationException"/>, here or
+    /// on first use: <see cref="SqliteDatabaseImport"/> carries it into a new one.</para></summary>
     public static LyntaiBuilder UseSqliteStorage(this LyntaiBuilder builder, string dbPath,
         SchemaMigration migration = SchemaMigration.OnStartup) =>
         builder.UseSqliteStorage(dbPath, StorageFeature.All, migration);
@@ -65,9 +67,9 @@ public static class SqliteStorageBuilderExtensions
     /// so the app owns connection creation, pooling, and lifecycle (e.g. a connection drawn from its own
     /// pool). Lyntai runs no migrations here; own the schema, or migrate on your own factory beforehand.
     /// The SQL is SQLite-dialect, so the factory must open SQLite connections.
-    /// <para><b>Each connection must also carry two things <see cref="SqliteConnectionFactory"/> applies</b>:
+    /// <para><b>Each connection must also carry three things <see cref="SqliteConnectionFactory"/> applies</b>:
     /// <c>PRAGMA foreign_keys=ON</c>, since deleting a memory removes its edges and subjects by cascade and without it they
-    /// are left behind; and the scalar function <c>lyntai_fold</c>, upper case by the invariant culture
+    /// are left behind; <c>PRAGMA secure_delete=ON</c>, without which a forgotten text stays readable in the file; and the scalar function <c>lyntai_fold</c>, upper case by the invariant culture
     /// (<c>conn.CreateFunction("lyntai_fold", (string? s) =&gt; s?.ToUpperInvariant(), isDeterministic: true)</c>), which a
     /// substring search calls and fails without.</para></summary>
     public static LyntaiBuilder UseSqliteStorage(this LyntaiBuilder builder, IDbConnectionFactory factory) =>

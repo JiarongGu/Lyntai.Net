@@ -7,7 +7,8 @@ namespace Lyntai.Memory.Ranking;
 /// <see cref="RelevanceWeight"/>'s own remarks. Ranking by POSITION rather than value is the whole reason
 /// this policy exists beside <see cref="MultiplicativeRankingPolicy"/>: a bm25-derived relevance, a [0,1]
 /// retrievability, an unbounded salience and an integer hop count share no numeric scale, so a product of
-/// them (Multiplicative's own formula) implicitly assumes one that fusing by rank never has to.</summary>
+/// them (Multiplicative's own formula) implicitly assumes one that fusing by rank never has to.
+/// <para>A signal at weight <c>0</c> is off: it is not ranked, and contributes exactly nothing.</para></summary>
 public sealed record ReciprocalRankFusionOptions
 {
     private readonly double _k = 60;
@@ -15,7 +16,7 @@ public sealed record ReciprocalRankFusionOptions
     private readonly double _retrievabilityWeight = 1;
     private readonly double _salienceWeight = 0;   // D89 — measured; see the property's own doc
     private readonly double _hopWeight = 1;
-    // 0 = off. Unmeasured, so it ships inert — see DiagnosticityWeight's own remarks.
+    // 0 = off: measured and refused (D62) — see DiagnosticityWeight's own remarks.
     private readonly double _diagnosticityWeight;
     private readonly double _relativeFloor = 0;
 
@@ -149,9 +150,10 @@ public sealed record ReciprocalRankFusionOptions
     /// ALSO measures how often an entry has been useful — penalising it penalises exactly the entries a
     /// caller keeps coming back to. The mechanism is not wrong; the proxy is, in a graph built this way.</para>
     ///
-    /// <para><b>When it might still earn its keep</b>, so the option is not dead weight: a deployment whose
-    /// edges come predominantly from SUBJECT ANNOTATION has a degree meaning "shares a handle with many
-    /// things" rather than "has been recalled a lot" — the condition the fan effect actually describes.</para>
+    /// <para><b>Where it helps:</b> a graph whose edges are shared SUBJECTS and not co-recall
+    /// (<see cref="GraphMemoryOptions.CoRecallCap"/> at 0), where degree means "shares a handle with many things". On two
+    /// synthetic ones <c>1</c> cut the miss by more than half and <c>2</c> was too much for one of them
+    /// (<c>memory-fan --subjects</c>), so try it on your own records first.</para>
     /// <para>Domain and failure mode identical to <see cref="RelevanceWeight"/>: FINITE and <c>&gt;= 0</c>.
     /// A negative weight would invert the signal and promote hubs, which is the opposite of the point.</para>
     /// </summary>
@@ -278,19 +280,23 @@ public sealed class ReciprocalRankFusionPolicy(ReciprocalRankFusionOptions? opti
         foreach (var candidate in rankable)
             if (!candidate.Ranks.IsEmpty) { anyRanks = true; break; }
 
-        int[] relevanceRank = anyRanks ? [] : RankPositions(rankable, static c => c.Node.Relevance, ascending: false);
-        var retrievabilityRank = RankPositions(rankable, static c => c.Retrievability, ascending: false);
-        var salienceRank = RankPositions(rankable, static c => MemorySignals.Salience(c.Node.Signals),
-            ascending: false);
+        var relevanceRank = anyRanks
+            ? null
+            : RankPositions(rankable, _options.RelevanceWeight, static c => c.Node.Relevance, ascending: false);
+        var retrievabilityRank = RankPositions(rankable, _options.RetrievabilityWeight,
+            static c => c.Retrievability, ascending: false);
+        var salienceRank = RankPositions(rankable, _options.SalienceWeight,
+            static c => MemorySignals.Salience(c.Node.Signals), ascending: false);
         // hop is a DISTANCE, not a strength — nearer (numerically smaller) is better, the one signal here
         // that ranks ascending. See ReciprocalRankFusionOptions.HopWeight's own doc for why this is a
         // deliberate deviation from the design spec's three-signal list rather than an oversight.
-        var hopRank = RankPositions(rankable, static c => (double)c.Hop, ascending: true);
+        var hopRank = RankPositions(rankable, _options.HopWeight, static c => (double)c.Hop, ascending: true);
         // Degree ranks ASCENDING for the same reason hop does: it is a count to be small, not a strength to
         // be large. A node adjacent to everything discriminates nothing (ACT-R's fan effect), and degree 0 —
         // an entry that reached the set on its own textual merits with no hub inflating it — is therefore the
         // most diagnostic rather than a case to exclude.
-        var diagnosticityRank = RankPositions(rankable, static c => (double)c.Node.Degree, ascending: true);
+        var diagnosticityRank = RankPositions(rankable, _options.DiagnosticityWeight,
+            static c => (double)c.Node.Degree, ascending: true);
 
         var scored = new List<RankedMemory>(rankable.Count);
         for (var i = 0; i < rankable.Count; i++)
@@ -308,15 +314,15 @@ public sealed class ReciprocalRankFusionPolicy(ReciprocalRankFusionOptions? opti
             }
             else
             {
-                relevance = _options.RelevanceWeight / (_options.K + relevanceRank[i]);
+                relevance = Term(_options.RelevanceWeight, relevanceRank, i);
             }
 
             var score =
                 relevance +
-                _options.RetrievabilityWeight / (_options.K + retrievabilityRank[i]) +
-                _options.SalienceWeight / (_options.K + salienceRank[i]) +
-                _options.HopWeight / (_options.K + hopRank[i]) +
-                _options.DiagnosticityWeight / (_options.K + diagnosticityRank[i]);
+                Term(_options.RetrievabilityWeight, retrievabilityRank, i) +
+                Term(_options.SalienceWeight, salienceRank, i) +
+                Term(_options.HopWeight, hopRank, i) +
+                Term(_options.DiagnosticityWeight, diagnosticityRank, i);
             // The shared post-hoc guard, and NOT because this formula is shaped like the multiplicative one.
             // The sum is NOT finite by construction — true at the
             // shipped weights, false in general: every weight is validated finite and >= 0 with NO upper
@@ -333,13 +339,20 @@ public sealed class ReciprocalRankFusionPolicy(ReciprocalRankFusionOptions? opti
         return MemoryRankingContract.Finish(scored, _options.RelativeFloor);
     }
 
-    /// <summary>Each candidate's COMPETITION rank on one signal (<see cref="MemoryRankingContract.CompetitionRanks"/>).
+    /// <summary>One signal's share of a candidate's score: <c>w / (K + rank)</c>, or 0 for a signal that is off.</summary>
+    private double Term(double weight, int[]? ranks, int candidate) =>
+        ranks is null ? 0 : weight / (_options.K + ranks[candidate]);
+
+    /// <summary>Each candidate's COMPETITION rank on one signal (<see cref="MemoryRankingContract.CompetitionRanks"/>),
+    /// or null where <paramref name="weight"/> is 0: its term is 0 at every rank, so there is nothing to sort for.
     /// A fully tied signal is ordinary here, not exotic: <see cref="MemorySignals.Salience"/> is the same neutral
     /// value for every candidate nothing judged (the default deployment has no vector backend), and every
     /// direct hit shares hop 0 on a fresh graph — so such a signal drops out rather than ranking by position.</summary>
-    private static int[] RankPositions(IReadOnlyList<MemoryCandidate> candidates,
+    private static int[]? RankPositions(IReadOnlyList<MemoryCandidate> candidates, double weight,
         Func<MemoryCandidate, double> key, bool ascending)
     {
+        if (weight == 0) return null;
+
         var values = new double[candidates.Count];
         for (var i = 0; i < values.Length; i++) values[i] = key(candidates[i]);
         return MemoryRankingContract.CompetitionRanks(values, ascending);

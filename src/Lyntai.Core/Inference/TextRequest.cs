@@ -60,4 +60,12 @@ public sealed record TextRequest
     /// asks every candidate in order: a CLI then receives the schema as prompt text, and tools a backend
     /// cannot call go uncalled with a warning. Inert on a request carrying neither.</summary>
     public bool RequireNativeSupport { get; init; }
+
+    /// <summary>Set by the response cache on the request it passes down; the router clears it before a provider sees
+    /// the request.</summary>
+    internal Caching.KeyedRouting? Keyed { get; init; }
+
+    /// <summary>Set by a layer that settles or records this call, on the request it passes down; the router adds what
+    /// each attempt billed, and clears it before a provider sees the request.</summary>
+    internal CallSpend? Spend { get; init; }
 }

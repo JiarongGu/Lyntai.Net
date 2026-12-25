@@ -44,7 +44,7 @@ public sealed class GraphMemoryEngine(
     ILogger<GraphMemoryEngine>? logger = null)
     : IMemoryEngine, IExpandableMemory, ILinkableMemory, IRelinkableMemory, IForgettableMemory, IPrunableMemory,
         IReindexableMemory, IPortableMemory, ITemporalMemory, IEndableMemory, IMemoryCandidates, IRelatableMemory, IConfirmableMemory,
-        IKeyedMemory, ISupersedingMemory, IViewableMemory
+        IKeyedMemory, ISupersedingMemory, IViewableMemory, IOccurrenceMemory
 {
     private readonly GraphMemoryOptions _options = options ?? new GraphMemoryOptions();
     private readonly IMemoryRetrievabilityPolicy _policy =
@@ -346,6 +346,7 @@ public sealed class GraphMemoryEngine(
         var relations = await ResolveRelationsAsync(write, ct).ConfigureAwait(false);
         var declared = await ResolveDeclaredLinksAsync(write, ct).ConfigureAwait(false);
         CheckRecheck(write);
+        CheckOccurrence(write);
 
         // A repeat of a keyed write answers its receipt BEFORE the embed and the annotation, which are the costly steps
         var call = await KeyedRememberAsync(write, declared, ct).ConfigureAwait(false);
@@ -406,7 +407,8 @@ public sealed class GraphMemoryEngine(
         // the node has an id) and EnrichAsync below (linking + indexing, which needs it after). Without a
         // vector store there is nothing to compare against, so nothing is judged or linked — the honest
         // answer, not a degraded one. Before the annotation, so a write that lost its vector can skip it.
-        var search = await _vectors.SearchAsync(write, _options.SimilarityK, ct).ConfigureAwait(false);
+        var search = await WithoutItselfAsync(write, await _vectors.SearchAsync(write, _options.SimilarityK, ct).ConfigureAwait(false), ct)
+            .ConfigureAwait(false);
         var skipAnnotation = _options.SkipAnnotationWithoutVector
             && search is null && _options.SimilarityK > 0 && _vectors.Owed;
 
@@ -435,7 +437,7 @@ public sealed class GraphMemoryEngine(
 
         var tick = _age.Advance(write, Name);
 
-        var (signals, salienceProvenance) = CollectSignals(write, Probe(write, search, _options.SimilarCountFloor));
+        var (signals, salienceProvenance) = CollectSignals(write, Probe(search, _options.SimilarCountFloor));
 
         var node = new GraphNodeWrite(Name, write.TaskKey, write.Scope, headline, write.Content, grade,
             StoredStability(tick.Encoding), Ordinary(tick.Position),
@@ -450,10 +452,29 @@ public sealed class GraphMemoryEngine(
             // no start already, so repeating the same write does not move it
             ValidFromIfUnset = startIfUnset,
             Recheck = write.Recheck,
+            Occurrence = write.Occurrence,
             KeepStoredMetadata = write.KeepStoredMetadata,
         };
 
         return (node, search, annotated, answered);
+    }
+
+    /// <summary>The write's similarity search without its own earlier vector, which a re-remember finds at cosine ≈ 1: left in, it
+    /// would judge the write as minimally novel and silently erase the salience the FIRST write earned — the inverse of intent,
+    /// since a re-remembered entry is the one being reinforced. A match in the same words is a neighbour only where the store
+    /// holds it as another occurrence of them; one it holds no more is an index left behind.</summary>
+    private async Task<(float[] Vector, IReadOnlyList<VectorMatch> Near)?> WithoutItselfAsync(MemoryWrite write,
+        (float[] Vector, IReadOnlyList<VectorMatch> Near)? search, CancellationToken ct)
+    {
+        if (search is not { } found) return null;
+        var near = new List<VectorMatch>(found.Near.Count);
+        foreach (var match in found.Near)
+            if (!string.Equals(match.Payload, write.Content, StringComparison.Ordinal)
+                || (HoldsOccurrences && long.TryParse(match.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)
+                    && await store.GetAsync(Name, id, ct).ConfigureAwait(false) is { } node
+                    && string.Equals(node.Content, write.Content, StringComparison.Ordinal) && !IsThisWrite(node, write)))
+                near.Add(match);
+        return (found.Vector, near);
     }
 
     /// <summary>What a write states about valid time, checked and resolved before anything is written: the entries it
@@ -511,11 +532,12 @@ public sealed class GraphMemoryEngine(
         return ids;
     }
 
-    // a write's identity is (engine, task, scope, content), the dedup key; the engine is this one by construction
+    // a write's identity is (engine, task, scope, content, occurrence), the dedup key; the engine is this one by construction
     private static bool IsThisWrite(GraphNode node, MemoryWrite write) =>
         string.Equals(node.TaskKey, write.TaskKey, StringComparison.Ordinal)
         && string.Equals(node.Scope, write.Scope, StringComparison.Ordinal)
-        && string.Equals(node.Content, write.Content, StringComparison.Ordinal);
+        && string.Equals(node.Content, write.Content, StringComparison.Ordinal)
+        && string.Equals(node.Occurrence, write.Occurrence, StringComparison.Ordinal);
 
     /// <summary>Store the successor and end each predecessor in the store's ONE change, with no reason and no revision judged, so a
     /// failure leaves neither moved. A refusal throws as the two steps did, having written nothing.</summary>
@@ -529,19 +551,23 @@ public sealed class GraphMemoryEngine(
             " The write was not stored, so nothing was ended.");
     }
 
+    private const string StaysEnded = "An ended entry stays ended: state the claim in other words or as another occurrence " +
+        $"({nameof(MemoryWrite)}.{nameof(MemoryWrite.Occurrence)}), or end the entries without a successor.";
+
     // the store's result says which predecessor refused; the cause is read back, so the message names it as the two steps did
     private async Task<string> RefusalAsync(GraphNodeWrite node, IReadOnlyList<GraphPredecessorResult> results, DateTimeOffset at,
         CancellationToken ct)
     {
-        // the entry the write's content lands on, if one exists: its identity is the content, within the task and scope
-        var own = (await store.SeedAsync(Name, node.TaskKey, node.Scope, node.Content, 20, ct).ConfigureAwait(false))
-            .FirstOrDefault(n => string.Equals(n.Content, node.Content, StringComparison.Ordinal));
+        // the entry the write lands on, if one exists; a store without occurrences holds one per content, which a seed finds
+        var own = store is IOccurrenceMemoryGraphStore identified
+            ? await identified.FindAsync(Name, node.TaskKey, node.Scope, node.Content, node.Occurrence, ct).ConfigureAwait(false)
+            : (await store.SeedAsync(Name, node.TaskKey, node.Scope, node.Content, 20, ct).ConfigureAwait(false))
+                .FirstOrDefault(n => string.Equals(n.Content, node.Content, StringComparison.Ordinal));
         // the start the store took: a stated one replaces what the entry held unless an end's reason fixed its bounds (D91)
         var start = (own?.EndedReason is null ? node.ValidFrom : null) ?? own?.ValidFrom ?? at;
         if (own?.Validity is { } validity && validity.HasEndedBy(start))
             return $"This write's content is entry '{own.Id}', which has ended" +
-                (validity.EndedReason is { } why ? $" (\"{why}\")" : "") + ", so it cannot supersede anything. " +
-                "An ended entry stays ended: state the claim in other words, or end the entries without a successor.";
+                (validity.EndedReason is { } why ? $" (\"{why}\")" : "") + ", so it cannot supersede anything. " + StaysEnded;
         var causes = new List<string>();
         foreach (var p in results.Where(r => r.Standing != GraphPredecessorStanding.Unmoved))
         {
@@ -569,8 +595,7 @@ public sealed class GraphMemoryEngine(
         if (stored?.Validity is { } validity && validity.HasEndedBy(at))
             throw new InvalidOperationException(
                 $"This write's content is entry '{successor}', which has ended" +
-                (validity.EndedReason is { } why ? $" (\"{why}\")" : "") + ", so it cannot supersede anything; nothing was ended. " +
-                "An ended entry stays ended: state the claim in other words, or end the entries without a successor.");
+                (validity.EndedReason is { } why ? $" (\"{why}\")" : "") + ", so it cannot supersede anything; nothing was ended. " + StaysEnded);
         // the start the write STATED was checked before it; one it did not is only known now, from the stored entry
         if (!startStated)
             foreach (var id in predecessors)
@@ -628,7 +653,7 @@ public sealed class GraphMemoryEngine(
             .Select(f => new MemoryUpdateCandidate(new MemoryItem(
                 new MemoryRef(Name, f.Node.Id.ToString(CultureInfo.InvariantCulture)), f.Node.Headline, f.Node.Content,
                 f.Node.Grade, f.Score, Retrievability(f.Node), f.Node.Degree, f.Node.Metadata)
-            { Validity = f.Node.Validity, Revision = RevisionOf(f.Node) }, f.Basis))];
+            { Validity = f.Node.Validity, Revision = RevisionOf(f.Node), Occurrence = f.Node.Occurrence }, f.Basis))];
     }
 
     // live now, in the write's own scope, and not the entry the write is
@@ -658,6 +683,33 @@ public sealed class GraphMemoryEngine(
             throw new NotSupportedException(
                 $"Memory engine '{Name}' cannot hold a re-check: its store ({store.GetType().Name}) does not implement " +
                 $"{nameof(IConfirmableMemoryGraphStore)}, so the text would be dropped.");
+    }
+
+    /// <inheritdoc />
+    public bool HoldsOccurrences => store is IOccurrenceMemoryGraphStore;
+
+    /// <inheritdoc />
+    public async Task<MemoryItem?> FindAsync(string taskKey, string scope, string content, string? occurrence, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(taskKey);
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(content);
+        ct.ThrowIfCancellationRequested();
+        if (store is not IOccurrenceMemoryGraphStore identified) throw HoldsNoOccurrence("an entry could not be told from another");
+        return await identified.FindAsync(Name, taskKey, scope, content, occurrence, ct).ConfigureAwait(false) is { } node ? Opened(node) : null;
+    }
+
+    private NotSupportedException HoldsNoOccurrence(string consequence) =>
+        new($"Memory engine '{Name}' cannot hold an occurrence: its store ({store.GetType().Name}) does not implement " +
+            $"{nameof(IOccurrenceMemoryGraphStore)}, so {consequence}.");
+
+    /// <summary>An occurrence is bounded and needs a store that tells entries apart by it, or the write would refresh another.</summary>
+    private void CheckOccurrence(MemoryWrite write)
+    {
+        if (write.Occurrence is null) return;
+        if (MemoryOccurrenceRefusal.Problem(write.Occurrence) is { } problem)
+            throw new ArgumentException($"Nothing was written: {problem}.", nameof(write));
+        if (!HoldsOccurrences) throw HoldsNoOccurrence("the write would refresh the entry already in those words");
     }
 
     // ---- keyed calls (IKeyedMemory) -------------------------------------------------------------------------
@@ -716,6 +768,13 @@ public sealed class GraphMemoryEngine(
                 .Select(l => MemoryFingerprint.Of(MemoryOperationKind.Remember, l.To, l.Kind, l.Symmetric))
                 .Order(StringComparer.Ordinal));
 
+    // what a call may state beyond the fields every fingerprint holds, each folded in only when stated, by the same rule
+    private static IEnumerable<object?> StatedBeyond(MemoryWrite write, IReadOnlyList<(long To, string Kind, bool Symmetric)> declared)
+    {
+        if (StatedLinks(declared) is { } links) yield return links;
+        if (write.Occurrence is { } occurrence) yield return $"occurrence:{occurrence}";
+    }
+
     private static void RequireKeyText(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > MemoryLimits.MaxOperationKeyChars)
@@ -744,8 +803,7 @@ public sealed class GraphMemoryEngine(
                 "A keyed write states no supersession or relation: each is its own call with its own receipt — " +
                 $"{nameof(ISupersedingMemory.SupersedeAsync)} and {nameof(IKeyedMemory.RelateKeyedAsync)}. Nothing was written.", nameof(write));
         object?[] stated = [Name, write.TaskKey, write.Scope, write.Content, write.Headline, StatedGrade(write),
-            StatedMetadata(write), write.ValidFrom, write.ValidTo, write.Recheck];
-        if (StatedLinks(declared) is { } links) stated = [.. stated, links];
+            StatedMetadata(write), write.ValidFrom, write.ValidTo, write.Recheck, .. StatedBeyond(write, declared)];
         var (keyed, key) = Keyed(new KeyedCall(operationKey, MemoryOperationKind.Remember,
             MemoryFingerprint.Of(MemoryOperationKind.Remember, stated)), write.TaskKey);
         var held = await keyed.ReceiptAsync(Name, write.TaskKey, operationKey, key.At, ct).ConfigureAwait(false);
@@ -798,6 +856,7 @@ public sealed class GraphMemoryEngine(
         }
         CheckLength(write);
         CheckRecheck(write);
+        CheckOccurrence(write);
 
         // a repeat answers its receipt BEFORE the checks that read the world, which a later change (a predecessor removed since)
         // would fail; the ids are the ones ResolvePredecessorsAsync returns, in the same order, so the fingerprint is the same
@@ -806,8 +865,7 @@ public sealed class GraphMemoryEngine(
         {
             object?[] stated = [Name, write.TaskKey, write.Scope, write.Content, write.Headline, StatedGrade(write),
                 StatedMetadata(write), write.ValidFrom, write.ValidTo, write.Recheck, supersession.Reason.Trim(),
-                string.Join(',', ids.Select(i => FormattableString.Invariant($"{i}@{expected[i]}")))];
-            if (StatedLinks(declared) is { } links) stated = [.. stated, links];
+                string.Join(',', ids.Select(i => FormattableString.Invariant($"{i}@{expected[i]}"))), .. StatedBeyond(write, declared)];
             var (_, made) = Keyed(new KeyedCall(operationKey, MemoryOperationKind.Supersede,
                 MemoryFingerprint.Of(MemoryOperationKind.Supersede, stated)), write.TaskKey);
             key = made;
@@ -992,7 +1050,8 @@ public sealed class GraphMemoryEngine(
         return [.. nodes.Select(n => new MemoryItem(
             new MemoryRef(Name, n.Id.ToString(CultureInfo.InvariantCulture)), n.Headline, n.Content, n.Grade, 1, Retrievability(n),
             n.Degree, n.Metadata)
-        { Validity = n.Validity, Revision = RevisionOf(n), Recheck = n.Recheck, ConfirmedAt = n.ConfirmedAt })];
+        { Validity = n.Validity, Revision = RevisionOf(n), Recheck = n.Recheck, ConfirmedAt = n.ConfirmedAt,
+            Occurrence = n.Occurrence })];
     }
 
     private const string DisputesKind = MemoryEdgeKinds.Disputes;
@@ -1365,10 +1424,9 @@ public sealed class GraphMemoryEngine(
         if (write.KeepStoredMetadata && await store.GetAsync(Name, id, ct).ConfigureAwait(false) is { } stored)
             write = write with { Metadata = stored.Metadata };
         var self = id.ToString(CultureInfo.InvariantCulture);
-        // BOTH checks: a backend that echoes back a trimmed or normalized payload slips a self-match past the content test
+        // and by id: a backend that echoes back a trimmed or normalized payload slips a self-match past the content test
         IReadOnlyList<VectorMatch> nearest = search is { } found
-            ? [.. found.Near.Where(m => !string.Equals(m.Payload, write.Content, StringComparison.Ordinal)
-                && !string.Equals(m.Id, self, StringComparison.Ordinal))]
+            ? [.. found.Near.Where(m => !string.Equals(m.Id, self, StringComparison.Ordinal))]
             : [];
         var context = new MemoryLinkingContext(Name, id, write, nearest, subjects, new LinkingReader(store, Name, write, _vectors));
 
@@ -1465,7 +1523,7 @@ public sealed class GraphMemoryEngine(
         foreach (var node in nodes.OrderBy(n => n.Id))
         {
             ct.ThrowIfCancellationRequested();
-            var write = new MemoryWrite(node.TaskKey, node.Scope, node.Content) { Headline = node.Headline, Metadata = node.Metadata };
+            var write = new MemoryWrite(node.TaskKey, node.Scope, node.Content) { Headline = node.Headline, Metadata = node.Metadata, Occurrence = node.Occurrence };
             var nearest = nearestOf.TryGetValue(node.Id, out var near) ? near : [];
             var context = new MemoryLinkingContext(Name, node.Id, write, nearest,
                 subjectsOf.TryGetValue(node.Id, out var subjects) ? subjects : [], new LinkingReader(store, Name, write, _vectors));
@@ -1528,29 +1586,19 @@ public sealed class GraphMemoryEngine(
     }
 
     /// <summary>What this write can be judged against, from the write's one similarity search —
-    /// how unlike its nearest neighbours it is, and how many neighbours there were to compare with, once
-    /// this write's own PRIOR vector (identical content, an earlier write) is excluded. Without that
-    /// exclusion a re-remember would find itself at cosine ≈ 1, be judged as minimally novel, and (via
-    /// <see cref="IMemorySaliencePolicy.Signals"/> reporting the neutral value) silently erase any salience the FIRST write
-    /// earned — the inverse of intent, since a re-remembered entry is the one being reinforced.
+    /// how unlike its nearest neighbours it is, and how many neighbours there were to compare with, its own prior vector
+    /// already excluded (<see cref="WithoutItselfAsync"/>).
     /// <para><b>No search, or nothing left after self-exclusion, reports novelty 0 with zero comparables —
     /// not 1.</b> Nothing to compare against is no information, not "unlike everything," which is the
     /// precise failure <see cref="SalienceOptions.MinimumComparables"/> exists to prevent, and it would
     /// arrive by the one route that guard cannot see.</para>
     /// <para>The THIRD member is the same neighbour list counted against a floor: how many actually
     /// resemble this write, where the second is merely how many there were.</para></summary>
-    private static (double Novelty, int Comparables, int Similar) Probe(MemoryWrite write,
-        (float[] Vector, IReadOnlyList<VectorMatch> Near)? search, double minSimilarity)
-    {
-        if (search is null) return (0, 0, 0);
-        var survivors = search.Value.Near
-            .Where(m => !string.Equals(m.Payload, write.Content, StringComparison.Ordinal))
-            .ToList();
-        return survivors.Count == 0
+    private static (double Novelty, int Comparables, int Similar) Probe(
+        (float[] Vector, IReadOnlyList<VectorMatch> Near)? search, double minSimilarity) =>
+        search is not { Near: { Count: > 0 } near }
             ? (0, 0, 0)
-            : (Math.Clamp(1 - survivors[0].Score, 0, 1), survivors.Count,
-               survivors.Count(m => m.Score >= minSimilarity));
-    }
+            : (Math.Clamp(1 - near[0].Score, 0, 1), near.Count, near.Count(m => m.Score >= minSimilarity));
 
     /// <summary>Collect signals from every registered salience policy, treating each one's own failure as "no
     /// signals from THAT policy" — a broken policy degrades to unmodulated decay, never to a lost write, and
@@ -1951,6 +1999,7 @@ public sealed class GraphMemoryEngine(
                 x.Candidate.Node.Grade, x.Candidate.Node.Relevance, x.Candidate.Retrievability,
                 x.Candidate.Node.Degree, x.Candidate.Node.Metadata) { Validity = x.Candidate.Node.Validity, Revision = RevisionOf(x.Candidate.Node),
                 Recheck = x.Candidate.Node.Recheck, ConfirmedAt = x.Candidate.Node.ConfirmedAt,
+                Occurrence = x.Candidate.Node.Occurrence,
                 Score = matcher?.Score(x.Candidate.Node.Headline, x.Candidate.Node.Content),
                 Span = query.Detail == MemoryDetail.Matching ? matcher?.Span(x.Candidate.Node.Content, query.SpanChars) : null,
                 Reach = reach.GetValueOrDefault(x.Candidate.Node.Id) })
@@ -2022,9 +2071,11 @@ public sealed class GraphMemoryEngine(
         var frontier = new List<long> { id };
         for (var level = 0; level < depth && frontier.Count > 0; level++)
         {
-            var next = await store.NeighboursAsync(Name, node.TaskKey, read.Traversal.Request(frontier, _options.DefaultLimit), ct).ConfigureAwait(false);
+            var request = read.Traversal.Request(frontier, _options.DefaultLimit);
+            if (expansion.IncludedKinds is { } kinds) request = request with { IncludedKinds = kinds, ExcludedKinds = null };
+            var next = await store.NeighboursAsync(Name, node.TaskKey, request, ct).ConfigureAwait(false);
             frontier = [];
-            foreach (var neighbour in Walked(next, read.Traversal))
+            foreach (var neighbour in Walked(next, expansion.IncludedKinds is null ? read.Traversal : null))
             {
                 if (!seen.Add(neighbour.Node.Id)) continue;
                 // Forgetting gets a vote in TRAVERSAL, not only in recall. Off at the shipped default, so
@@ -2044,9 +2095,7 @@ public sealed class GraphMemoryEngine(
 
         var items = new List<MemoryItem>(walked.Count + 1)
         {
-            // the expanded node carries its FULL content whatever its grade — that is what expansion IS
-            new(reference, node.Headline, node.Content, node.Grade, 1, Retrievability(node), node.Degree,
-                node.Metadata) { Validity = node.Validity, Revision = RevisionOf(node), Recheck = node.Recheck, ConfirmedAt = node.ConfirmedAt },
+            Opened(node),
         };
         // neighbours take the recall projection's rule: the caller's stated detail decides
         // the expanded entry is the origin: a walk rebases onto the hit it descends from (MemoryWalk)
@@ -2055,13 +2104,21 @@ public sealed class GraphMemoryEngine(
             w.Edge.Node.Headline, ProjectContent(w.Edge.Node, detail), w.Edge.Node.Grade, w.Edge.Node.Relevance,
             Retrievability(w.Edge.Node), w.Edge.Node.Degree, w.Edge.Node.Metadata)
             { Validity = w.Edge.Node.Validity, Revision = RevisionOf(w.Edge.Node), Recheck = w.Edge.Node.Recheck,
-              ConfirmedAt = w.Edge.Node.ConfirmedAt, Reach = ReachOf(w.Edge, w.Steps, id) }));
+              ConfirmedAt = w.Edge.Node.ConfirmedAt, Occurrence = w.Edge.Node.Occurrence, Reach = ReachOf(w.Edge, w.Steps, id) }));
 
         // The budget bounds the NEIGHBOURS, never the entry itself — the cut keeps its first item whatever it
         // costs. Null takes the engine's configured budget, itself null (unbounded) unless a host sets one.
         var result = (charBudget ?? _options.ExpandCharBudget) is { } budget ? MemoryBudget.Cut(items, budget) : items;
         return new MemoryRecall(result, RecallSources);
     }
+
+    // an entry named rather than searched for carries its FULL content whatever its grade — that is what opening one IS
+    private MemoryItem Opened(GraphNode node) =>
+        new(RefOf(node.Id), node.Headline, node.Content, node.Grade, 1, Retrievability(node), node.Degree, node.Metadata)
+        {
+            Validity = node.Validity, Revision = RevisionOf(node), Recheck = node.Recheck, ConfirmedAt = node.ConfirmedAt,
+            Occurrence = node.Occurrence,
+        };
 
     // ---- the read-only view (IViewableMemory) ---------------------------------------------------------------
 
@@ -2471,6 +2528,9 @@ public sealed class GraphMemoryEngine(
                 $"Memory engine '{Name}' cannot import re-checks: its store ({store.GetType().Name}) does not implement " +
                 $"{nameof(IConfirmableMemoryGraphStore)}, so the file's entries would arrive without them. Nothing was imported.");
 
+        if (!HoldsOccurrences && nodes.Any(n => n.Node.Occurrence is not null))
+            throw HoldsNoOccurrence("the file's entries in the same words would arrive as one. Nothing was imported");
+
         var results = await portable.ImportNodesAsync(Name, taskKey, [.. nodes.Select(n => n.Node)], ct).ConfigureAwait(false);
         var map = new Dictionary<long, long>(nodes.Count);
         for (var i = 0; i < nodes.Count; i++) map[nodes[i].Id] = results[i].Id;
@@ -2675,12 +2735,12 @@ public sealed class GraphMemoryEngine(
     /// position accumulator.</para></summary>
     // Re-ranked by the traversal policy over the DECAYED edge weight: the store's raw-weight order is a pre-sort, and a
     // link that stopped recurring must stop pulling its neighbour in. An edge weighed at zero or less is not walked.
-    private IEnumerable<GraphNeighbour> Walked(IReadOnlyList<GraphNeighbour> reached, IMemoryTraversalPolicy traversal) =>
+    private IEnumerable<GraphNeighbour> Walked(IReadOnlyList<GraphNeighbour> reached, IMemoryTraversalPolicy? traversal) =>
         reached
             .Select(n => (Neighbour: n,
-                Weight: traversal.Weigh(new MemoryTraversalEdge(n.From, n.Node.Id, n.Kind, n.EdgeWeight, EffectiveEdgeWeight(n))
-                    { ToKindDegree = n.KindDegree })))
-            .Where(x => x.Weight > 0)
+                Weight: traversal?.Weigh(new MemoryTraversalEdge(n.From, n.Node.Id, n.Kind, n.EdgeWeight, EffectiveEdgeWeight(n)))
+                    ?? EffectiveEdgeWeight(n)))
+            .Where(x => traversal is null || x.Weight > 0)
             .OrderByDescending(x => x.Weight)
             .ThenByDescending(x => x.Neighbour.Node.Id)
             .Select(x => x.Neighbour);
@@ -2747,7 +2807,7 @@ public sealed class GraphMemoryEngine(
         var values = new double[n];
         for (var i = 0; i < n; i++) values[i] = eligible[i].Relevance;
 
-        return new HashSet<double>(values).Count == 1
+        return Array.TrueForAll(values, v => v.Equals(values[0]))
             ? new int[n]   // unordered — every slot stays 0
             : MemoryRankingContract.CompetitionRanks(values, ascending: false);
     }

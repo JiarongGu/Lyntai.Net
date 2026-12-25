@@ -11,7 +11,7 @@ namespace Lyntai.Storage.InMemory;
 internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
 {
     private readonly Dictionary<long, GraphRow> _nodes = [];
-    private readonly Dictionary<(string Engine, string TaskKey, string Scope, string Content), long> _identity = [];
+    private readonly Dictionary<(string Engine, string TaskKey, string Scope, string Content, string? Occurrence), long> _identity = [];
     private readonly Dictionary<long, Dictionary<(long To, string Kind), GraphEdgeState>> _out = [];
     private readonly Dictionary<long, HashSet<long>> _in = [];
     // node → recording engine → subjects; a subject steers linking and seeding, never content recall
@@ -138,7 +138,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
         var change = new GraphChange();
         change.Totals.Add((write.Engine, totals));
 
-        if (_identity.TryGetValue((write.Engine, write.TaskKey, write.Scope, write.Content), out var id))
+        if (_identity.TryGetValue((write.Engine, write.TaskKey, write.Scope, write.Content, write.Occurrence), out var id))
         {
             var existing = _nodes[id];
             change.Nodes.Add((existing, Refresh(existing, write, totals)));
@@ -148,7 +148,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                 new GraphNodeRecord(_nextId, write.Engine, write.TaskKey, write.Scope, write.Headline, write.Content,
                     write.Grade, now, Own(write.Metadata),
                     ValidFrom: Utc(write.ValidFrom ?? write.ValidFromIfUnset), ValidTo: Utc(write.ValidTo),
-                    Recheck: write.Recheck),
+                    Recheck: write.Recheck, Occurrence: write.Occurrence),
                 new GraphNodeState(0, FiniteStability(write.InitialStability), totals.Position, Finite(write.Signals), totals.Ordinal,
                     totals.Chars, totals.EncodedAt, write.ProvenanceRetrievability, write.ProvenanceSalience,
                     MemorySignals.Difficulty(write.Signals)))));
@@ -588,11 +588,11 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
         if (nodes.Count == 0) return (change, results);
         if (!_totals.TryGetValue(engine, out var head))
             change.Totals.Add((engine, head = new GraphTotals(0, 0, 0, clock())));
-        var planned = new Dictionary<(string, string, string, string), long>();
+        var planned = new Dictionary<(string, string, string, string, string?), long>();
         var next = _nextId;
         foreach (var node in nodes)
         {
-            var identity = (engine, taskKey, node.Scope, node.Content);
+            var identity = (engine, taskKey, node.Scope, node.Content, node.Occurrence);
             if (_identity.TryGetValue(identity, out var held) || planned.TryGetValue(identity, out held))
             {
                 results.Add(new GraphNodeImportResult(held, false));
@@ -604,7 +604,8 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                 new GraphNodeRecord(id, engine, taskKey, node.Scope, node.Headline, node.Content, node.Grade,
                     node.CreatedAt, node.Metadata is { Count: > 0 } ? Own(node.Metadata) : null,
                     ValidFrom: Utc(node.ValidFrom), ValidTo: Utc(node.ValidTo), SupersededAt: Utc(node.SupersededAt),
-                    EndedReason: node.EndedReason, Recheck: node.Recheck, ConfirmedAt: Utc(node.ConfirmedAt)),
+                    EndedReason: node.EndedReason, Recheck: node.Recheck, ConfirmedAt: Utc(node.ConfirmedAt),
+                    Occurrence: node.Occurrence),
                 new GraphNodeState(node.RecallCount, FiniteStability(node.Stability), MemoryGraphAnchor.Behind(head.Position, node.Age),
                     Finite(node.Signals), MemoryGraphAnchor.Behind(head.Ordinal, node.OrdinalAge),
                     MemoryGraphAnchor.Behind(head.Chars, node.VolumeAge), MemoryGraphAnchor.Behind(head.EncodedAt, node.ElapsedAge),
@@ -737,7 +738,8 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
         return unlanded;
     }
 
-    private static (string, string, string, string) Identity(GraphNodeRecord r) => (r.Engine, r.TaskKey, r.Scope, r.Content);
+    private static (string, string, string, string, string?) Identity(GraphNodeRecord r) =>
+        (r.Engine, r.TaskKey, r.Scope, r.Content, r.Occurrence);
 
     // a node takes its edges and subjects with it — the SQL backends get this from ON DELETE CASCADE, and a
     // dangling edge would resurrect a deleted neighbour on the next traversal
@@ -818,10 +820,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
                 totals.Position - e.Edge.Position,
                 EdgeOrdinalAge: totals.Ordinal - e.Edge.Ordinal,
                 EdgeVolumeAge: totals.Chars - e.Edge.Chars,
-                EdgeElapsedAge: (totals.EncodedAt - e.Edge.At).TotalDays)
-            {
-                KindDegree = _out.TryGetValue(e.To, out var outs) ? outs.Keys.Count(k => k.Item2 == e.Kind) : 0,
-            })];
+                EdgeElapsedAge: (totals.EncodedAt - e.Edge.At).TotalDays))];
     }
 
     /// <summary>The links of the named kinds whose both ends are in <paramref name="ids"/> and in the task.</summary>
@@ -839,6 +838,9 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
 
     public GraphNode? Get(string engine, long id) =>
         _nodes.TryGetValue(id, out var node) && node.Record.Engine == engine ? ToNode(node, Totals(engine)) : null;
+
+    public GraphNode? Find(string engine, string taskKey, string scope, string content, string? occurrence) =>
+        _identity.TryGetValue((engine, taskKey, scope, content, occurrence), out var id) ? Get(engine, id) : null;
 
     // a scan rather than an index: the in-process stores hold what fits in memory, and ids are issued in write order
     public GraphNode? Preceding(string engine, string taskKey, GraphPrecedingRequest request)
@@ -961,6 +963,7 @@ internal sealed class MemoryGraphState(Func<DateTimeOffset> clock)
         {
             ValidFrom = r.ValidFrom, ValidTo = r.ValidTo, SupersededBy = r.SupersededBy, SupersededAt = r.SupersededAt,
             EndedReason = r.EndedReason, Revision = r.Revision, Recheck = r.Recheck, ConfirmedAt = r.ConfirmedAt,
+            Occurrence = r.Occurrence,
         };
     }
 }

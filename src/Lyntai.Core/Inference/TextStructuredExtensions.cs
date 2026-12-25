@@ -25,7 +25,7 @@ public static class TextStructuredExtensions
         for (var attempt = 0; ; attempt++)
         {
             var reply = await client.CompleteAsync(current, ct).ConfigureAwait(false);
-            if (attempt > 0) reply = reply with { Usage = TextUsage.Sum(spent, reply.Usage) };
+            if (attempt > 0) reply = reply with { Usage = UsageMath.Sum(spent, reply.Usage) };
             if (reply.Verdict != ProviderVerdict.Ok) return reply;
 
             // CODE first: extract the object out of prose, and repair the punctuation a model gets wrong

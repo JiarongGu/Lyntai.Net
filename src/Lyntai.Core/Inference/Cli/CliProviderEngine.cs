@@ -156,43 +156,25 @@ public sealed class CliProviderEngine(
                 workingDirectory: EnsureDirectory(NeutralWorkingDirectory), environment: environment, ct: ct)
                 .ConfigureAwait(false);
         }
+        catch (RunCancelledException ex)
+        {
+            // the caller left, but a result line already printed was billed
+            UsageOnThrow.State(ex, ReadOutput(ex.StdOut).Usage);
+            throw;
+        }
         catch (Exception ex) when (CliFault.Classify(ex) is { } fault)
         {
             return new TextResponse("", fault.Verdict, Detail: fault.Detail);
         }
 
+        var (text, usage, failure, sawResult) = ReadOutput(result.StdOut);
         if (result.TimedOut)
-            return new TextResponse("", ProviderVerdict.Timeout,
+            return new TextResponse("", ProviderVerdict.Timeout, usage,
                 Detail: result.TimeoutKind == ProcessTimeoutKind.MaxDuration
                     ? $"{backend.Id} exceeded max duration {maxDuration}"
                     : $"{backend.Id} stalled — no output for {timeout}");
 
         var stderrTail = result.StdErrTail();
-
-        string text = "", contentText = "";
-        TextUsage? usage = null;  // what the backend says the turn billed, read off its terminal line, whatever the verdict
-        string? failure = null;   // non-null once the backend reported a failure, whatever its message
-        var sawResult = false;
-        foreach (var raw in result.StdOut.Split('\n'))
-        {
-            // strip the terminator so a backend sees the SAME line both paths hand it — the streamed path's
-            // ReadLineAsync already drops it, so a CRLF-emitting child would otherwise leave a trailing '\r'
-            // here and only here (an exact-match ParseLine would then work streamed and fail buffered)
-            var evt = backend.ParseLine(raw.TrimEnd('\r'));
-            if (evt.Kind == CliOutputEventKind.Content) contentText += evt.Text;
-            if (evt.Kind == CliOutputEventKind.Failure)
-            {
-                failure = evt.Text;
-                usage = evt.Usage ?? usage;
-            }
-            if (evt.Kind == CliOutputEventKind.Result)
-            {
-                sawResult = true;
-                text = evt.Text;
-                usage = evt.Usage;
-            }
-        }
-        if (text.Length == 0) text = contentText; // result-less streams still carry content
 
         // The backend's OWN failure outranks partial content AND a non-zero exit, so it is read first: a
         // codex turn can print turn.failed(401) and exit non-zero with only startup chatter on stderr, and
@@ -223,6 +205,38 @@ public sealed class CliProviderEngine(
                 Detail: stderrTail.Length > 0 ? stderrTail : "no output produced");
         }
         return new TextResponse(text, ProviderVerdict.Ok, usage);
+    }
+
+    /// <summary>Read a buffered run's output: the answer, what the backend says the turn billed (off its terminal line,
+    /// whatever the verdict), the failure it reported (non-null whatever its message), and whether it printed a
+    /// result.</summary>
+    private (string Text, TextUsage? Usage, string? Failure, bool SawResult) ReadOutput(string stdout)
+    {
+        string text = "", contentText = "";
+        TextUsage? usage = null;
+        string? failure = null;
+        var sawResult = false;
+        foreach (var raw in stdout.Split('\n'))
+        {
+            // strip the terminator so a backend sees the SAME line both paths hand it — the streamed path's
+            // ReadLineAsync already drops it, so a CRLF-emitting child would otherwise leave a trailing '\r'
+            // here and only here (an exact-match ParseLine would then work streamed and fail buffered)
+            var evt = backend.ParseLine(raw.TrimEnd('\r'));
+            if (evt.Kind == CliOutputEventKind.Content) contentText += evt.Text;
+            if (evt.Kind == CliOutputEventKind.Failure)
+            {
+                failure = evt.Text;
+                usage = evt.Usage ?? usage;
+            }
+            if (evt.Kind == CliOutputEventKind.Result)
+            {
+                sawResult = true;
+                text = evt.Text;
+                usage = evt.Usage;
+            }
+        }
+        // result-less streams still carry content
+        return (text.Length == 0 ? contentText : text, usage, failure, sawResult);
     }
 
     /// <summary>Stream one completion. Content chunks arrive as the CLI prints them, followed by exactly one
@@ -265,14 +279,26 @@ public sealed class CliProviderEngine(
         {
             // no clock here: the inactivity window is the RUNNER's, so a cancellation propagates (CliFault)
             var guarded = GuardedStream.ReadAll<string, TextChunk>(
-                async () => await enumerator.MoveNextAsync().ConfigureAwait(false) ? enumerator.Current : null,
+                async () =>
+                {
+                    try
+                    {
+                        return await enumerator.MoveNextAsync().ConfigureAwait(false) ? enumerator.Current : null;
+                    }
+                    catch (Exception ex)
+                    {
+                        UsageOnThrow.State(ex, usage); // cancelled after the result line, while the CLI was still closing
+                        throw;
+                    }
+                },
                 ex => CliFault.Classify(ex) is { } fault ? TextChunk.Error(fault.Verdict, fault.Detail) : null,
                 ct);
             await foreach (var (line, terminal) in guarded.ConfigureAwait(false))
             {
                 if (terminal is not null)
                 {
-                    yield return terminal;
+                    // a run that printed its result and then faulted was billed, as on the buffered path
+                    yield return terminal with { Usage = usage };
                     yield break;
                 }
 
@@ -306,7 +332,8 @@ public sealed class CliProviderEngine(
 
         if (!sawContent && resultText.Length > 0)
         {
-            yield return TextChunk.Content(resultText); // result-only stream still delivers the text
+            // result-only stream still delivers the text, with the usage already read: a caller may stop here
+            yield return TextChunk.Content(resultText) with { Usage = usage };
             sawContent = true;
         }
 

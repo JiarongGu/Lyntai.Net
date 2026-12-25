@@ -84,6 +84,9 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
 
         /// <summary>The session's own <c>assistant</c> or <c>stream_event</c>: the agent speaking, not a child of it.</summary>
         OwnActivity,
+
+        /// <summary>A <c>user</c> line marked <c>isReplay</c>: the CLI's echo of a line it was written, said when it takes the line up.</summary>
+        Replay,
     }
 
     /// <summary>A line as a kept run reads it.</summary>
@@ -91,7 +94,8 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
     /// <param name="Type">Its <c>type</c>, for a frame the run notes as unread.</param>
     /// <param name="Subtype">Its <c>subtype</c>, or a stream event's own type.</param>
     /// <param name="RequestId">For <see cref="RunFrameKind.ControlResponse"/>, the request it answers.</param>
-    internal readonly record struct RunFrame(RunFrameKind Kind, string? Type, string? Subtype, string? RequestId);
+    /// <param name="Words">For <see cref="RunFrameKind.Replay"/>, the echoed text; null or empty when it carries none that can be read.</param>
+    internal readonly record struct RunFrame(RunFrameKind Kind, string? Type, string? Subtype, string? RequestId, string? Words = null);
 
     /// <summary>The session's id once a <c>system</c> line has named it; null before.</summary>
     public string? SessionId => Volatile.Read(ref _sessionId);
@@ -110,6 +114,18 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
         _pendingCalls.Clear();
     }
 
+    /// <summary>A word folded into the CLI's running turn. The words said so far are the earlier turn's and are returned as its last;
+    /// what the one <c>result</c> still to come rests on (a rejected limit, an API error, the open calls) stays.</summary>
+    public string? FoldTurn()
+    {
+        var said = _lastAssistantText;
+        _lastAssistantText = null;
+        _streamedText = false;
+        _streamMessageId = null;
+        _readAssistant = false;
+        return said;
+    }
+
     /// <summary>A kept run's turn has ended, its terminal stamped: a frame read from now on is unread on the next turn.</summary>
     public void EndTurn() => _unread = new UnreadFrames();
 
@@ -120,7 +136,7 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
     }
 
     /// <summary><see cref="Read"/> for a kept run, which also says what the line is. The CLI's answer to the run's own control
-    /// request yields nothing and is no unread frame: it is the driver's, not the turn's.</summary>
+    /// request, and its echo of the run's own line, yield nothing and are no unread frame: they are the driver's, not the turn's.</summary>
     public IReadOnlyList<AgentStreamEvent> ReadRun(string line, out RunFrame frame)
     {
         frame = default;
@@ -131,7 +147,8 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             frame = Classify(root);
-            return frame.Kind == RunFrameKind.ControlResponse ? [] : [.. ReadLine(root)];
+            var drivers = frame.Kind is RunFrameKind.ControlResponse or RunFrameKind.Replay;
+            return drivers ? [] : [.. ReadLine(root)];
         }
         catch (Exception ex) when (WireJson.IsShapeFault(ex))
         {
@@ -154,9 +171,17 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
             "assistant" when own => new RunFrame(RunFrameKind.OwnActivity, type, subtype, null),
             "stream_event" when own => new RunFrame(RunFrameKind.OwnActivity, type,
                 WireJson.Object(root, "event") is { } evt ? WireJson.String(evt, "type") : null, null),
+            "user" when own && root.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True =>
+                new RunFrame(RunFrameKind.Replay, type, subtype, null, EchoedWords(root)),
             _ => new RunFrame(RunFrameKind.Other, type, subtype, null),
         };
     }
+
+    // a user message's content is a string or an array of blocks
+    private static string? EchoedWords(JsonElement root) =>
+        WireJson.Object(root, "message") is { } message && message.TryGetProperty("content", out var content)
+            ? content.ValueKind == JsonValueKind.String ? content.GetString() : StreamJsonFields.ConcatTextBlocks(content)
+            : null;
 
     /// <summary>Translates one stream-json line into 0..N events. Never throws.</summary>
     public IReadOnlyList<AgentStreamEvent> Read(string line)
@@ -188,6 +213,9 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
         "user" => ReadUser(root, WireJson.String(root, "parent_tool_use_id")),
         "result" => ReadResult(root),
         "rate_limit_event" => NoteRateLimit(root),
+        // a heartbeat: a call it names still runs (a host saw 40 in one run of 2.1.355). It is no second call and no result, and the
+        // protocol door reads an unfinished call's updates the same way; what it is for, the runner's window, the line itself has done
+        "tool_progress" => [],
         // Any other type → nothing, and kept as unread
         var type => NoteUnread(type, null),
     };
@@ -379,9 +407,9 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
         var own = parentCallId is null;
         var messageId = WireJson.String(msg, "id");
 
-        // Update model if present on the message
-        if (own && msg.TryGetProperty("model", out var modelEl) && modelEl.ValueKind == JsonValueKind.String)
-            _model = modelEl.GetString();
+        // Update model if a model answered the message
+        if (own && WireJson.String(msg, "model") is { } model && model != SyntheticModel)
+            _model = model;
 
         // the CLI marks a message that is an API error with a category beside `message` — the door's own field;
         // the LAST message's is the one that can have ended the turn
@@ -449,14 +477,12 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
             yield return plan;
 
         // Emit UsageLive if usage is present
-        if (own && msg.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
-        {
-            yield return new UsageLive(
-                WireJson.Long(usage, "input_tokens"),
-                WireJson.Long(usage, "output_tokens"),
-                WireJson.Long(usage, "cache_read_input_tokens"));
-        }
+        if (own && StreamJsonFields.ReadUsage(msg) is { } usage)
+            yield return new UsageLive(usage.Input ?? 0, usage.Output ?? 0, usage.CacheRead ?? 0);
     }
+
+    // The model the CLI writes on a message of its own making (an API error, a notice): recorded, and no model at all.
+    private const string SyntheticModel = "<synthetic>";
 
     /// <summary>The harness's own to-do tool: its list is the agent's plan. The call is still a
     /// <see cref="ToolCall"/> — the plan event is read beside it, not instead of it.</summary>
@@ -533,7 +559,7 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
         }
     }
 
-    // the result's usage by model; cost is in the report and is deliberately not carried
+    // the result's usage by model; the cost each row states is left out, since the turn's own is ReadCost's
     private AgentModelUsage? ReadModelUsage(JsonElement root)
     {
         if (WireJson.Object(root, "modelUsage") is not { } byModel) return null;
@@ -573,19 +599,14 @@ internal sealed class StreamJsonAgentReader : ICliAgentLineReader
         if (!isError && string.IsNullOrWhiteSpace(finalText) && !string.IsNullOrEmpty(_lastAssistantText))
             finalText = _lastAssistantText;
 
-        // UsageFinal first (if usage present), then SessionEnded — shared wire read; UsageFinal projects
-        // the raw counts incl. cache-create (it deliberately carries no cost — the app prices itself)
-        if (StreamJsonFields.ReadUsage(root) is { } w)
-            yield return new UsageFinal(w.Input, w.Output, w.CacheRead, w.CacheCreate, _model);
-
-        // Taken from the result's usage and never from the assistant lines: the result's figure is the turn's
-        // total over every API call, while a streamed message's output count is partial.
-        if (StreamJsonFields.ReadUsageCounts(root) is { } counts)
-            yield return new UsageReading(counts.Input, counts.Output, counts.CacheRead, counts.CacheCreate,
-                UsageReading.Tokens, UsageScope.Turn, _time.GetUtcNow());
+        // Usage before SessionEnded, and taken from the result, never from the assistant lines: the result's figure is
+        // the turn's total over every API call, while a streamed message's output count is partial.
+        if (StreamJsonFields.ReadUsage(root) is { } usage)
+            foreach (var e in usage.ToTurnEvents(_model, _time.GetUtcNow())) yield return e;
 
         foreach (var denied in ReadDenials(root)) yield return denied;
         if (ReadModelUsage(root) is { } byModel) yield return byModel;
+        if (StreamJsonFields.ReadCost(root) is { } cost) yield return new SessionCost(cost, "USD");   // a failed or a cut turn's too
 
         // an interrupt's turn (a host's stream-json note): the CLI names what it cut, and a stop is no failure of the door's to classify
         if (isError && WireJson.String(root, "terminal_reason") is "aborted_streaming" or "aborted_tools")

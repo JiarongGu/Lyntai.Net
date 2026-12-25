@@ -68,7 +68,9 @@ public class TextClientTests
     public async Task No_candidates_configured_reports_failed_like_a_downed_provider()
     {
         var services = new ServiceCollection();
-        services.AddLyntai(b => b.AddProvider(_ => new FakeTextProvider("unrouted")));
+        // two, because a single text backend needs no list (D420)
+        services.AddLyntai(b => b
+            .AddProvider(_ => new FakeTextProvider("unrouted")).AddProvider(_ => new FakeTextProvider("unrouted-too")));
         using var sp = services.BuildServiceProvider();
 
         var reply = await sp.GetRequiredService<ITextClient>().CompleteAsync(Req);

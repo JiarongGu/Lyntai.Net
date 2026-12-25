@@ -23,6 +23,7 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
 
     public async Task<Guid> EnqueueAsync(JobSpec spec, CancellationToken ct = default)
     {
+        spec = Utf8Text.Scrub(spec);
         var now = _clock();
         var id = Guid.NewGuid();
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
@@ -37,6 +38,7 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
 
     public async Task<JobRecord?> ClaimNextAsync(string lane, string workerId, TimeSpan lease, CancellationToken ct = default)
     {
+        lane = Utf8Text.Scrub(lane);
         var now = _clock();
         var staleBefore = now - lease;
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
@@ -105,14 +107,17 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
     }
 
     public Task<bool> SaveCheckpointAsync(Guid id, string workerId, string checkpoint, CancellationToken ct = default) =>
-        Fenced(JobStoreSql.SetCheckpoint, id, workerId, ct, new { checkpoint });
+        Fenced(JobStoreSql.SetCheckpoint, id, workerId, ct, new { checkpoint = Utf8Text.Scrub(checkpoint) });
 
     public Task<bool> ReportProgressAsync(Guid id, string workerId, int done, int total, string? stage, CancellationToken ct = default) =>
         ReportStageAsync(id, workerId, done, total, stage is null ? null : new JobMessage(stage), ct);
 
-    public Task<bool> ReportStageAsync(Guid id, string workerId, int done, int total, JobMessage? stage, CancellationToken ct = default) =>
-        Fenced(JobStoreSql.SetProgress, id, workerId, ct,
+    public Task<bool> ReportStageAsync(Guid id, string workerId, int done, int total, JobMessage? stage, CancellationToken ct = default)
+    {
+        stage = Utf8Text.Scrub(stage);
+        return Fenced(JobStoreSql.SetProgress, id, workerId, ct,
             new { done, total, stage = stage?.Text, detail = JobStoreSql.StageDetail(stage) });
+    }
 
     public Task<bool> ReportStepAsync(Guid id, string workerId, string message, CancellationToken ct = default) =>
         ReportStepAsync(id, workerId, new JobMessage(message), ct);
@@ -124,7 +129,7 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
         using var held = await _stepLocks.AcquireAsync(id, ct).ConfigureAwait(false);
         var current = await GetAsync(id, ct).ConfigureAwait(false);
         if (current is null || current.Status != JobStatus.Running || current.ClaimedBy != workerId) return false;
-        var stepLog = JobStepLog.Append(current.StepLog, message, _clock(), stepLogCap);
+        var stepLog = JobStepLog.Append(current.StepLog, Utf8Text.Scrub(message), _clock(), stepLogCap);
         return await Fenced(JobStoreSql.SetStepLog, id, workerId, ct, new { stepLog }).ConfigureAwait(false);
     }
 
@@ -133,14 +138,14 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
 
     public Task<bool> FailAsync(Guid id, string workerId, string error, DateTimeOffset? retryAt = null, CancellationToken ct = default) =>
         retryAt is { } at
-            ? Fenced(JobStoreSql.SetFailedRetry, id, workerId, ct, new { error, retryAt = at })
-            : Fenced(JobStoreSql.SetFailedTerminal, id, workerId, ct, new { error });
+            ? Fenced(JobStoreSql.SetFailedRetry, id, workerId, ct, new { error = Utf8Text.Scrub(error), retryAt = at })
+            : Fenced(JobStoreSql.SetFailedTerminal, id, workerId, ct, new { error = Utf8Text.Scrub(error) });
 
     public Task<bool> PollAgainAsync(Guid id, string workerId, DateTimeOffset runAt, CancellationToken ct = default) =>
         Fenced(JobStoreSql.SetPollAgain, id, workerId, ct, new { retryAt = runAt });
 
     public Task<bool> DeadLetterAsync(Guid id, string workerId, string error, CancellationToken ct = default) =>
-        Fenced(JobStoreSql.SetDead, id, workerId, ct, new { error });
+        Fenced(JobStoreSql.SetDead, id, workerId, ct, new { error = Utf8Text.Scrub(error) });
 
     public Task<bool> ReplayAsync(Guid id, CancellationToken ct = default) =>
         Transition(JobStoreSql.Replay, id, ct, new { f = false });
@@ -180,6 +185,7 @@ public sealed class SqliteJobStore(IDbConnectionFactory factory, Func<DateTimeOf
     {
         // Guarded here, not by the dialect — IJobStore.ListAsync. A negative LIMIT is NO limit in SQLite.
         if (limit <= 0) return [];
+        lane = Utf8Text.Scrub(lane);
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var rows = await conn.QueryAsync<JobRow>(new CommandDefinition($"""
             SELECT {JobStoreSql.Cols} FROM lyntai_job

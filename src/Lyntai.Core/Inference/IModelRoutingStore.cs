@@ -16,14 +16,15 @@ namespace Lyntai.Inference;
 /// given, so pin a model on every entry a caller's own model was not written for. A request model that no
 /// entry can serve — every entry pins another — is a warning on each call. A route naming no registered text provider is ignored, with a warning, and the given
 /// candidates serve.</para>
-/// <para>TEXT calls only: <see cref="ITextRouter"/> reads the route, while embeds, reranks and media under the
+/// <para>TEXT calls only: <see cref="ITextRouter"/> reads the route, while embeds and reranks under the
 /// same consumer route over their own candidates.</para>
 /// </summary>
 public interface IModelRoutingStore
 {
     /// <summary>The live route for <paramref name="consumer"/>, in fallback order — EMPTY when none is set,
-    /// which leaves the given candidates in force. The router reads it once per call and once per capability
-    /// probe (<see cref="ITextRouter.GetCapabilitiesAsync"/>); the response cache once per call.
+    /// which leaves the given candidates in force. Read once per call and once per capability probe
+    /// (<see cref="ITextRouter.GetCapabilitiesAsync"/>): a call the response cache may answer is read by the cache, and
+    /// the router then routes over that same read, so a reply is stored only under the route that produced it.
     /// <para>Fail open: a fault should read as no route. The router treats a throw that way too, and the
     /// response cache skips that call, each with a warning — but only the caller's own cancellation should
     /// escape.</para></summary>

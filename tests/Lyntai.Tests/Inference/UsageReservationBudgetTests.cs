@@ -206,7 +206,7 @@ public class UsageReservationBudgetTests
         Assert.Equal(0, inner.Entered);
     }
 
-    // ---- the generic router's governance and the media router share the gate --------------------------
+    // ---- the generic router's governance shares the gate ------------------------------------------------
 
     private sealed class ReportingVectorProvider : IVectorProvider
     {
@@ -270,32 +270,84 @@ public class UsageReservationBudgetTests
         Assert.Equal(0, (await tracker.TotalAsync("memory")).InputTokens);
     }
 
-    private static MediaRequest Image() => new() { Kind = ProviderKinds.Image, Prompt = "a red square" };
+    /// <summary>How a routed call ends once its first attempt has failed.</summary>
+    public enum Ending { Answered, CancelledInFlight, CancelledBeforeTheNextAttempt, Faulted }
 
-    [Fact]
-    public async Task A_render_reconciles_its_hold_with_what_it_cost()
+    private sealed class ActingVectorProvider(string id, Func<CancellationToken, Task<VectorResponse>> act) : IVectorProvider
+    {
+        public string Id => id;
+        public bool IsAvailable => true;
+        public ProviderCapabilities Capabilities { get; } = new()
+        {
+            Accepts = [ProviderKinds.Text],
+            Produces = [ProviderKinds.Vector],
+            Operations = [ProviderOperation.Complete],
+        };
+
+        public Task<VectorResponse> CallAsync(VectorRequest request, CancellationToken ct = default) => act(ct);
+    }
+
+    /// <summary>Route one call whose first backend fails, each backend reporting <paramref name="usage"/>, and end it
+    /// as asked.</summary>
+    private static async Task<InMemoryUsageTracker> LedgerAfter(Ending ending, double? hold, ProviderUsage? usage)
     {
         var tracker = new InMemoryUsageTracker();
-        var backend = new FakeGenerationProvider { Id = "sd", CostUsd = 0.4 };
-        var router = new BudgetedMediaRouter(new MediaRouter([backend]), tracker, Options(cap: 1.0, hold: 1.0));
+        using var cts = new CancellationTokenSource();
+        var first = new ActingVectorProvider("first", async _ =>
+        {
+            if (ending == Ending.CancelledBeforeTheNextAttempt) await cts.CancelAsync();
+            return VectorResponse.Failure(ProviderVerdict.Failed, "malformed") with { Usage = usage };
+        });
+        var second = new ActingVectorProvider("second", async ct =>
+        {
+            if (ending == Ending.Faulted) throw new InvalidOperationException("down");
+            if (ending == Ending.CancelledInFlight) await cts.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            return VectorResponse.Success([[1f]], usage: usage);
+        });
+        // an application's own `synthesize` is what a routed fault can still throw from
+        var router = new ProviderRouterFactory(new DeadHostTracker(), options: Options(cap: 1.0, hold: hold), tracker: tracker)
+            .For<VectorRequest, VectorResponse>([first, second],
+                (verdict, detail) => ending == Ending.Faulted
+                    ? throw new NotSupportedException(detail) : VectorResponse.Failure(verdict, detail),
+                c => c.Supports(ProviderKinds.Vector, ProviderOperation.Complete, accepts: ProviderKinds.Text));
 
-        var result = await router.GenerateAsync([new("sd")], Image());
+        var call = router.CallAsync(new VectorRequest(["a"], Consumer: "memory"), cts.Token);
+        if (ending == Ending.Answered) Assert.True((await call).IsOk);
+        else if (ending == Ending.Faulted) await Assert.ThrowsAsync<NotSupportedException>(() => call);
+        else await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        return tracker;
+    }
 
-        Assert.Equal("sd", result.ProviderId);
-        Assert.Equal(0.4, (await tracker.TotalAsync()).CostUsd, 5);
+    [Theory] // an attempt that reported its usage was billed, so a call cut short after it still reaches the ledger, once
+    [InlineData(Ending.Answered, null, 14)]
+    [InlineData(Ending.Answered, 0.5, 14)]
+    [InlineData(Ending.CancelledInFlight, null, 7)]
+    [InlineData(Ending.CancelledInFlight, 0.5, 7)]
+    [InlineData(Ending.CancelledBeforeTheNextAttempt, null, 7)]
+    [InlineData(Ending.CancelledBeforeTheNextAttempt, 0.5, 7)]
+    [InlineData(Ending.Faulted, null, 7)]
+    [InlineData(Ending.Faulted, 0.5, 7)]
+    public async Task A_routed_call_settles_what_its_attempts_billed_once_however_it_ends(Ending ending, double? hold, long tokens)
+    {
+        var tracker = await LedgerAfter(ending, hold, new ProviderUsage(7, CostUsd: 0.125));
+
+        Assert.Equal(new UsageTotals(tokens, 0, tokens / 7 * 0.125, 1), await tracker.TotalAsync("memory"));
         Assert.True(await NothingHeld(tracker, 1.0));
     }
 
-    [Fact]
-    public async Task A_render_that_failed_releases_its_hold()
+    [Theory] // "nobody said" is not a call that cost nothing
+    [InlineData(Ending.Answered, null)]
+    [InlineData(Ending.Answered, 0.5)]
+    [InlineData(Ending.CancelledInFlight, null)]
+    [InlineData(Ending.CancelledInFlight, 0.5)]
+    [InlineData(Ending.Faulted, null)]
+    [InlineData(Ending.Faulted, 0.5)]
+    public async Task A_routed_call_whose_attempts_reported_nothing_records_nothing_however_it_ends(Ending ending, double? hold)
     {
-        var tracker = new InMemoryUsageTracker();
-        var backend = new FakeGenerationProvider { Id = "sd", Throws = new InvalidOperationException("down") };
-        var router = new BudgetedMediaRouter(new MediaRouter([backend]), tracker, Options(cap: 1.0, hold: 1.0));
+        var tracker = await LedgerAfter(ending, hold, usage: null);
 
-        await router.GenerateAsync([new("sd")], Image());
-
-        Assert.Equal(UsageTotals.Empty, await tracker.TotalAsync());
+        Assert.Equal(UsageTotals.Empty, await tracker.TotalAsync("memory"));
         Assert.True(await NothingHeld(tracker, 1.0));
     }
 }

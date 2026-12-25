@@ -136,19 +136,12 @@ internal sealed class CodexAgentReader : ICliAgentLineReader
     /// <see cref="AgentSessionExtensions.RunAsync"/> has it.</summary>
     private IEnumerable<AgentStreamEvent> ReadTurnCompleted(JsonElement root)
     {
+        // Model is null, not guessed: codex's thread events carry no model id, and echoing back the model the
+        // CALLER asked for would report a request as an observation (the CLI may have substituted one, and with
+        // no --model it picks its own). Scope Turn is a reading, not a measurement made here: `codex exec --json`
+        // is taken to report counts per turn, and a resumed conversation's figure has not been re-measured.
         if (CodexEnvelope.ReadUsage(root) is { } usage)
-        {
-            // Model is null, not guessed: codex's thread events carry no model id, and echoing back the
-            // model the CALLER asked for would report a request as an observation (the CLI may have
-            // substituted one, and with no --model it picks its own).
-            yield return new UsageFinal(usage.Input, usage.Output, usage.CacheRead, usage.CacheCreate, Model: null);
-        }
-
-        // Scope Turn is a reading, not a measurement made here: `codex exec --json` is taken to report counts per
-        // turn, and a resumed conversation's figure has not been re-measured.
-        if (CodexEnvelope.ReadUsageCounts(root) is { } counts)
-            yield return new UsageReading(counts.Input, counts.Output, counts.CacheRead, counts.CacheCreate,
-                UsageReading.Tokens, UsageScope.Turn, _time.GetUtcNow());
+            foreach (var e in usage.ToTurnEvents(model: null, _time.GetUtcNow())) yield return e;
 
         yield return new SessionEnded(
             Verdict: ProviderVerdict.Ok,

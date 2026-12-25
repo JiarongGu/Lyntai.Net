@@ -13,8 +13,7 @@ namespace Lyntai;
 /// <para>Everything here registers a STRATEGY, never a call. That is the whole point of the seam: which
 /// strategy is registered is the only thing that decides whether a backend is reused or rebuilt, so
 /// switching costs one line at startup and no edit at any call site — including inside
-/// <see cref="Lyntai.Inference.IMediaRouterFactory"/> and
-/// <see cref="Lyntai.Inference.ITextRouterFactory"/>, which simply keep calling
+/// <see cref="Lyntai.Inference.ITextRouterFactory"/>, which simply keeps calling
 /// <see cref="IProviderPool{TProvider}.GetOrAdd"/>.</para>
 ///
 /// <para>The pool is registered as an OPEN generic, so one registration serves every provider seam —
@@ -61,7 +60,7 @@ public static class ProviderPoolBuilderExtensions
     }
 
     /// <summary>Bound how many calls may run against ONE configuration at a time — for a locally-run engine
-    /// where simultaneous renders contend for a CPU or GPU. Unlimited by default.
+    /// where simultaneous calls contend for a CPU or GPU. Unlimited by default.
     ///
     /// <para>Limits are declared per SLOT and enforced per KEY (see <see cref="ProviderAdmission"/>), and are
     /// applied by the router factories' POOLED overloads, which are the only ones that know a caller's
@@ -79,8 +78,7 @@ public static class ProviderPoolBuilderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         // The host's first descriptor counts as the earlier call's. An INSTANCE is configured in place, which is what
-        // makes configure-time mutation visible to the resolved ProviderAdmission (the immediate-mutation model
-        // MediaOptions uses). A type or factory registration is wrapped instead, so each call's action applies to
+        // makes configure-time mutation visible to the resolved ProviderAdmission. A type or factory registration is wrapped instead, so each call's action applies to
         // what it builds, in call order, and the container keeps resolving one singleton.
         var services = builder.Services;
         var index = -1;
@@ -114,8 +112,7 @@ public static class ProviderPoolBuilderExtensions
 
     /// <summary>Register one pooling strategy as THE strategy: the previous open-generic registration is
     /// removed rather than tried-and-skipped, because a <c>Use*</c> call is an explicit choice that has to
-    /// win over a default another <c>Add*</c> already seeded (a generation registration seeds one before
-    /// this could run).
+    /// win over a default another <c>Add*</c> already seeded.
     ///
     /// <para>Only the OPEN generic is removed. A host that registered a closed
     /// <c>IProviderPool&lt;T&gt;</c> of its own keeps it — the container prefers a closed registration, and

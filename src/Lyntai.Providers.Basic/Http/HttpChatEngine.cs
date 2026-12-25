@@ -23,7 +23,7 @@ namespace Lyntai.Providers.Http;
 /// <item>streamed tool calls assembled from their fragments and delivered complete,</item>
 /// <item>exactly one terminal chunk — a Final or an Error, never both and never neither,</item>
 /// <item>the usage the wire read on every reply and terminal, failed ones included, the resend's reply adding both
-///   attempts (D350).</item>
+///   attempts, and on the exception or the chunk a call that ends without either leaves by (D350).</item>
 /// </list>
 ///
 /// The same composition the CLI providers use (<see cref="Lyntai.Inference.Cli.CliProviderEngine"/>): a
@@ -65,8 +65,17 @@ internal sealed class HttpChatEngine(
         TextUsage? spent = null;               // what the attempt before the resend billed (D350)
         for (var attempt = 0; ; attempt++)
         {
-            var reply = await HttpJsonCall.SendAsync(http, BuildRequest(req, model, stream: false), timeout,
-                _hasCredentials, id, what: null, ct, exchanges).ConfigureAwait(false);
+            HttpJsonResponse reply;
+            try
+            {
+                reply = await HttpJsonCall.SendAsync(http, BuildRequest(req, model, stream: false), timeout,
+                    _hasCredentials, id, what: null, ct, exchanges).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                UsageOnThrow.State(ex, spent); // a cancelled resend does not unspend the answer before it
+                throw;
+            }
             if (reply.Body is not { } body)
             {
                 WarnOfRefusedFields(req, reply.Status, reply.Verdict, reply.Detail);
@@ -74,7 +83,7 @@ internal sealed class HttpChatEngine(
             }
 
             var extracted = wire.TryExtract(body, out var text, out var read, out var finishReason, out var toolCalls);
-            var usage = Add(spent, read);
+            var usage = UsageMath.Sum(spent, read);
             if (extracted)
             {
                 // a content filter often arrives as HTTP 200 + finish_reason with EMPTY content —
@@ -113,15 +122,6 @@ internal sealed class HttpChatEngine(
         }
     }
 
-    /// <summary>Two spends added, by the rule of Core's internal <c>TextUsage.Sum</c>: null when neither reported one, so
-    /// "unmetered" never reads as "free", and a cost that stays null unless either side reported one.</summary>
-    private static TextUsage? Add(TextUsage? first, TextUsage? second) =>
-        first is null ? second
-        : second is null ? first
-        : new TextUsage(first.InputTokens + second.InputTokens, first.OutputTokens + second.OutputTokens,
-            first.CacheReadTokens + second.CacheReadTokens,
-            first.CostUsd is null && second.CostUsd is null ? null : (first.CostUsd ?? 0) + (second.CostUsd ?? 0));
-
     public async IAsyncEnumerable<TextChunk> StreamAsync(TextRequest req, [EnumeratorCancellation] CancellationToken ct = default)
     {
         if (UnwritableNumber(req) is { } unwritable)
@@ -155,7 +155,18 @@ internal sealed class HttpChatEngine(
         var progress = new StreamProgress { Headers = okResponse.Headers };
         // the guarded loop (arm/read/stop + caller-cancel rethrow + fault→terminal) lives once in Core
         var guarded = GuardedStream.ReadAll<string, TextChunk>(
-            async () => await reader.ReadLineAsync(timeoutCts.Token).ConfigureAwait(false),
+            async () =>
+            {
+                try
+                {
+                    return await reader.ReadLineAsync(timeoutCts.Token).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    UsageOnThrow.State(ex, progress.Usage);
+                    throw;
+                }
+            },
             ex =>
             {
                 exchanges?.Broke(timeoutCts.IsCancellationRequested);
@@ -188,7 +199,7 @@ internal sealed class HttpChatEngine(
             if (parsed.Text is { Length: > 0 })
             {
                 progress.SawContent = true;
-                yield return TextChunk.Content(parsed.Text);
+                yield return progress.Stating(TextChunk.Content(parsed.Text));
             }
             if (parsed.IsFinal) progress.Terminated = true;
             if (parsed.IsFinal && wire.EndsStreamOnFinal) break;
@@ -292,6 +303,9 @@ internal sealed class HttpChatEngine(
         /// <summary>An Error terminal carrying the <see cref="Usage"/> read so far: a stream that failed was billed
         /// all the same (D350).</summary>
         public TextChunk Error(ProviderVerdict verdict, string? detail) => TextChunk.Error(verdict, detail) with { Usage = Usage };
+
+        /// <summary>A chunk the caller may stop at, stating the <see cref="Usage"/> read so far, if any.</summary>
+        public TextChunk Stating(TextChunk chunk) => Usage is null ? chunk : chunk with { Usage = Usage };
     }
 
     /// <summary>How a stream ENDS: the assembled tool calls, then exactly one terminal chunk — a
@@ -321,7 +335,7 @@ internal sealed class HttpChatEngine(
         // because TextChunk.ToolCall promises a COMPLETE call. `finish_reason` is not required: Ollama sends
         // none, and a stream that produced complete calls has produced them whatever it says about stopping.
         var assembled = progress.ToolCalls.Any ? progress.ToolCalls.Build() : [];
-        foreach (var call in assembled) yield return TextChunk.Tool(call);
+        foreach (var call in assembled) yield return progress.Stating(TextChunk.Tool(call));
         if (assembled.Count > 0)
         {
             yield return TextChunk.Final(progress.Usage);

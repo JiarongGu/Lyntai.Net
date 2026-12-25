@@ -65,9 +65,17 @@ internal static class AgentMcpServers
                         "server that is already running.";
                     return false;
 
-                case McpTransport.Http when !IsAbsoluteUrl(server.Url):
-                    refusal = $"MCP server '{server.Name}' is Http but its Url ('{server.Url}') is not an " +
-                        "absolute http or https URL. Use AgentMcpServer.Http(name, \"https://host/path\", …).";
+                case McpTransport.Stdio when server.Headers.Count > 0:
+                    refusal = $"MCP server '{server.Name}' is Stdio and has Headers, which only a server reached over HTTP is sent.";
+                    return false;
+
+                case McpTransport.Http or McpTransport.Sse when !IsAbsoluteUrl(server.Url):
+                    refusal = $"MCP server '{server.Name}' is {server.Transport} but its Url ('{server.Url}') is not an " +
+                        $"absolute http or https URL. Use AgentMcpServer.{server.Transport}(name, \"https://host/path\", …).";
+                    return false;
+
+                case McpTransport.Http or McpTransport.Sse when UnusableHeader(server) is { } why:
+                    refusal = $"MCP server '{server.Name}' {why}";
                     return false;
 
                 default:
@@ -86,6 +94,22 @@ internal static class AgentMcpServers
     /// about whether two names are the same. <c>CodexMcpConfig</c> calls this instead of repeating the
     /// expression, so the rule and its enforcement cannot separate.</para></summary>
     internal static string EnvKey(string name) => name.Replace('-', '_').ToUpperInvariant();
+
+    // Names the header and never its value, which may be a secret. A value with a line break would write a header of its own.
+    private static string? UnusableHeader(AgentMcpServer server)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in server.Headers)
+        {
+            if (name.Length == 0 || !name.All(c => char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c)))
+                return $"names '{name}' as a header, which is not a name one can have.";
+            if (value is null || value.Any(char.IsControl)) return $"gives header {name} no value, or one holding a control character.";
+            if (!seen.Add(name)) return $"gives header {name} twice, in two spellings of its case.";
+        }
+        return server.AuthToken is { Length: > 0 } && seen.Contains("Authorization")
+            ? "has both an AuthToken and an Authorization header, and only one of the two can be sent."
+            : null;
+    }
 
     /// <summary>The name rule, stated once. Deliberately narrower than either backend would accept: the
     /// intersection is what keeps one <see cref="AgentSessionOptions"/> renderable on both.</summary>

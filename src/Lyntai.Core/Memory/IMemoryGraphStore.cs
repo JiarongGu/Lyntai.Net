@@ -129,6 +129,10 @@ public sealed record GraphNode(
     /// <summary>When a host last recorded that its check held, or null when none has.</summary>
     public DateTimeOffset? ConfirmedAt { get; init; }
 
+    /// <summary>Which happening the entry is, part of its identity; null for the ordinary entry in its words. Read back by a store
+    /// implementing <see cref="IOccurrenceMemoryGraphStore"/>; every other reads null.</summary>
+    public string? Occurrence { get; init; }
+
     /// <summary>The entry's revision, or null where the store holds none. A store implementing
     /// <see cref="IEndableMemoryGraphStore"/> advances it on any write that changes the entry, an end, and nothing a
     /// recall does; it is compared, never interpreted.</summary>
@@ -202,8 +206,8 @@ public sealed record GraphWriteBack(
     int ReviewLogCap);
 
 /// <summary>A node to store. Identity is (<paramref name="Engine"/>, <paramref name="TaskKey"/>,
-/// <paramref name="Scope"/>, <paramref name="Content"/>) — storing identical content refreshes rather than
-/// duplicating, matching every other memory surface in the library.</summary>
+/// <paramref name="Scope"/>, <paramref name="Content"/>, <see cref="Occurrence"/>) — storing identical content refreshes rather
+/// than duplicating, matching every other memory surface in the library, unless the two state different occurrences.</summary>
 /// <param name="Engine">The owning engine's name.</param>
 /// <param name="TaskKey">Consumer/purpose scope.</param>
 /// <param name="Scope">Variant scope.</param>
@@ -285,6 +289,11 @@ public sealed record GraphNodeWrite(
     /// stored. Only a store implementing <see cref="IConfirmableMemoryGraphStore"/> may be handed one.</summary>
     public string? Recheck { get; init; }
 
+    /// <summary>Which happening this is, so the same content can be more than one entry; null is the ordinary entry. Part of the
+    /// identity, so a refresh never changes it. Only a store implementing <see cref="IOccurrenceMemoryGraphStore"/> may be handed
+    /// one.</summary>
+    public string? Occurrence { get; init; }
+
     /// <summary>Whether <see cref="Metadata"/> is for an INSERT only: a refresh keeps the stored bag, or none where none is held, whatever
     /// this write supplies. False, the default, is <see cref="Metadata"/>'s own rule: an absent bag keeps, a supplied one replaces.</summary>
     public bool KeepStoredMetadata { get; init; }
@@ -334,11 +343,6 @@ public readonly record struct GraphTouch(
 public sealed record GraphNeighbour(GraphNode Node, long From, string Kind, double EdgeWeight, double EdgeAge,
     double EdgeOrdinalAge = 0, double EdgeVolumeAge = 0, double EdgeElapsedAge = 0)
 {
-    /// <summary>How many edges of <see cref="Kind"/> leave the reached entry, so a walk tells an entry close to everything from one
-    /// close to its source, kind by kind; for a symmetric kind such as <see cref="MemoryEdgeKinds.Resembles"/> it is the entry's
-    /// degree in that kind. A store must fill it.</summary>
-    public int KindDegree { get; init; }
-
     /// <summary>This EDGE's own view across the three policy-independent primitives, so the engine projects
     /// traversal age through the installed <see cref="Lyntai.Memory.Interference.IMemoryAgePolicy"/>s exactly
     /// as it projects a node's own age and connection age.

@@ -229,7 +229,7 @@ internal static class MemorySalienceWeightSweep
         Console.WriteLine($"  arms (SalienceWeight): {string.Join(", ", arms.Select(a => a.Label))}");
         Console.WriteLine($"  shapes:                {string.Join(", ", shapes.Select(s => s.Label))}");
         Console.WriteLine($"  languages:             {string.Join(", ", languages)}");
-        Console.WriteLine($"  seeds: {SeedCount}, limit {QueryLimit}, vector backend {SweepDoubles.Model} (REAL)");
+        Console.WriteLine($"  seeds: {SeedCount}, limit {QueryLimit}, vector backend {SweepDoubles.ServedOrRequestedModel} (REAL)");
         Console.WriteLine();
         Console.WriteLine("  `1.0` is the SHIPPED default. Retention and store admission are identical in every");
         Console.WriteLine("  arm, so a difference is the ranking voice and nothing else.\n");

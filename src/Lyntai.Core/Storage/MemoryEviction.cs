@@ -16,14 +16,14 @@ public static class MemoryEviction
     /// first); then newest-recency first (created-at for FIFO, last-access for LRU); then the count cap;
     /// then the size (character) budget — at least one entry is always kept. When the policy has no size
     /// bound (<see cref="MemoryEvictionPolicy.HasSizeBound"/> false), every id survives.</summary>
-    public static HashSet<long> Survivors(MemoryEvictionPolicy policy, IEnumerable<Row> rows, DateTimeOffset now) =>
-        Survivors(policy, rows, now, null);
-
-    /// <summary>As above, with the row a write just stored named by <paramref name="writtenId"/>: it ranks
+    /// <param name="policy">The bounds and the order.</param>
+    /// <param name="rows">The group's metadata.</param>
+    /// <param name="now">The clock expiry is read against.</param>
+    /// <param name="writtenId">The row a write just stored, or null for a sweep that follows no write. It ranks
     /// first, so it is never evicted — not by a recency tie, nor by a clock that ran backwards — and the
-    /// others fill what the cap and the budget leave.</summary>
+    /// others fill what the cap and the budget leave.</param>
     public static HashSet<long> Survivors(MemoryEvictionPolicy policy, IEnumerable<Row> rows, DateTimeOffset now,
-        long? writtenId)
+        long? writtenId = null)
     {
         var all = rows as IReadOnlyCollection<Row> ?? [.. rows];
         if (!policy.HasSizeBound) return [.. all.Select(r => r.Id)]; // nothing bounds size → keep all
@@ -67,13 +67,11 @@ public static class MemoryEviction
     /// lives ONCE here and reproduces <c>Survivors</c>' count-cap ordering; each backend binds
     /// <c>@taskKey/@scope/@cap/@now</c> through its own driver. The recency expression is one of two fixed
     /// column expressions (no user input) — safe to interpolate.</summary>
-    public static string CapEvictSql(MemoryEvictionMode mode) => CapEvictSql(mode, excludeWritten: false);
-
-    /// <summary>As above; with <paramref name="excludeWritten"/> the statement also binds <c>@writtenId</c>,
-    /// the row a write just stored, and never deletes it: the excess comes off the OTHER rows, so a scope
-    /// still ends at <c>@cap</c> and a re-remembered fact keeping its old id cannot lose a recency tie to
-    /// the rows it was written beside.</summary>
-    public static string CapEvictSql(MemoryEvictionMode mode, bool excludeWritten)
+    /// <param name="mode">Which recency is evicted first.</param>
+    /// <param name="excludeWritten">Whether the statement also binds <c>@writtenId</c>, the row a write just
+    /// stored, and never deletes it: the excess comes off the OTHER rows, so a scope still ends at <c>@cap</c>
+    /// and a re-remembered fact keeping its old id cannot lose a recency tie to the rows it was written beside.</param>
+    public static string CapEvictSql(MemoryEvictionMode mode, bool excludeWritten = false)
     {
         var skip = excludeWritten ? " AND id <> @writtenId" : "";
         var recency = mode == MemoryEvictionMode.Lru ? "COALESCE(last_accessed_at, created_at)" : "created_at";
@@ -102,18 +100,17 @@ public static class MemoryEviction
     /// only its storage-specific <paramref name="fetchScoped"/> + <paramref name="deleteByIds"/> — so this
     /// "compute survivors → delete non-survivors" flow lives in ONE place and the SQLite/Postgres backends
     /// can't drift on it (they differ only in the fetch/delete SQL dialect).</summary>
-    public static Task ApplyAsync(MemoryEvictionPolicy policy, DateTimeOffset now,
-        Func<CancellationToken, Task<IReadOnlyList<Row>>> fetchScoped,
-        Func<IReadOnlyList<long>, CancellationToken, Task> deleteByIds,
-        CancellationToken ct = default) =>
-        ApplyAsync(policy, now, fetchScoped, deleteByIds, writtenId: null, ct);
-
-    /// <summary>As above, never evicting <paramref name="writtenId"/>, the row the write just stored
-    /// (<see cref="Survivors(MemoryEvictionPolicy, IEnumerable{Row}, DateTimeOffset, long?)"/>).</summary>
+    /// <param name="policy">The bounds and the order.</param>
+    /// <param name="now">The clock expiry is read against.</param>
+    /// <param name="fetchScoped">Reads the group's metadata.</param>
+    /// <param name="deleteByIds">Deletes the rows that did not survive; not called when every row does.</param>
+    /// <param name="ct">Cancellation. It stands before <paramref name="writtenId"/>, against the usual order, so a
+    /// call that passes it by position keeps compiling.</param>
+    /// <param name="writtenId">The row the write just stored, never evicted (<see cref="Survivors"/>), or null.</param>
     public static async Task ApplyAsync(MemoryEvictionPolicy policy, DateTimeOffset now,
         Func<CancellationToken, Task<IReadOnlyList<Row>>> fetchScoped,
         Func<IReadOnlyList<long>, CancellationToken, Task> deleteByIds,
-        long? writtenId, CancellationToken ct = default)
+        CancellationToken ct = default, long? writtenId = null)
     {
         if (!policy.HasSizeBound) return;
         var rows = await fetchScoped(ct).ConfigureAwait(false);

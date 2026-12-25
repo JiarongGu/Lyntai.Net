@@ -134,8 +134,7 @@ internal sealed class McpToolHost : IAsyncDisposable
                 try { await server.DisposeAsync().ConfigureAwait(false); } catch { /* best-effort */ }
             if (transport is not null)
                 try { await transport.DisposeAsync().ConfigureAwait(false); } catch { /* best-effort */ }
-            if (listener.IsListening) listener.Stop();
-            listener.Close();
+            try { listener.Close(); } catch { /* best-effort */ }
             throw;
         }
     }
@@ -331,8 +330,9 @@ internal sealed class McpToolHost : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
         await _cts.CancelAsync().ConfigureAwait(false);
-        try { if (_listener.IsListening) _listener.Stop(); } catch { /* best-effort */ }
-        _listener.Close();
+        // closed alone and not stopped first: off Windows each of the two lets the port go, and the second binds it again to do so, which
+        // fails where somebody has taken it by then
+        try { _listener.Close(); } catch { /* best-effort */ }
 
         // both loops end on cancellation or on the listener closing under them
         foreach (var task in (Task[])[_accepting, _serving])

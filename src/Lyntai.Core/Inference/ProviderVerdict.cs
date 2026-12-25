@@ -4,8 +4,7 @@ namespace Lyntai.Inference;
 /// over, read by every router to decide fallback.
 ///
 /// <para><b>What a verdict MEANS is shared; what a router DOES about it is not.</b> <see cref="RoutingPolicy"/>
-/// is the default action table every router starts from — it surfaces <see cref="Unsupported"/> — and
-/// <c>MediaRoutingPolicy</c> is the media domain's own, which advances on it instead. Never read a
+/// is the default action table every router starts from, and a host overrides it per verdict. Never read a
 /// verdict as a promise about what happens next; read the policy. Why it is named for no domain:
 /// <c>docs/DECISIONS.md</c> D136.</para>
 ///

@@ -11,6 +11,8 @@ namespace Lyntai.Storage;
 /// <see cref="TraceOrdinals.Stored"/> is the rule, for every backend.</para>
 /// <para><b>An ordinal is 32-bit</b>: <see cref="SaveAsync"/> throws <see cref="ArgumentException"/> for a
 /// <see cref="TraceStep.Sequence"/> outside <see cref="int"/>'s range and writes nothing, on every backend.</para>
+/// <para>A lone surrogate or a U+0000 in a trace's text is stored as U+FFFD, and a session id given with one finds the
+/// trace stored from it.</para>
 /// </summary>
 public interface ITraceStore
 {

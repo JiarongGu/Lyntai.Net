@@ -1,42 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { listingHasPdb, packageIdsFrom, zipEntryNames } from '../consumer-smoke-lib.mjs';
+import { GUIDES, candidateFaults, candidateFiles, candidateVersion, guidePaths, listingHasPdb, onPostgres, pinnedVersion, runFault, samplePackages, zipEntryNames } from '../consumer-smoke-lib.mjs';
 
 // `consumer-smoke` was the last guard with no tests, and its own backlog entry explained why: the thing
 // worth testing IS the minutes-long pack/restore/build/run, and stubbing the pack would test the
 // bookkeeping and none of the risk. That is true of the PROCESS and false of these two steps — pure string
 // work, inside the process, whose failure mode is a green run that verified nothing. Both directions are
 // asserted for each, because for a guard the dangerous direction is the false PASS.
-
-test('packageIdsFrom derives the lowercased cache directory name', () => {
-  const feed = ['Lyntai.9.9.9-smoke.nupkg', 'Lyntai.Storage.Sqlite.9.9.9-smoke.nupkg'];
-
-  assert.deepEqual(packageIdsFrom(feed, '9.9.9-smoke'), ['lyntai', 'lyntai.storage.sqlite']);
-});
-
-test('packageIdsFrom ignores a nupkg from a DIFFERENT version rather than mangling its id', () => {
-  // The regression this function exists for. Trimming a fixed LENGTH would cut the wrong number of
-  // characters off the stale file and yield a garbage id — which evicts nothing, leaves the cached copy in
-  // place, and makes the smoke restore and test the OLD package while reporting success.
-  const feed = ['Lyntai.9.9.9-smoke.nupkg', 'Lyntai.2.5.0.nupkg'];
-
-  const ids = packageIdsFrom(feed, '9.9.9-smoke');
-
-  assert.deepEqual(ids, ['lyntai']);
-  assert.ok(!ids.some((id) => id.includes('2.5')), 'a foreign version must not produce a mangled id');
-});
-
-test('packageIdsFrom does not treat a symbol package as a package', () => {
-  // Relies on `"x.snupkg".endsWith(".nupkg")` being false — the character before `nupkg` is `s`, not `.`.
-  // Pinned because it is the kind of thing a refactor to a looser match would quietly break.
-  assert.deepEqual(packageIdsFrom(['Lyntai.9.9.9-smoke.snupkg'], '9.9.9-smoke'), []);
-});
-
-test('packageIdsFrom tolerates an empty feed', () => {
-  assert.deepEqual(packageIdsFrom([], '9.9.9-smoke'), []);
-  assert.deepEqual(packageIdsFrom(null, '9.9.9-smoke'), []);
-});
 
 test('listingHasPdb finds a real symbol entry', () => {
   const listing = 'lib/net10.0/Lyntai.Core.pdb\n_rels/.rels\n[Content_Types].xml\n';
@@ -113,4 +85,125 @@ test('an unreadable buffer yields NO names, so the caller can fail closed', () =
   assert.deepEqual(zipEntryNames(Buffer.from('not a zip at all')), []);
   assert.deepEqual(zipEntryNames(Buffer.alloc(0)), []);
   assert.deepEqual(zipEntryNames(null), []);
+});
+
+// The guide's starting programs. What goes wrong silently here is a program that is never run, so each shape that would
+// drop one is asserted to throw instead.
+
+const guide = (marker, install = 'dotnet add package Lyntai.Providers.Basic   # a comment') =>
+  ['## Start', '```bash', install, '```', '', marker, '<!-- compile-given: string[] args; -->', '```csharp', 'using Lyntai;', '```', ''].join('\n');
+
+test('guidePaths takes a marked program with the packages the page tells a reader to install', () => {
+  assert.deepEqual(guidePaths(guide('<!-- smoke: text -->')),
+    [{ id: 'text', packages: ['Lyntai.Providers.Basic'], program: 'using Lyntai;\n' }]);
+});
+
+test('guidePaths takes the projects a reader is told to reference, and lends them to no later program', () => {
+  const page = guide('<!-- smoke: own -->', 'dotnet add reference ../Recipe/Own.csproj\ndotnet add package Lyntai.Core');
+  assert.deepEqual(guidePaths(page), [{ id: 'own', packages: ['Lyntai.Core'], references: ['../Recipe/Own.csproj'], program: 'using Lyntai;\n' }]);
+  assert.equal(guidePaths(page + guide('<!-- smoke: next -->'))[1].references, undefined);
+});
+
+test('candidateVersion is the same for the same content in any order, and another for any change', () => {
+  const prints = [['src/a.cs', '1'], ['README.md', '2']];
+  const version = candidateVersion(new Map(prints));
+  assert.match(version, /^9\.9\.9-candidate\.h[0-9a-f]{12}$/);
+  assert.equal(candidateVersion(new Map(prints.toReversed())), version);
+  assert.notEqual(candidateVersion(new Map([['src/a.cs', '1'], ['README.md', '3']])), version);
+  assert.notEqual(candidateVersion(new Map([['src/b.cs', '1'], ['README.md', '2']])), version);
+  assert.throws(() => candidateVersion(new Map()), /nothing to pack/);
+});
+
+test('candidateFiles tells a stranger the exact version for every Lyntai package and for the recipe, and what it was made from', () => {
+  const files = candidateFiles({ version: '9.9.9-x', packages: ['Lyntai.Tools.Mcp', 'A.B'], commit: 'abc', changed: 2, checked: { runs: { text: 1 } } });
+  assert.match(files['Directory.Build.props'], /<LyntaiVersion>9\.9\.9-x<\/LyntaiVersion>/);
+  assert.match(files['README.md'], /^dotnet add package Lyntai\.Tools\.Mcp --version 9\.9\.9-x$/m);
+  assert.match(files['README.md'], /^dotnet add package A\.B$/m);
+  assert.match(files['README.md'], /`abc` with 2 changed files on top[\s\S]*`text` \(1\)/);
+  assert.match(files['nuget.config'], /value="packages"/);
+});
+
+test('candidateFaults names a package that is not the one the candidate was made with, one too many and one too few', () => {
+  const sha256 = { 'A.nupkg': '1', 'B.nupkg': '2' };
+  assert.deepEqual(candidateFaults({ sha256 }, { 'A.nupkg': '1', 'B.nupkg': '2' }), []);
+  assert.deepEqual(candidateFaults({ sha256 }, { 'A.nupkg': '9', 'C.nupkg': '3' }), ['changed: A.nupkg', 'missing: B.nupkg', 'not of it: C.nupkg']);
+  assert.throws(() => candidateFaults({}, {}), /no checksums/);
+});
+
+test('onPostgres moves the one database of a program and the package it comes from, and nothing else of the page', () => {
+  const page = { id: 'own', packages: ['Lyntai.Tools.Mcp', 'Lyntai.Storage.Sqlite'], references: ['../R.csproj'], program: 'cfg.UseSqliteStorage("a.db").AddMemory();\n' };
+  assert.deepEqual(onPostgres(page), { ...page, packages: ['Lyntai.Tools.Mcp', 'Lyntai.Storage.Postgres'],
+    program: 'cfg.UsePostgresStorage(Environment.GetEnvironmentVariable("SMOKE_POSTGRES")!).AddMemory();\n' });
+});
+
+test('onPostgres leaves a program that keeps nothing in SQLite, and refuses one it cannot move whole', () => {
+  const plain = { id: 'text', packages: ['Lyntai.Providers.Basic'], program: 'using Lyntai;\n' };
+  assert.equal(onPostgres(plain), null);
+  assert.equal(onPostgres({ id: 'import', packages: ['Lyntai.Storage.Sqlite'], program: 'SqliteDatabaseImport.Run("old.db"); x.UseSqliteStorage("app.db");' }), null);
+  assert.throws(() => onPostgres({ id: 'two', packages: ['Lyntai.Storage.Sqlite'], program: 'x.UseSqliteStorage("a.db"); y.UseSqliteStorage("b.db");' }), /'two' opens 2 SQLite databases/);
+  assert.throws(() => onPostgres({ id: 'none', packages: ['Lyntai.Storage.Sqlite'], program: 'x.UseSqliteStorage(path);' }), /'none' opens 0 SQLite databases/);
+});
+
+test('the live guides have the three whole paths a PostgreSQL run is for', () => {
+  const live = guidePaths(GUIDES.map((g) => readFileSync(new URL(`../../../${g}`, import.meta.url), 'utf8')).join('\n'));
+  assert.deepEqual(live.filter((p) => onPostgres(p)).map((p) => p.id), ['takeover', 'restart', 'embedded']);
+});
+
+test('guidePaths ignores a program nothing marked', () => {
+  assert.deepEqual(guidePaths(guide('')), []);
+});
+
+test('guidePaths refuses a marker with no package above it, no program under it, or a name already used', () => {
+  assert.throws(() => guidePaths(guide('<!-- smoke: text -->', 'npm install')), /names no package/);
+  assert.throws(() => guidePaths('```bash\ndotnet add package Lyntai\n```\n<!-- smoke: text -->\nprose\n'), /no csharp program/);
+  assert.throws(() => guidePaths(guide('<!-- smoke: text -->') + guide('<!-- smoke: text -->')), /marked twice/);
+});
+
+test('guidePaths never lends one program the packages of the section before it', () => {
+  const next = guide('<!-- smoke: next -->').split('\n').filter((l) => !/bash|dotnet/.test(l)).join('\n');
+  assert.throws(() => guidePaths(guide('<!-- smoke: text -->') + next), /names no package/);
+});
+
+test('guidePaths never lends one document the packages the one before it ended on', () => {
+  const next = `# Another guide\n${guide('<!-- smoke: next -->').split('\n').filter((l) => !/^#|bash|dotnet/.test(l)).join('\n')}`;
+  assert.throws(() => guidePaths(`## End\n\`\`\`bash\ndotnet add package Lyntai\n\`\`\`\n${next}`), /names no package/);
+});
+
+test('the live guides mark the programs the release check runs, the two whole paths among them', () => {
+  const live = guidePaths(GUIDES.map((g) => readFileSync(new URL(`../../../${g}`, import.meta.url), 'utf8')).join('\n'));
+  assert.deepEqual(live.map((p) => p.id), ['text', 'memory', 'agent', 'modules', 'import', 'session', 'takeover', 'restart', 'embedded']);
+  assert.ok(live.every((p) => p.packages.length > 0 && !p.packages.includes('Lyntai')), 'a starting program installs its own packages and not the whole set');
+});
+
+test('runFault passes a run that printed what it had to, as often as it had to', () => {
+  assert.equal(runFault({ status: 0, out: 'one\n[turn ended]\n[turn ended]\n' }, { says: [/^one$/m], never: /two/, times: [[/^\[turn ended\]$/m, 2]] }), null);
+  assert.equal(runFault({ status: 0, out: '' }, {}), null);
+});
+
+test('runFault names an exit, a missing line, a forbidden one, and one printed too often or too seldom', () => {
+  assert.match(runFault({ status: 3, out: 'one' }, { says: /one/ }), /exited 3/);
+  assert.match(runFault({ status: 0, out: 'one' }, { says: [/one/, /two/] }), /never printed \/two\//);
+  assert.match(runFault({ status: 0, out: 'one two' }, { says: /one/, never: /two/ }), /printed \/two\//);
+  assert.match(runFault({ status: 0, out: 'end\nend\n' }, { times: [[/^end$/m, 1]] }), /2 times, not 1/);
+  assert.match(runFault({ status: 0, out: 'end\n' }, { times: [[/^end$/m, 0]] }), /1 times, not 0/);
+});
+
+test('runFault takes a run that was to be killed only where it did not end by itself', () => {
+  assert.equal(runFault({ status: null, out: '[tool]\n' }, { killOn: /\[tool\]/, says: /tool/ }), null);
+  assert.match(runFault({ status: 0, out: '[tool]\n' }, { killOn: /\[tool\]/ }), /ended by itself with 0/);
+  assert.match(runFault({ status: null, out: '' }, { killOn: /\[tool\]/, says: /tool/ }), /never printed/);
+  assert.match(runFault({ status: null, out: '' }, {}), /exited null/);
+});
+
+test('samplePackages names the package for each project a sample references, and what it installs itself', () => {
+  const recipe = '<ProjectReference Include="..\\..\\..\\src\\Lyntai.Core\\Lyntai.Core.csproj" />';
+  const host = '<ProjectReference Include="Recipe\\Own.csproj" />\n<ProjectReference Include="../../src/Lyntai.Storage.Basic/Lyntai.Storage.Basic.csproj" />\n<PackageReference Include="A.B" />';
+  assert.deepEqual(samplePackages([recipe, host]), ['Lyntai.Core', 'Lyntai.Storage.Basic', 'A.B']);
+  assert.throws(() => samplePackages(['<PackageReference Include="A.B" />']), /references no Lyntai project/);
+});
+
+test('pinnedVersion reads the exact id and refuses one that is not pinned', () => {
+  const props = '<PackageVersion Include="A.B.Abstractions" Version="1.0.0" />\n<PackageVersion Include="A.B" Version="2.0.0" />';
+  assert.equal(pinnedVersion(props, 'A.B'), '2.0.0');
+  assert.throws(() => pinnedVersion(props, 'A.C'), /pins no version for A\.C/);
 });

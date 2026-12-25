@@ -37,8 +37,8 @@ owner-action | unknown*) is `AgentRestriction` with `RestrictionCause`, `Restric
 for member; its delivery disposition (*never sent | taken | uncertain*) is `AgentDelivery`; its "a set of independent
 restrictions, admission requires every one to permit, a stated moment permits ONE attempt, an owner action waits
 for a person's release, an old reading never clears a newer failure" is `AgentPoolReducer` as built in AG6 (D227);
-its "one layer owns the retry budget" is `RetryingAgentSession`; its hand-over is a brief and not the agent's memory
-(`AgentBriefComposer`, D228); its `Known<T>` is `AgentAbility` with a source and evidence. **Lyntai has built what
+its "one layer owns the retry budget" is `RetryingAgentSession`; its hand-over is a record and not the agent's memory
+(`SessionContext`, D429); its `Known<T>` is `AgentAbility` with a source and evidence. **Lyntai has built what
 Daoris has designed in each of those**, so the gaps below are the part of Daoris's design the layer does not
 have, not a re-derivation of what it does.
 
@@ -76,7 +76,7 @@ study was written**; where the Lacks column names a row, that row is built since
 | **q** plugins' declared doors | `AddAcpAgentSession(id, command, arguments, environment, accountHomeVariable)` is the declared door: its claims are fixed `Declared`, resume is `Unknown` with the source `Negotiated`, and nothing a host passes can state steering or a limit grammar | Daoris's manifest is the host's; the effect (a declaration has no field for what it may not claim) is what the registration already gives | nothing |
 | **r** the page, the service, the tools | `AgentProviderDescriptor` is the sheet: a host reads abilities and never an id | the measurements table, the page and the service's call-lineage readers are a desktop's | nothing |
 | **s-i** the machine's door | not a Lyntai concept | the host's | nothing |
-| **s-ii** a resume goes on the record's own door | `AgentHandover.Decide`: the same provider, door and account, and `resume` stated `Supported` (`Unknown` is not promised), else a fresh session with the brief | the same rule | nothing |
+| **s-ii** a resume goes on the record's own door | `AgentHandover.Decide`: the same provider, door and account, and `resume` stated `Supported` (`Unknown` is not promised), else a new conversation from the record | the same rule | nothing |
 | **s-iii** the read floor per provider | not carried (see **e**) | the host's | nothing |
 | **s-iv** the efforts a door offers | effort is the host's word on `AgentChoice` | the host's | nothing |
 | **s-v** the Claude seam on every protocol door | the ACP door sends no vendor variable but the one the host names as the account's home | Daoris-specific | nothing |
@@ -204,7 +204,7 @@ release carried it:
 
 | Tier | Members | A host may |
 |---|---|---|
-| The first slice's members, which later rows only added to | `IAgentProvider`, `AgentProvider`, `AgentProviderRegistry`, `AgentProviderDescriptor` with `Agent` and `AccountKey` (**D234**), `AgentDoor`, `AgentAbility`, `AgentAccount`, `AgentSessionOptions`, `IAgentSession` and the event records but `ToolCall` and `ToolResult`, `SessionEnded` with `AgentFailure`, `AgentRestriction` and `AgentDelivery`, `AgentAccountPool` with `AgentChoice`, `AgentPick`, `AgentSeat`, `AgentHold` and `IAgentAccountPolicy`, `AgentHandover`, the brief and transcript types, the retry decorator, `AddAgentProvider` in both forms, the pool, retry and brief registrations, and `agent:` on the three session registrations | build on them as they stand |
+| The first slice's members, which later rows only added to | `IAgentProvider`, `AgentProvider`, `AgentProviderRegistry`, `AgentProviderDescriptor` with `Agent` and `AccountKey` (**D234**), `AgentDoor`, `AgentAbility`, `AgentAccount`, `AgentSessionOptions`, `IAgentSession` and the event records but `ToolCall` and `ToolResult`, `SessionEnded` with `AgentFailure`, `AgentRestriction` and `AgentDelivery`, `AgentAccountPool` with `AgentChoice`, `AgentPick`, `AgentSeat`, `AgentHold` and `IAgentAccountPolicy`, `AgentHandover`, the session context, the retry decorator, `AddAgentProvider` in both forms, the pool and retry registrations, and `agent:` on the three session registrations | build on them as they stand |
 | Grown by a row, additively | `ToolCall` and `ToolResult` (a `ParentCallId`, AG10); `AgentAbilities.All` (a `model` ability, AG11, and `permission-requests`, AG19, both built; a provider that states fewer reads `Unknown` for the rest); `AgentAccount` and `AgentAccountMapping` (environment entries and the names a provider reads, AG17, built; it replaced `AgentAccount`'s test that it holds only a name and a home); the new event records `AgentTaskStarted` and `AgentTaskEnded` (AG18, built); `AddAcpAgentSession` (a set of extension readers, AG15, built, and a callback, AG19, built); `AddHttpAgentSession` and `AgentDoorKinds.Http` (AG14, built); the HTTP failure reader (AG13, built); the usage reading: `AgentAllowanceWindow` and `AgentAllowanceReading` reshaped to state what the server did (AG23, **D237**), `AgentUsageReadingOptions` with a version policy, a working directory and a client identity (AG24, AG22, **D236**, **D238**) | build on the members that exist, and treat a member a row adds or reshapes as absent from a pack taken before its row landed |
 | Not a promise | `internal` types, XML-doc wording, log text, the SOURCE-DERIVED capture shapes (`TASKS.md` AG rows say which), an ability stated `Unknown`, and what `docs/agent-sessions.md` says an agent's wire carries beyond the neutral events | read them, never depend on them |
 
@@ -278,6 +278,7 @@ Each bullet states the code at the commit the request was read at; the row it na
   yielded for any `system` frame with a new id, which the reader's own comment says is deliberate; the distinction Daoris needs is a
   flag on the event, and the host keeps the first one announced. A cost the CLI states is not carried: Lyntai reports a backend's
   cost only where it is the backend's own figure (`.agents/knowledge/lyntai-computations.md`), and nothing here asks for it.
+  _(Since 2026-12-25 it is carried, as the protocol door's is: `SessionCost`, the CLI's figure as written.)_
 - **A-LQ8.** `AcpModelOption` already reads the offers from the open's answer and keeps them for a diagnostic's words. An event
   before the prompt carries every option the agent offered, its current value and its values, so a refused turn still shows the host
   what it could have chosen. It must not count as delivery, which is AG37's rule.
@@ -291,7 +292,7 @@ Each bullet states the code at the commit the request was read at; the row it na
 - **A-LQ11.** `AgentFailureKind.Access` and `RecoveryKind.OwnerAction` say that a person must act and not which action. The door's
   fields (`error` categories, a status) say an access failure in a word that does not tell a sign-in from a refused credential, and
   the sentence does; **D219** says only a field classifies, and a sentence may fill a detail the field left open
-  (`StreamJsonFailure.Merge`). Daoris's "never one winner" is kept by carrying both readings and a rule for neither.
+  (`AgentFailureReading.Merge`). Daoris's "never one winner" is kept by carrying both readings and a rule for neither.
 - **A-LQ16.** `RejectedLimit` is internal and keeps a window, a reset and a scope that `AgentRestriction` then cannot state; an
   `allowed` frame is dropped by `NoteRateLimit`; the session builds its reader with the system clock; and `StatedRecovery.Read`
   returns null for a zone it cannot find, which drops a stated time whole. **What stays Daoris's**, as it asks: the names it gives a
@@ -329,12 +330,12 @@ protocol door was split into several files since), so the evidence is cited by n
 | Capability | Claude protocol door | Claude CLI, stdin held open | Codex protocol door | Codex CLI (`exec`) | dsh over the protocol |
 |---|---|---|---|---|---|
 | **Turns in one process** | Supported, REAL (a second prompt on one process, steer note) | Supported, REAL (two turns, one process, stream-json note); built (AG51) | Unknown | **Unsupported**, SOURCE-DERIVED: the prompt is taken once; a resume is a new process | Unknown (one scripted prompt then close, REAL) |
-| **A word taken mid-turn** | Supported, REAL: queued and folded at the next step; the earlier prompt answers `end_turn` with every usage count 0 | Unknown, REAL on 2.1.322 (steer note §8) and step-dependent: a line with no priority folds into a tool step but is the next turn after a streaming step, and the replay echo tells which by where it falls (REAL on 2.1.325 for both steps, §11.4); a run refuses it (AG51), and taking it is a build (AG53) | **Unsupported by a second prompt**, SOURCE-DERIVED (it replaces the tracked one); its `_session/steering` is recorded (STEER3) but a run on it is not (AG50), so Unknown | Unsupported (no input after the start) | Unknown |
-| **A stop that keeps the conversation** | Unknown: a cancelled turn's zero counts are REAL, a usable next turn is not recorded, and cancel with a word on its way loses its answer (SOURCE-DERIVED) | Supported, REAL (an interrupt, then an ordinary turn); built as `StopAsync` (AG51) | Unknown | Unknown | Unknown (SOURCE-DERIVED mapping only) |
+| **A word taken mid-turn** | Supported, REAL: queued and folded at the next step; the earlier prompt answers `end_turn` with every usage count 0 | Supported, REAL on 2.1.325 and step-dependent: a line with no priority folds into a tool step but is the next turn after a streaming step, and the replay echo tells which by where it falls (§11.4); a run takes it and reads the echo (AG53, **D414**) | **Unsupported by a second prompt**, SOURCE-DERIVED (it replaces the tracked one); its `_session/steering` is recorded (STEER3) but a run on it is not (AG50), so Unknown | Unsupported (no input after the start) | Unknown |
+| **A stop that keeps the conversation** | Supported, REAL on 0.109.1 after the cancelled turn ended. Cancel with a word on its way can lose its answer (SOURCE-DERIVED) | Supported, REAL (an interrupt, then an ordinary turn); built as `StopAsync` (AG51) | Unknown | Unknown | Unknown (SOURCE-DERIVED mapping only) |
 | **The model re-asked between turns** | Unknown: REAL only after `session/new` and before the first prompt | Unknown, not offered (the launch's `--model`) | Unknown: the same, before the first prompt | Unknown | Not offered |
 | **Background work read until it ends** | Supported, REAL (the task frames, and a subagent as a session of its own) | Unknown: on `-p` the binary ends it with the turn (REAL); held stdin never probed, and a run carries a task's line seen between turns into the next turn (AG51) | Unknown | Unknown | Unknown |
 | **A turn a task's end wakes** | Supported, REAL (the agent spoke again 1.6 and 2.4 s after the response); a prompt sent into the woken turn was **never answered** (REAL, BGWAIT2) | Unknown, not offered: a run refuses a line while the CLI speaks unprompted, until its result (AG51) | Unknown | Unknown | Unknown |
-| **A replayed frame told from a live one** | Unknown: `session/load` replays and `session/resume` does not (SOURCE-DERIVED) | Unknown: `--replay-user-messages` echoes a word when the CLI takes it up, REAL for a tool step and for a streaming step (steer note §8; §11.4); a run passes no such flag | Unknown (SOURCE-DERIVED, as the left) | Unknown | Unknown |
+| **A replayed frame told from a live one** | Unknown: `session/load` replays and `session/resume` does not (SOURCE-DERIVED) | Unknown: `--replay-user-messages` echoes a word when the CLI takes it up, REAL for a tool step and for a streaming step (steer note §8; §11.4), and a run reads it for where a word landed (AG53); whether a resumed conversation replays its frames is not recorded | Unknown (SOURCE-DERIVED, as the left) | Unknown | Unknown |
 | **A repeatable open** | Unknown: the raw open repeats in Daoris's stand-in only, and the handshake refuses a second | **Unsupported**: no open exists, a new open is a new process | Unknown | Unsupported (a new process) | Supported, REAL (dsh 0.2.1-rc.2, no key: a second `initialize` and a second `session/new` on one process each answered, the second with a new session id) |
 | **A request held for the person, process kept** | Unknown: a request arrives (REAL) and is answered, held for minutes never run | Unknown (`-p` refuses what it does not allow, SOURCE-DERIVED) | Unknown | Unknown | Unknown |
 
@@ -371,7 +372,12 @@ re-open condition (a host that needs a word taken mid-turn) met and unserved, wh
   ends with a `SessionEnded` of subtype `folded`, success, every usage count 0, as the record shows the agent answers it; the later
   turn owns the rest. The run never sends `session/cancel` while a word is on its way.
 - **A stop that keeps the conversation** is `StopAsync`: a cancel as the one-turn door sends it, the turn ending as a cancelled one
-  ends today. The door states `keeping-stop` `Unknown` until a record shows a usable turn after it, and the run states no more.
+  ends today. On 2026-12-25 a consumer of the local packages used a signed-in `claude-agent-acp` 0.109.1
+  (`claude-opus-5-6`, xhigh requested) on Windows. Give the agent an arbitrary identifier, ask for a long story,
+  call `StopAsync` during output with no queued word, then await `Ended`. The stop returned true, the turn ended
+  `cancelled` with delivery `Taken`, and the run remained open. Ask for the identifier without repeating it. The
+  agent returned it exactly. Both the adapter and the agent kept their process ids. The three turns each ended once
+  and disposal left no child running. That is the evidence for `keeping-stop`.
 - **A held permission request** is the same approver seam and the same wait (**D248**, AG38). The run refuses `SendAsync` while one
   is held, because no record shows a folded word and a held request together: an `Unknown` is not offered.
 - **A repeatable open** is not offered, and **the library never repeats an open itself** (**D248**). An open that fails ends the run
@@ -407,8 +413,8 @@ A second user line with no priority, written once the first turn's step was unde
 So the echo tells the two apart, by where it falls: before the running turn's `result` is a fold, after it is the next turn (the same two outcomes
 as the steer note's §8, now with the streaming echo recorded). **It tells after the fact only**: the echo arrives when the CLI takes the line up, not
 when it is written, so a run that takes a word learns where it landed on the echo and not at the write. The first turn's own prompt is echoed the same
-way, once the CLI takes it up (the first model call's start in both runs). A run still passes no `--replay-user-messages` and refuses a word on a
-busy run; reading the echo is the build left in `TASKS.md` Part 518's AG53 row.
+way, once the CLI takes it up (the first model call's start in both runs). A run passes `--replay-user-messages`
+and takes a word by this reading (**D414**): the earlier turn ends `folded` on an echo before its `result`, and with its own `result` otherwise.
 
 ## 12. Daoris's third request: A-LQ18 to A-LQ24, Part 481's frames and a release (**D340** to **D343**)
 
@@ -423,7 +429,7 @@ no signed-in agent and no installed `codex` was used.
 | **A-LQ18** words that cut into the running turn, on a kept run | **built as AG49**: `IAgentRunSteering` beside `IAgentRun`, answering `injected`, `startedNewTurn` (read as a woken turn) or left to the host; `claude-agent-acp` 0.84.0 is the only record | **D347** |
 | **A-LQ19** a kept run on `codex-acp` and dsh | **open, blocked on data**: the §11.1 cells stay `Unknown`; a run here on 2026-11-15 reached dsh's wire and no key (`TASKS.md` Part 518) | AG50 |
 | **A-LQ20** another writer told apart | **built**: `AgentFailure.Conflict` `ConversationHeld`, read from `data.reason` and never the sentence | **D340** |
-| **A-LQ21** a Claude CLI kept run with stdin held | **built as AG51**: a turn per user line and a stop by the interrupt, both REAL on 2.1.281; a word on a busy run is refused, since the steer note's §8 shows it fold or become the next turn by the step, and the §11.1 column states the rest | AG51, **D375**; a word on a busy run is AG53 (`TASKS.md` Part 518) |
+| **A-LQ21** a Claude CLI kept run with stdin held | **built as AG51**: a turn per user line and a stop by the interrupt, both REAL on 2.1.281; a word on a busy run is taken since, and the CLI's echo says whether it folded or became the next turn; the §11.1 column states the rest | AG51, **D375**; a word on a busy run is AG53, **D414** (`TASKS.md` Part 518) |
 | **A-LQ22** Codex's sandbox, approval and effort on the exec door | **built in part**: the sandbox as `PermissionMode` and the effort; **the approval half is declined** because `exec` asks no one | **D341** |
 | **A-LQ23** sign-in state and sign-in per account home | **built**: `IAgentAuthSource`, a login handing its lines over while it waits; **ports declined** as the host's; a device-code flag is built since as `ProviderLoginRequest.DeviceCode`, which Codex carries and Claude refuses | **D342**; the device-code flag is **D345** |
 | **A-LQ24** child sessions declared, or their absence stated | **built as a statement**: `child-sessions` `Unsupported` on every door, naming the reading to rely on; declaring them as an option is built as AG52 | **D343**, **D346** |

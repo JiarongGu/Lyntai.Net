@@ -32,6 +32,60 @@ public static class JobStoreContract
         Assert.Equal("w1", job.ClaimedBy);
     }
 
+    /// <summary>What a job carries is stored as every store stores text (D262, D359): a lone surrogate and a NUL become
+    /// U+FFFD in its lane, type, payload, partition key, checkpoint, stage and step, and a lane written with one is
+    /// claimed and listed by that same lane.</summary>
+    public static async Task Text_a_job_carries_is_scrubbed(IJobStore store, MutableClock clock, string lane = "default")
+    {
+        var nul = lane + "\0";
+        var id = await store.EnqueueAsync(new JobSpec(nul, "type \uD83D", "payload \0", PartitionKey: "key \0"));
+
+        var job = await store.ClaimNextAsync(nul, "w1", Lease);
+
+        Assert.Equal(id, job?.Id);
+        Assert.Equal((lane + "\uFFFD", "type \uFFFD", "payload \uFFFD", "key \uFFFD"),
+            (job!.Lane, job.Type, job.Payload, job.PartitionKey));
+        Assert.Equal([id], (await store.ListAsync(lane: nul)).Select(j => j.Id));
+
+        var line = new JobMessage("line \0") { Code = "code \uD83D", Arguments = new Dictionary<string, string> { ["a\0"] = "v \uD83D" } };
+        var stored = new JobMessage("line \uFFFD") { Code = "code \uFFFD", Arguments = new Dictionary<string, string> { ["a\uFFFD"] = "v \uFFFD" } };
+        Assert.True(await store.SaveCheckpointAsync(id, "w1", "at \0"));
+        Assert.True(await store.ReportStageAsync(id, "w1", 1, 2, line));
+        Assert.True(await store.ReportStepAsync(id, "w1", line));
+
+        var read = await store.GetAsync(id);
+        Assert.Equal("at \uFFFD", read!.Checkpoint);
+        Assert.Equal(stored, read.StageMessage);
+        var step = Assert.Single(JobStepLog.Parse(read.StepLog));
+        Assert.Equal(stored, new JobMessage(step.Message) { Code = step.Code, Arguments = step.Arguments });
+    }
+
+    /// <summary>An error no backend can spell still ENDS the job: a provider's message cut inside a surrogate pair, or
+    /// one holding a NUL, is recorded with U+FFFD. A store that refused it would leave the job Running, to be claimed
+    /// and run again once its lease lapsed.</summary>
+    public static async Task An_error_no_backend_can_spell_still_ends_the_job(IJobStore store, MutableClock clock, string lane = "default")
+    {
+        var retried = await store.EnqueueAsync(Spec(lane));
+        await store.ClaimNextAsync(lane, "w1", Lease);
+        Assert.True(await store.FailAsync(retried, "w1", "cut \uD83D", retryAt: clock.Now));
+        Assert.Equal((JobStatus.Pending, "cut \uFFFD"), await Ended(store, retried));
+
+        await store.ClaimNextAsync(lane, "w1", Lease);
+        Assert.True(await store.DeadLetterAsync(retried, "w1", "nul \0"));
+        Assert.Equal((JobStatus.Dead, "nul \uFFFD"), await Ended(store, retried));
+
+        var failed = await store.EnqueueAsync(Spec(lane));
+        await store.ClaimNextAsync(lane, "w1", Lease);
+        Assert.True(await store.FailAsync(failed, "w1", "nul \0 cut \uD83D"));
+        Assert.Equal((JobStatus.Failed, "nul \uFFFD cut \uFFFD"), await Ended(store, failed));
+    }
+
+    private static async Task<(JobStatus, string?)> Ended(IJobStore store, Guid id)
+    {
+        var job = await store.GetAsync(id);
+        return (job!.Status, job.LastError);
+    }
+
     public static async Task Empty_lane_claims_null(IJobStore store, MutableClock clock, string lane = "default")
     {
         Assert.Null(await store.ClaimNextAsync(lane + "-nothing-here", "w1", Lease));
@@ -132,7 +186,7 @@ public static class JobStoreContract
     }
 
     /// <summary>A poll returns the job to Pending WITHOUT spending an attempt, and is fenced like every other
-    /// write. The un-counting is the whole point of the member (a Retry would dead-letter a healthy render
+    /// write. The un-counting is the whole point of the member (a Retry would dead-letter a healthy operation
     /// after MaxAttempts looks), and it is asserted here rather than per backend because the SQL does it with
     /// `attempts=attempts-1` and the in-process store with a floored subtraction.</summary>
     public static async Task Poll_requeues_without_spending_an_attempt_and_is_fenced(

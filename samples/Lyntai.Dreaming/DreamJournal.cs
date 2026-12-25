@@ -88,10 +88,19 @@ public sealed class DreamJournal(ICuratedMemoryStore catalogue, ITextClientFacto
         }
     }
 
-    /// <summary>Approve exactly the reviewed generation. Empty, stale or already applied plans return false.</summary>
-    public async Task<bool> ApplyAsync(DreamPlan plan, CancellationToken ct = default)
+    /// <summary>Approve exactly the reviewed generation. Empty, stale or already applied plans return false.
+    /// When nothing in a plan is approved, KeepProgressAsync records what it read.</summary>
+    public Task<bool> ApplyAsync(DreamPlan plan, CancellationToken ct = default) =>
+        plan.After.Changes.IsEmpty ? Task.FromResult(false) : PublishAsync(plan, ct);
+
+    /// <summary>Record what a dream read without approving any proposal, so the next dream reads on instead of
+    /// asking for the same windows again. The current reading does not change, and UndoAsync takes the record back.
+    /// Plans that asked no model, folds, and stale or already applied plans return false.</summary>
+    public Task<bool> KeepProgressAsync(DreamPlan plan, CancellationToken ct = default) =>
+        plan.After.Calls.IsEmpty || plan.After.DeleteOriginals ? Task.FromResult(false) : PublishAsync(plan.Select([]), ct);
+
+    private async Task<bool> PublishAsync(DreamPlan plan, CancellationToken ct)
     {
-        if (plan.After.Changes.IsEmpty) return false;
         var now = await ReadAsync(plan.Before.Book, ct);
         if (now.State.Journal != plan.Before.State.Journal || now.Revision != plan.Before.Revision ||
             now.Stale || now.Fingerprints.Count != plan.After.Inputs.Count ||

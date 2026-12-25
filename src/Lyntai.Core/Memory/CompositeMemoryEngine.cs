@@ -44,7 +44,7 @@ public enum MemoryWriteRouting
 public sealed class CompositeMemoryEngine
     : IMemoryEngine, IExpandableMemory, ILinkableMemory, IForgettableMemory, IPrunableMemory,
         IReindexableMemory, IRelinkableMemory, IPortableMemory, ITemporalMemory, IEndableMemory, IMemoryCandidates, IRelatableMemory, IConfirmableMemory,
-        IKeyedMemory, ISupersedingMemory, IViewableMemory
+        IKeyedMemory, ISupersedingMemory, IViewableMemory, IOccurrenceMemory
 {
     private readonly IReadOnlyList<IMemoryEngine> _members;
     private readonly ILogger _logger;
@@ -149,6 +149,22 @@ public sealed class CompositeMemoryEngine
     private static bool Holds(IMemoryEngine member) => member is ITemporalMemory { HoldsValidity: true };
 
     /// <inheritdoc />
+    /// <remarks>True when ANY member holds occurrences; a write stating one is routed to such a member.</remarks>
+    public bool HoldsOccurrences => _members.Any(Distinguishes);
+
+    private static bool Distinguishes(IMemoryEngine member) => member is IOccurrenceMemory { HoldsOccurrences: true };
+
+    /// <inheritdoc />
+    /// <remarks>Every member that holds occurrences is asked, in order, and the first that holds the entry answers.</remarks>
+    public async Task<MemoryItem?> FindAsync(string taskKey, string scope, string content, string? occurrence, CancellationToken ct = default)
+    {
+        if (!HoldsOccurrences) throw new NotSupportedException($"Memory engine '{Name}' has no member that holds occurrences.");
+        foreach (var member in _members.Where(Distinguishes).Cast<IOccurrenceMemory>())
+            if (await member.FindAsync(taskKey, scope, content, occurrence, ct).ConfigureAwait(false) is { } found) return found;
+        return null;
+    }
+
+    /// <inheritdoc />
     /// <remarks>True when ANY member keeps receipts; a keyed write is routed to such a member.</remarks>
     public bool HoldsReceipts => _members.Any(Keeps);
 
@@ -247,6 +263,20 @@ public sealed class CompositeMemoryEngine
         ArgumentNullException.ThrowIfNull(write);
 
         var capable = Capable(write);
+
+        // an OCCURRENCE goes only where entries are told apart by it: any other member would write one happening over another
+        if (write.Occurrence is not null)
+        {
+            var cannot = capable.Where(m => !Distinguishes(m)).Select(m => m.Name).ToList();
+            if (capable.Count == cannot.Count || (WriteRouting == MemoryWriteRouting.EveryCapable && cannot.Count > 0))
+                throw new NotSupportedException(
+                    $"Memory engine '{Name}' cannot keep this write's occurrence: " +
+                    (capable.Count == cannot.Count
+                        ? "no member that can store it holds occurrences"
+                        : $"member(s) {string.Join(", ", cannot)} keep one entry per text") +
+                    ". Nothing was written. Route it to a graph engine, or leave the occurrence unstated.");
+            capable = [.. capable.Where(Distinguishes)];
+        }
 
         // VALID TIME goes only where it is HELD. A member that cannot would store the write without it, and an
         // ended fact held open-ended is returned as current — so under FirstCapable the write goes to the first

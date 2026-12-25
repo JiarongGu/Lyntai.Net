@@ -12,11 +12,9 @@ namespace Lyntai.Inference;
 /// cooldown, admission and fallback from here, without Core knowing what the kind is
 /// (<c>docs/DECISIONS.md</c> <b>D153</b>). Core uses it for the kinds that had no routing of their own.</para>
 ///
-/// <para><b>It does NOT replace <c>TextRouter</c> or <c>MediaRouter</c>, deliberately.</b> Those two
-/// differ in eight ways that are each recorded and load-bearing — last-versus-first failure, retries present
-/// versus absent, one synthetic failure versus two, and so on — and folding them in would mean eight
-/// injection points on the most load-bearing code here. Converging them is its own decision, not a
-/// consequence of this one.</para></summary>
+/// <para><b>It does NOT replace <c>TextRouter</c>, deliberately.</b> Chat routing carries rules of its own —
+/// streaming, live per-consumer routes, tool-call and schema gaps — and folding them in would put an injection
+/// point for each on the most load-bearing code here.</para></summary>
 /// <param name="providers">Every registered backend. Those not implementing the call shape are skipped.</param>
 /// <param name="synthesize">Builds the reply for "nothing answered" — the one thing a generic router cannot
 /// construct, because only the kind knows what an empty response looks like.</param>
@@ -33,12 +31,11 @@ namespace Lyntai.Inference;
 /// asks the type test only, which is right for a shape whose implementers always serve it.</param>
 /// <param name="governance">The one wallet, applied to any request the router can ATTRIBUTE
 /// (<see cref="IConsumerTagged"/>): budget caps checked before a backend spends, a client-side rate
-/// limiter, and the response's reported <see cref="IProviderOutcome.Usage"/> recorded under the request's
-/// consumer. Null — the hand-composed default — governs nothing; the factory supplies one from whatever
-/// the container holds (<c>docs/DECISIONS.md</c> <b>D163</b>).</param>
-/// <param name="cooldownScope">Prefix namespacing this router's cooldown keys per DOMAIN (the rule
-/// <c>MediaRouter</c>'s <c>generation::</c> prefix already applies), so a reranker's outage never benches
-/// an embedder that happens to share an id — reachable in a default configuration, because
+/// limiter, and the <see cref="IProviderOutcome.Usage"/> every attempt reported, failed ones included, recorded
+/// once under the request's consumer however the call ends. Null — the hand-composed default — governs nothing; the
+/// factory supplies one from whatever the container holds (<c>docs/DECISIONS.md</c> <b>D163</b>).</param>
+/// <param name="cooldownScope">Prefix namespacing this router's cooldown keys per DOMAIN, so a reranker's
+/// outage never benches an embedder that happens to share an id — reachable in a default configuration, because
 /// <c>AddOnnxProvider</c> defaults both ids to <c>"onnx"</c>. Null keys on the bare configuration/id, which
 /// is only safe where one kind is in play; <see cref="IProviderRouterFactory"/> always scopes.</param>
 /// <param name="logger">Null = no logging.</param>
@@ -111,6 +108,8 @@ public sealed class ProviderRouter<TRequest, TResponse>(
         // backend call, and a client-side rate refusal is nobody's fault — both return before the loop, so
         // no host is tried, penalized or benched for them (D163).
         Budgeting.BudgetAdmission? admission = null;
+        ProviderUsage? spent = null; // what every attempt billed, added as each came back
+        var settled = false;
         try
         {
             if (governance is { } gov && request is IConsumerTagged tagged)
@@ -119,7 +118,7 @@ public sealed class ProviderRouter<TRequest, TResponse>(
                 if (gov.Tracker is { } gate)
                 {
                     admission = await Budgeting.BudgetGate.AdmitAsync(
-                        gov.Options.Budget, gate, consumer, includeTokens: true, _logger, ct).ConfigureAwait(false);
+                        gov.Options.Budget, gate, consumer, _logger, ct).ConfigureAwait(false);
                     if (admission.Refusal is { } reason) return synthesize(ProviderVerdict.Refused, reason);
                 }
                 // a rate refusal after a granted hold still releases it: the finally settles with nothing spent
@@ -129,18 +128,23 @@ public sealed class ProviderRouter<TRequest, TResponse>(
                     return synthesize(ProviderVerdict.RateLimited, throttled);
             }
 
-            var response = await RouteAsync(request, ct).ConfigureAwait(false);
-            if (admission is not null && response.Usage is { } usage)
-                await admission.SettleAsync(usage).ConfigureAwait(false);
+            var response = await RouteAsync(request, billed => spent = UsageMath.Sum(spent, billed), ct).ConfigureAwait(false);
+            settled = true;
+            if (admission is not null) await admission.SettleAsync(spent).ConfigureAwait(false);
             return response;
         }
         finally
         {
-            if (admission is not null) await admission.SettleAsync(null).ConfigureAwait(false);
+            // a cancel or a throw does not unspend the attempts before it, and a call nobody billed has null here,
+            // which records nothing and only releases a hold
+            if (!settled && admission is not null) await admission.SettleUnansweredAsync(spent).ConfigureAwait(false);
         }
     }
 
-    private async Task<TResponse> RouteAsync(TRequest request, CancellationToken ct)
+    /// <summary>The answer, with what EVERY attempt at it reported handed to <paramref name="bill"/> as it comes back —
+    /// the ledger's figure. The answer's own <see cref="IProviderOutcome.Usage"/> stays its one attempt's: a generic
+    /// router cannot rewrite it.</summary>
+    private async Task<TResponse> RouteAsync(TRequest request, Action<ProviderUsage?> bill, CancellationToken ct)
     {
         TResponse? last = default;          // the last SUBSTANTIVE failure — what the caller is told
         TResponse? lastBlameless = default; // …kept apart, so it answers only when nothing really failed
@@ -159,7 +163,7 @@ public sealed class ProviderRouter<TRequest, TResponse>(
             }
 
             var returned = await CandidateAttempt.RunAsync(
-                () => AttemptAsync(provider, request, ct),
+                () => AttemptAsync(provider, request, bill, ct),
                 response => { if (response.Verdict.IsBlameless()) lastBlameless = response; else last = response; },
                 _policy, deadHosts, key, onRetry: null, ct).ConfigureAwait(false);
             if (returned is not null) return returned;
@@ -179,7 +183,7 @@ public sealed class ProviderRouter<TRequest, TResponse>(
     /// <para>The permit is scoped with <c>using</c>, so the return, a rethrown caller cancel and a classified
     /// throw all release it — a permit that escapes pins its gate for the life of the process.</para></summary>
     private async Task<TResponse> AttemptAsync(
-        IProviderCall<TRequest, TResponse> provider, TRequest request, CancellationToken ct)
+        IProviderCall<TRequest, TResponse> provider, TRequest request, Action<ProviderUsage?> bill, CancellationToken ct)
     {
         // a caller already gone takes no permit and calls nobody, whichever candidate this is
         ct.ThrowIfCancellationRequested();
@@ -193,18 +197,17 @@ public sealed class ProviderRouter<TRequest, TResponse>(
         {
             response = await provider.CallAsync(request, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw; // caller-initiated cancel is not a backend failure
-        }
         catch (Exception ex)
         {
+            bill(UsageOnThrow.Take<ProviderUsage>(ex)); // what it was billed before it threw; the synthesized reply has none
+            if (ex is OperationCanceledException && ct.IsCancellationRequested) throw;
             // a transport torn down by the caller's cancel throws something other than the cancel: that is the
             // caller leaving, so it neither strikes the host nor starts a fallback
             ct.ThrowIfCancellationRequested();
             _logger.LogWarning(ex, "router: {Provider} threw; classifying and advancing", provider.Id);
             response = synthesize(ProviderVerdictClassifier.FromThrown(ex), $"{provider.Id}: {ex.Message}");
         }
+        bill(response.Usage); // here, where nothing can end the call between the answer and its count
         LyntaiDiagnostics.RecordCallOutcome(span, Operation, provider.Id, model: null, response.Verdict,
             response.Usage, cacheReadTokens: 0, Stopwatch.GetElapsedTime(started).TotalSeconds, response.Detail);
         return response;

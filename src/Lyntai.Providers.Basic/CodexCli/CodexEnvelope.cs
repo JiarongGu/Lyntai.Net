@@ -68,47 +68,20 @@ internal static class CodexEnvelope
     /// <summary>The <c>item</c> object of an <c>item.started</c>/<c>item.completed</c> line, or null.</summary>
     public static JsonElement? Item(JsonElement root) => WireJson.Object(root, "item");
 
-    /// <summary>MEASURED token counts from a <c>turn.completed</c> line.</summary>
-    /// <param name="Input">codex's <c>input_tokens</c>.</param>
-    /// <param name="Output">codex's <c>output_tokens</c>.</param>
-    /// <param name="CacheRead">codex's <c>cached_input_tokens</c>.</param>
-    /// <param name="CacheCreate">codex's <c>cache_write_input_tokens</c>.</param>
+    /// <summary>MEASURED token counts from a <c>turn.completed</c> line's <c>{"usage":{…}}</c>, or null when the line
+    /// carries none. codex reports no cost, so none is ever invented from a token price.</summary>
     /// <remarks>codex also reports <c>reasoning_output_tokens</c>, which neither
     /// <see cref="Lyntai.Inference.TextUsage"/> nor <see cref="Lyntai.Agents.UsageFinal"/> has a slot for. It is
-    /// DROPPED rather than folded into <paramref name="Output"/> — whether <c>output_tokens</c> already
+    /// DROPPED rather than folded into the output count — whether <c>output_tokens</c> already
     /// includes it is unmeasured, and adding it would double-count if it does.</remarks>
-    public readonly record struct Usage(long Input, long Output, long CacheRead, long CacheCreate);
-
-    /// <summary>Read <c>{"usage":{…}}</c>, or null when the line carries none. codex reports no cost, so
-    /// none is ever invented from a token price.</summary>
-    public static Usage? ReadUsage(JsonElement root)
-    {
-        if (WireJson.Object(root, "usage") is not { } usage) return null;
-
-        return new Usage(
-            WireJson.Long(usage, "input_tokens"),
-            WireJson.Long(usage, "output_tokens"),
-            WireJson.Long(usage, "cached_input_tokens"),
-            WireJson.Long(usage, "cache_write_input_tokens"));
-    }
-
-    /// <summary>The four counts of a <c>usage</c> object with an ABSENT field kept null — a build that omits
-    /// <c>cache_write_input_tokens</c> reports an unknown count, which <see cref="ReadUsage"/> would read as 0.
-    /// Null when there is no usage object or it carries none of the four.</summary>
-    public readonly record struct UsageCounts(long? Input, long? Output, long? CacheRead, long? CacheCreate);
-
-    /// <summary>Read <c>{"usage":{…}}</c> without defaulting an absent count.</summary>
-    public static UsageCounts? ReadUsageCounts(JsonElement root)
-    {
-        if (WireJson.Object(root, "usage") is not { } usage) return null;
-
-        var counts = new UsageCounts(
-            WireJson.Int64(usage, "input_tokens"),
-            WireJson.Int64(usage, "output_tokens"),
-            WireJson.Int64(usage, "cached_input_tokens"),
-            WireJson.Int64(usage, "cache_write_input_tokens"));
-        return counts is { Input: null, Output: null, CacheRead: null, CacheCreate: null } ? null : counts;
-    }
+    public static WireUsage? ReadUsage(JsonElement root) =>
+        WireJson.Object(root, "usage") is { } usage
+            ? new WireUsage(
+                WireJson.Int64(usage, "input_tokens"),
+                WireJson.Int64(usage, "output_tokens"),
+                WireJson.Int64(usage, "cached_input_tokens"),
+                WireJson.Int64(usage, "cache_write_input_tokens"))
+            : null;
 
     /// <summary><c>turn.failed</c> nests its reason under <c>error.message</c>; fall back to a top-level
     /// <c>message</c>, then to a generic line, so a reshaped envelope still yields a non-empty reason (an

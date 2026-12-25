@@ -240,6 +240,17 @@ public class HttpRerankTransportTests
         Assert.Null(response.Usage);
     }
 
+    [Fact] // an answer this cannot use was billed all the same
+    public async Task An_unusable_answer_carries_the_usage_it_stated()
+    {
+        var handler = new StubHttpHandler().Enqueue(HttpStatusCode.OK, """{"results":[],"usage":{"prompt_tokens":4}}""");
+
+        var response = await Scorer(handler).CallAsync(new ScoreRequest("q", ["a", "b"]));
+
+        Assert.Equal(ProviderVerdict.Failed, response.Verdict);
+        Assert.Equal(new ProviderUsage(4), response.Usage);
+    }
+
     [Fact]
     public async Task Overflow_TRUNCATE_sends_each_document_cut_at_the_bound_one_per_document()
     {

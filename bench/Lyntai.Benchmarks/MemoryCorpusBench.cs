@@ -69,7 +69,8 @@ internal static class MemoryCorpusBench
         if (!Directory.Exists(dir))
         {
             Console.Error.WriteLine($"memory-corpus: no corpus directory at '{dir}'.");
-            Console.Error.WriteLine("  It holds decisions/D*.md, FIX-LOG.md and task-archive.md (see RecordParser for the shapes).");
+            Console.Error.WriteLine("  It holds decisions/D*.md or DECISIONS.md, FIX-LOG.md or FIXES.md, and task-archive.md (see RecordParser");
+            Console.Error.WriteLine("  for the shapes). This repository's own docs directory is one: --dir docs.");
             Console.Error.WriteLine("  Point --dir or LYNTAI_CORPUS_DIR at one; the text stays out of the tree.");
             return 1;
         }
@@ -99,7 +100,7 @@ internal static class MemoryCorpusBench
         if (!args.Contains("--model-free"))
         {
             embedder = await SweepDoubles.TryRealVectorProviderAsync(http, "memory-corpus");
-            if (embedder is not null) tier = $"{SweepDoubles.ServedOrRequestedModel} @ {SweepDoubles.BaseUrl}";
+            if (embedder is not null) tier = $"{SweepDoubles.ServedOrRequestedModel} @ {SweepDoubles.Endpoint}";
         }
 
         var embedNote = "";
@@ -130,16 +131,20 @@ internal static class MemoryCorpusBench
         return 0;
     }
 
-    private static List<CorpusRecord> Load(string dir)
+    /// <summary>The records of a directory in either layout in use: a file per decision with <c>FIX-LOG.md</c>, or
+    /// <c>DECISIONS.md</c> with <c>FIXES.md</c>, which is how this repository's own <c>docs</c> keeps them.</summary>
+    internal static List<CorpusRecord> Load(string dir)
     {
         var records = new List<CorpusRecord>();
         var decisions = Path.Combine(dir, "decisions");
         if (Directory.Exists(decisions))
-            foreach (var file in Directory.GetFiles(decisions, "D*.md"))
+            foreach (var file in Directory.GetFiles(decisions, "D*.md").Order(StringComparer.Ordinal))
                 if (RecordParser.Decision(File.ReadAllText(file)) is { } d) records.Add(d);
+        if (records.Count == 0 && File.Exists(Path.Combine(dir, "DECISIONS.md")))
+            records.AddRange(RecordParser.Decisions(File.ReadAllText(Path.Combine(dir, "DECISIONS.md"))));
 
-        if (File.Exists(Path.Combine(dir, "FIX-LOG.md")))
-            records.AddRange(RecordParser.Fixes(File.ReadAllText(Path.Combine(dir, "FIX-LOG.md"))));
+        var log = new[] { "FIX-LOG.md", "FIXES.md" }.Select(f => Path.Combine(dir, f)).FirstOrDefault(File.Exists);
+        if (log is not null) records.AddRange(RecordParser.Fixes(RecordParser.LeadsAsFields(File.ReadAllText(log))));
         if (File.Exists(Path.Combine(dir, "task-archive.md")))
             records.AddRange(RecordParser.Archive(File.ReadAllText(Path.Combine(dir, "task-archive.md"))));
         return records;

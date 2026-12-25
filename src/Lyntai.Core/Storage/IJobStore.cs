@@ -17,6 +17,12 @@ namespace Lyntai.Storage;
 /// <see cref="CancelRunningAsync"/> — is FENCED by <c>workerId</c> and returns whether it took effect: a
 /// <c>false</c> means this worker lost the lease (another re-claimed the job), so the caller must abandon it —
 /// that's what makes a zombie worker harmless.
+///
+/// <para><b>Text no database can spell never refuses a write.</b> A lone surrogate and a U+0000 are stored as U+FFFD in
+/// everything a job carries — lane, type, payload, partition key, checkpoint, stage, step and error — and a lane
+/// given with one matches the lane stored from it. An implementation must do the same: a refused
+/// <see cref="FailAsync"/> or <see cref="DeadLetterAsync"/> leaves the job Running, to be claimed and run again once its
+/// lease lapses. A worker id is the host's own and is stored as given.</para>
 /// </summary>
 public interface IJobStore
 {
@@ -73,7 +79,7 @@ public interface IJobStore
     /// its attempts — the store side of <see cref="Lyntai.Jobs.JobOutcome.Poll"/>. Fenced; false = lost the lease.
     /// <para>Implementations must UNDO the increment <see cref="ClaimNextAsync"/> applied, because a poll is
     /// not an attempt: the handler looked at an operation that is progressing normally and found it unfinished.
-    /// Without that, a long-running render is dead-lettered after <c>MaxAttempts</c> looks. It also clears
+    /// Without that, a long-running remote operation is dead-lettered after <c>MaxAttempts</c> looks. It also clears
     /// <c>last_error</c>: nothing failed, and leaving a stale error makes the next dead-letter report the wrong
     /// reason.</para>
     /// <para>The fence is load-bearing here in a way it is not for the terminal transitions: this is the one

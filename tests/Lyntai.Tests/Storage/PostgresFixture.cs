@@ -1,18 +1,18 @@
 using Lyntai.Storage;
 using Lyntai.Storage.Postgres;
 using Lyntai.Storage.Postgres.Migrations;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Lyntai.Tests.Storage;
 
-/// <summary>Spins up one PostgreSQL container for the whole Postgres test collection, migrates it
+/// <summary>Spins up one PostgreSQL (<see cref="ThrowawayPostgres"/>: a container, or a database on a server that is named) for the whole Postgres test collection, migrates it
 /// once, and exposes a connection factory. If Docker isn't available the fixture reports
 /// <see cref="Available"/> = false and every test SKIPS (<c>Skip.IfNot</c>, never an early return, which
 /// would count as a pass) — so a box without Docker reports the leg as skipped rather than green.</summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private PostgreSqlContainer? _container;
+    private readonly System.Collections.Concurrent.ConcurrentBag<string> _own = [];
+    private ThrowawayPostgres? _database;
 
     public bool Available { get; private set; }
     public string? InitError { get; private set; }
@@ -28,11 +28,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         // fails the whole collection with it.
         try
         {
-            // pgvector image (a superset of postgres:16) so the PostgresVectorStore's lazy
-            // `CREATE EXTENSION vector` works; every other Postgres test runs against it unchanged.
-            _container = new PostgreSqlBuilder("pgvector/pgvector:pg16").Build();
-            await _container.StartAsync();
-            ConnectionString = _container.GetConnectionString();
+            _database = await ThrowawayPostgres.StartAsync();
+            ConnectionString = _database.ConnectionString;
         }
         catch (Exception ex)
         {
@@ -54,6 +51,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         return Factory;
     }
 
+    /// <summary>Drops <paramref name="database"/>, which a test made beside this one, when the collection is over: a server that is named outlives it.</summary>
+    public void Own(string database) => _own.Add(database);
+
     /// <summary>Empties <paramref name="tables"/>. Safe only because every Postgres suite shares the
     /// <c>postgres</c> collection and therefore runs serially.</summary>
     public async Task ClearAsync(params string[] tables)
@@ -65,7 +65,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (_container is not null) await _container.DisposeAsync();
+        if (_database is null) return;
+        using (var conn = Available ? Factory.Open() : null)
+            foreach (var database in _own)
+                await Dapper.SqlMapper.ExecuteAsync(conn!, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)");
+        await _database.DisposeAsync();
     }
 }
 

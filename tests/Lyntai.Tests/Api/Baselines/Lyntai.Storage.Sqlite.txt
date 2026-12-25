@@ -46,6 +46,28 @@ sealed class Lyntai.Storage.Sqlite.SqliteCuratedMemoryStore
     SearchAsync(String query, String kind = null, String taskKey = null, String scope = null, Boolean enabledOnly = false, Nullable<Int32> limit = null, IReadOnlyDictionary<String,String> metadataMatch = null, CancellationToken ct = default) : Task<IReadOnlyList<CuratedMemory>>
     UpdateAsync(Int64 id, Int64 expectedRevision, String content = null, Nullable<Boolean> enabled = null, String kind = null, String taskKey = null, String scope = null, IReadOnlyDictionary<String,String> metadata = null, CancellationToken ct = default) : Task<CuratedUpdateOutcome>
     UpdateAsync(Int64 id, String content = null, Nullable<Boolean> enabled = null, String kind = null, String taskKey = null, String scope = null, IReadOnlyDictionary<String,String> metadata = null, CancellationToken ct = default) : Task<Boolean>
+static class Lyntai.Storage.Sqlite.SqliteDatabaseImport
+    static Run(String oldPath, String newPath, StorageFeature features = StorageFeature.All, CancellationToken ct = default) : SqliteImportResult
+sealed class Lyntai.Storage.Sqlite.SqliteImportLeft
+    .ctor(String Name, Int64 Rows, String Why)
+    Deconstruct(String& Name, Int64& Rows, String& Why) : Void
+    Equals(Object obj) : Boolean
+    Equals(SqliteImportLeft other) : Boolean
+    GetHashCode() : Int32
+    Name : String { get; init; }
+    Rows : Int64 { get; init; }
+    ToString() : String
+    Why : String { get; init; }
+sealed class Lyntai.Storage.Sqlite.SqliteImportResult
+    .ctor(IReadOnlyDictionary<String,Int64> Imported, IReadOnlyList<SqliteImportLeft> Left)
+    Deconstruct(IReadOnlyDictionary`2& Imported, IReadOnlyList`1& Left) : Void
+    Equals(Object obj) : Boolean
+    Equals(SqliteImportResult other) : Boolean
+    GetHashCode() : Int32
+    Imported : IReadOnlyDictionary<String,Int64> { get; init; }
+    Left : IReadOnlyList<SqliteImportLeft> { get; init; }
+    NotDeleted : String { get; init; }
+    ToString() : String
 sealed class Lyntai.Storage.Sqlite.SqliteJobStore
     .ctor(IDbConnectionFactory factory, Func<DateTimeOffset> clock = null, Int32 stepLogCap = 200)
     ActiveLanesAsync(CancellationToken ct = default) : Task<IReadOnlyList<String>>
@@ -89,6 +111,7 @@ sealed class Lyntai.Storage.Sqlite.SqliteMemoryGraphStore
     EndAsync(String engine, GraphEnd end, CancellationToken ct = default) : Task<GraphEndResult>
     EndKeyedAsync(String engine, GraphEnd end, GraphOperationKey key, CancellationToken ct = default) : Task<GraphKeyed<GraphEndResult>>
     ExportAsync(String engine, String taskKey, String scope, CancellationToken ct = default) : Task<MemoryGraphExport>
+    FindAsync(String engine, String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<GraphNode>
     ForgetAsync(String engine, String taskKey, String scope, CancellationToken ct = default) : Task
     GetAsync(String engine, Int64 id, CancellationToken ct = default) : Task<GraphNode>
     ImportLinksAsync(String engine, IReadOnlyList<GraphLink> links, CancellationToken ct = default) : Task<Int32>

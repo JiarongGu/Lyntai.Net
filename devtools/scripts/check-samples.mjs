@@ -57,7 +57,6 @@ export const PREAMBLE = [
   ['Lyntai.Memory.IMemoryEngine', 'memory'],
   ['Lyntai.Memory.IMemoryEngine', 'engine'],
   ['Lyntai.Agents.IToolLoop', 'toolLoop'],
-  ['Lyntai.Inference.IMediaRouter', 'router'],
   ['Microsoft.Extensions.AI.IChatClient', 'chat'],
 ];
 

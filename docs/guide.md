@@ -1,9 +1,9 @@
 # Lyntai guide
 
 The consuming reference for [Lyntai](../README.md): every feature, the semantics it guarantees, and a sample
-for each. The [README](../README.md) is the overview, the quickstart and the package list. Long-term memory,
-media generation and CLI agent sessions have guides of their own, `docs/memory.md`, `docs/generation.md` and
-`docs/agent-sessions.md`.
+for each. The [README](../README.md) is the overview, the quickstart and the package list. Agent sessions and
+long-term memory have guides of their own, `docs/agent-sessions.md` and `docs/memory.md`; tools and MCP are here,
+under [Tool-calling](#tool-calling-lyntaiagents).
 
 **This guide documents the working tree, not only the newest package**: anything that has not shipped yet is
 listed under `## Unreleased` in `CHANGELOG.md`, so check there before assuming a member below is in the
@@ -12,8 +12,10 @@ version you installed.
 ## Contents
 
 - [When to use Lyntai, and when not to](#when-to-use-lyntai-and-when-not-to)
+- [Start with only what you use](#start-with-only-what-you-use)
 - [Start from a scenario](#start-from-a-scenario)
 - [Install and compose](#install-and-compose)
+- [Coming from an earlier version: a new database](#coming-from-an-earlier-version-a-new-database)
 - [The semantics you're getting (design §6)](#the-semantics-youre-getting-design-6)
 - [Structured output](#structured-output)
 - [Governance: response cache, usage budget, rate limit](#governance-response-cache-usage-budget-rate-limit)
@@ -24,11 +26,11 @@ version you installed.
 - [Bring your own resources](#bring-your-own-resources)
 - [Backend self-maintenance: version · upgrade · pinned install · auth](#backend-self-maintenance-version--upgrade--pinned-install--auth)
 - [CLI backends: `claude`, `codex`, or your own (`CliProviderEngine` + an `ICliBackend`)](#cli-backends-claude-codex-or-your-own-cliproviderengine--an-iclibackend)
-- [Generation: image · video · audio · 3d (`Lyntai.Generation`)](#generation-image--video--audio--3d-lyntaigeneration)
 - [When your users own the backend configuration (`Lyntai.Inference`)](#when-your-users-own-the-backend-configuration-lyntaiinference)
 - [Bridging a backend Lyntai has no provider for (`AddBridgeProvider`)](#bridging-a-backend-lyntai-has-no-provider-for-addbridgeprovider)
 - [Local in-process inference (`Lyntai.Providers.LlamaSharp`)](#local-in-process-inference-lyntaiprovidersllamasharp)
 - [Tool-calling (`Lyntai.Agents`)](#tool-calling-lyntaiagents)
+- [Image, video, audio and 3D: through a tool or MCP](#image-video-audio-and-3d-through-a-tool-or-mcp)
 - [CLI-agent session vs `IToolLoop` (`IAgentSession`)](#cli-agent-session-vs-itoolloop-iagentsession)
 - [Durable jobs (`Lyntai.Jobs`)](#durable-jobs-lyntaijobs)
 - [Guards, orchestration, secrets, vision](#guards-orchestration-secrets-vision)
@@ -72,9 +74,203 @@ Lyntai is a library a .NET application links in. It has no server, no UI and no 
   supersedes only fades as newer material is written and recalled; it is never marked false. They also serve
   many languages over HTTP, which Lyntai does not.
 
+## Start with only what you use
+
+Three uses that need nothing of each other, and then one application that joins two of them. Each program is a whole
+`Program.cs` for `dotnet new console`, and installs only what its commands name. The release check takes these programs
+from this page and runs each against the packages (`docs/GATES.md` §`consumer-smoke`). To put an assistant into an application you
+already have, take the recipe and the program of [the embedded
+assistant](../samples/Lyntai.EmbeddedAssistant/README.md#put-it-in-your-project).
+
+### Only text
+
+One package, one backend, one call. Any server that speaks OpenAI's schema will do, a local one included:
+
+```bash
+dotnet add package Lyntai.Providers.Basic
+```
+
+<!-- smoke: text -->
+<!-- compile-given: string[] args; -->
+```csharp
+using Lyntai;
+using Lyntai.Inference;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddLyntai(cfg => cfg.AddHttpProvider("chat", o =>
+{
+    o.BaseUrl = Environment.GetEnvironmentVariable("CHAT_URL") ?? "http://localhost:11434";
+    o.Model = Environment.GetEnvironmentVariable("CHAT_MODEL") ?? "qwen3";
+}));
+
+await using var sp = services.BuildServiceProvider();
+var reply = await sp.GetRequiredService<ITextClient>()
+    .CompleteAsync(new TextRequest { Messages = [TextMessage.User(args[0])] });
+
+Console.WriteLine(reply.Verdict.IsOk() ? reply.Text : $"{reply.Verdict}: {reply.Detail}");   // a failure is a value
+```
+
+The only text backend registered is the one that is called (**D420**). With two or more, `UseDefaultCandidates("chat", …)`
+says which comes first; release 3.5.3 needs that line for one as well.
+
+### Only memory
+
+No model, no server and no database: one Markdown file a memory, under a folder you name. Another run of the program finds
+what this one wrote.
+
+```bash
+dotnet add package Lyntai.Storage.Basic
+dotnet add package Microsoft.Extensions.DependencyInjection
+```
+
+<!-- smoke: memory -->
+<!-- compile-given: string[] args; -->
+```csharp
+using Lyntai;
+using Lyntai.Memory;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddLyntai(cfg => cfg
+    .UseFileSystemStorage(o => o.Root = "notes")
+    .AddMemory());
+
+await using var sp = services.BuildServiceProvider();        // disposing it lets go of the folder
+var memory = sp.GetRequiredService<IMemoryEngineFactory>().Get();
+
+if (args[0] == "add")
+{
+    await memory.RememberAsync(new MemoryWrite("me", "notes", args[1]));   // whose, which part, what
+}
+else
+{
+    var found = await memory.RecallAsync(new MemoryQuery("me", Query: args[1], Detail: MemoryDetail.Full));
+    foreach (var item in found.Items) Console.WriteLine(item.Content);
+}
+```
+
+`dotnet run -- add "The spare key is with Mei"`, then `dotnet run -- find "spare key"`. A query needs no setup for a
+language written without spaces. For a database, replace `Lyntai.Storage.Basic` with `Lyntai.Storage.Sqlite` and the
+storage line with `UseSqliteStorage("notes.db")`. Finding by meaning needs an embedder: [Semantic memory](#semantic-memory). To correct a
+fact, read what held before and withdraw it, go on with [the longer program](memory.md#correct-a-fact-read-what-held-then-and-withdraw-it-across-restarts).
+
+### Only an agent
+
+Start an agent that speaks the Agent Client Protocol, run one turn and stop it. The agent brings its own sign-in, tools and
+model:
+
+```bash
+dotnet add package Lyntai.Providers.Basic
+```
+
+<!-- smoke: agent -->
+<!-- compile-given: string[] args; -->
+```csharp
+using Lyntai;
+using Lyntai.Agents;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddLyntai(cfg => cfg.AddAcpAgentSession("claude", command: "claude-agent-acp"));
+
+await using var sp = services.BuildServiceProvider();
+var agent = sp.GetRequiredKeyedService<IAgentSession>("claude");
+
+var turn = await agent.RunAsync(new AgentSessionOptions
+{
+    Prompt = args[0],
+    ResumeToken = args.Length > 1 ? args[1] : null,          // an earlier turn's session id carries it on
+    WorkingDirectory = Environment.CurrentDirectory,
+});                                                          // read-only, unless a ToolPolicy says otherwise
+
+Console.WriteLine(turn.IsError ? $"{turn.Verdict}: {turn.Diagnostic}" : turn.FinalText);
+Console.WriteLine($"session {turn.SessionId}");
+```
+
+`AddAcpAgentSession` is not in release 3.5.3; there, `AddClaudeCliAgentSession()` or `AddCodexCliAgentSession()` drives the
+CLI itself. Which project a turn belongs to and how several agents share work stay your application's:
+[`docs/agent-sessions.md`](agent-sessions.md) is what the session promises, and its [first program](agent-sessions.md#one-agent-session-from-start-to-close)
+goes on from this one: a permission asked, a turn stopped, a failure read, and the agent closed.
+
+### Several modules, one `AddLyntai`
+
+A container has one `AddLyntai` call, and a second one throws. So a module does not call it: it offers an extension on
+`LyntaiBuilder` that registers its own part, and the application calls them all. Here notes and assistants know nothing of
+each other. The application puts what is remembered in front of whichever assistant is asked, and keeps the answer with who
+gave it, in which session and from which entries, so another assistant can take over and the answer can be traced:
+
+```bash
+dotnet add package Lyntai.Providers.Basic
+dotnet add package Lyntai.Storage.Basic
+```
+
+<!-- smoke: modules -->
+```csharp
+using Lyntai;
+using Lyntai.Agents;
+using Lyntai.Memory;
+using Microsoft.Extensions.DependencyInjection;
+
+public static class NotesModule
+{
+    public static LyntaiBuilder AddNotes(this LyntaiBuilder cfg) => cfg
+        .UseFileSystemStorage(o => o.Root = "notes")
+        .AddMemory("notes");                                 // an engine name of its own
+}
+
+public static class AssistantsModule
+{
+    public static LyntaiBuilder AddAssistants(this LyntaiBuilder cfg) => cfg
+        .AddAcpAgentSession("claude", command: "claude-agent-acp")
+        .AddAcpAgentSession("codex", command: "codex-acp");
+}
+
+public static class App
+{
+    public static async Task Main(string[] args)             // <assistant> <question>
+    {
+        var services = new ServiceCollection();
+        services.AddLyntai(cfg => cfg.AddNotes().AddAssistants());
+
+        await using var sp = services.BuildServiceProvider();
+        var notes = sp.GetRequiredService<IMemoryEngineFactory>().Get("notes");
+        var known = (await notes.RecallAsync(new MemoryQuery("project", Query: args[1], Detail: MemoryDetail.Full))).Items;
+
+        foreach (var item in known)
+            Console.WriteLine($"from {item.Reference.Id}, by {item.Metadata?.GetValueOrDefault("assistant")}");
+
+        var turn = await sp.GetRequiredKeyedService<IAgentSession>(args[0]).RunAsync(new AgentSessionOptions
+        {
+            Prompt = string.Join("\n", [.. known.Select(i => $"[{i.Reference.Id}] {i.Content}"), args[1]]),
+            WorkingDirectory = Environment.CurrentDirectory,
+        });
+        Console.WriteLine(turn.IsError ? $"{turn.Verdict}: {turn.Diagnostic}" : turn.FinalText);
+        if (turn.IsError) return;
+
+        await notes.RememberAsync(new MemoryWrite("project", "answers", $"{args[1]} {turn.FinalText}",
+            Metadata: new Dictionary<string, string>
+            {
+                ["assistant"] = args[0],
+                ["session"] = turn.SessionId ?? "",
+                ["basis"] = string.Join(' ', known.Select(i => i.Reference.Id)),
+            }));
+    }
+}
+```
+
+What the modules share, and who decides it:
+
+- **Each `Use*Storage` domain goes to the first call that serves it**, so an application that wants one database calls its own
+  storage line before the modules.
+- **`UseDefaultCandidates` replaces the whole list**, so only the application calls it, and once. A module that needs a
+  certain order takes a client of its own: `AddTextClient("notes", c => c.UseProviders("ollama"))`.
+- **Names are the container's.** A memory engine or a named client whose name is taken throws where it is registered. Of two
+  agent sessions with one id the last is used, so a module's ids want a prefix of its own.
+
 ## Start from a scenario
 
-Three minimal programs, each compiled against the library on every `verify`. The sections below hold the
+Three larger programs, each compiled against the library on every `verify`. The sections below hold the
 semantics.
 
 **Routed text with a fallback and a hard token cap.** The hosted model answers when its key is set. Without
@@ -94,12 +290,16 @@ services.AddLyntai(cfg => cfg
     .AddUsageBudget(b =>
     {
         b.MaxTokens = 2_000_000;                        // for the whole process
-        b.ReserveTokens = 8_000;                        // held per call while it runs, which makes the cap hard
+        b.ReserveTokens = 8_000;                        // held per call while it runs: a hard cap while no call uses more
     }));
 
 await using var sp = services.BuildServiceProvider();
 var llm = sp.GetRequiredService<ITextClient>();
-var reply = await llm.CompleteAsync(new TextRequest { Messages = [TextMessage.User("Summarize RFC 9110 in one line.")] });
+var reply = await llm.CompleteAsync(new TextRequest
+{
+    Messages = [TextMessage.User("Summarize RFC 9110 in one line.")],
+    MaxTokens = 1_000,                                  // bounds the reply, so the hold above covers the call
+});
 Console.WriteLine(reply.Verdict.IsOk() ? reply.Text : $"{reply.Verdict}: {reply.Detail}");
 ```
 
@@ -185,16 +385,15 @@ public static class SupportAgent
 ## Install and compose
 
 ```bash
-dotnet add package Lyntai                  # the recommended STARTING set — 5 of the 11 packages
+dotnet add package Lyntai                  # the recommended STARTING set — 5 of the 10 packages
 dotnet add package Lyntai.Storage.Sqlite   # a database (the bundle persists only as files, once you name a root)
-dotnet add package Lyntai.Generation       # image/video/audio backends
 ```
 
 **`Lyntai` is a starting set, not the whole library.** Nothing persists until you either name a root with
 `UseFileSystemStorage` (the six domains a person reads — keys, prompts, conversations, task and curated
-memory, the memory engine's graph — not jobs or the cache) or add `Lyntai.Storage.Sqlite` or `.Postgres`; and
-generation is not included. The six packages left out carry a native payload, a platform-specific API, a
-server dependency, or a surface most applications never call (`docs/DECISIONS.md` D26).
+memory, the memory engine's graph — not jobs or the cache) or add `Lyntai.Storage.Sqlite` or `.Postgres`. The
+five packages left out carry a native payload, a platform-specific API or a server dependency
+(`docs/DECISIONS.md` D26).
 
 **Size.** An unused dependency costs nothing at runtime, because an assembly loads on first type reference;
 to keep one out of your publish output, reference only the packages you use or publish trimmed
@@ -211,7 +410,7 @@ services.AddLyntai(cfg =>
 {
     cfg.AddClaudeCliProvider();                          // spawns the authenticated `claude` CLI, no API key
     cfg.AddHttpProvider("ollama", o => o.BaseUrl = "http://localhost:11434");
-    cfg.UseSqliteStorage("app.db");                      // all storage domains, migrated on startup
+    cfg.UseSqliteStorage("app.db");                      // all storage domains, their tables made on startup
     cfg.AddScorer<OutcomeScorer>();                      // eval dimensions are DI registrations
     cfg.AddScorer<RelevancyScorer>();                    // (this one is an LLM judge through the router)
     cfg.UseDefaultCandidates("claude-cli", "ollama");       // router fallback order
@@ -315,11 +514,98 @@ anything being wrong with it). They hang off the enum, so they read the same off
   the durable-jobs family `LYNTAI_JOBS_LEASE_SECONDS`/`_POLL_SECONDS`/`_MAX_ATTEMPTS`/`_BACKOFF_SECONDS`/`_DEFAULT_CONCURRENCY`/`_MAX_STEP_LOG`,
   and `LYNTAI_PROVIDER_CMD` (point the CLI provider at a stub — how the tests/e2e spend zero tokens).
 - **Shared-database safe:** every SQLite object Lyntai creates is prefixed `lyntai_` (including the
-  migration version table), so `UseSqliteStorage` can point at an existing app database.
+  migration version table), so `UseSqliteStorage` can point at an existing app database. One that already holds the data of an
+  earlier Lyntai is [imported into a new file](#coming-from-an-earlier-version-a-new-database) instead.
 - **Mix storage backends per domain:** the DI container is the registry — `UseSqliteStorage(path)` for most
   domains, then override one (`services.AddSingleton<IMemoryStore>(...)`, last registration wins). Among the
   `Use*Storage` helpers the FIRST wins: `UseFileSystemStorage(o => o.Root = …)` before `UseSqliteStorage(path)`
   puts its six domains in files and leaves the rest to SQLite.
+
+## Coming from an earlier version: a new database
+
+3.5.3 and earlier kept their data in a shape this version does not work on where it stands. An application starts a **new** SQLite
+database and brings the old one's contents over, once. The old file is only read, so the old version still opens it. This is a whole
+`Program.cs`; the release check runs it from the packages, on a database the released 3.5.3 wrote.
+
+```bash
+dotnet add package Lyntai.Storage.Sqlite
+```
+
+<!-- smoke: import -->
+<!-- compile-given: string[] args; -->
+```csharp
+using Lyntai;
+using Lyntai.Memory;
+using Lyntai.Storage.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+
+const string old = "app.db", database = "app-2.db";
+if (File.Exists(old) && !File.Exists(database))          // once: the new file appears whole or not at all
+{
+    var import = SqliteDatabaseImport.Run(old, database);
+    Console.WriteLine($"brought {import.Imported.Values.Sum()} rows");
+    foreach (var left in import.Left) Console.WriteLine($"left {left.Rows} in {left.Name}: {left.Why}");
+}
+
+var services = new ServiceCollection();
+services.AddLyntai(cfg => cfg.UseSqliteStorage(database).AddMemoryEngine("notes", e => e.UseGraph()));
+await using var sp = services.BuildServiceProvider();
+var notes = sp.GetRequiredService<IMemoryEngineFactory>().Get("notes");
+
+var found = await notes.RecallAsync(new MemoryQuery("hall", null, args[0], 3, Detail: MemoryDetail.Full) { Lens = MemoryLenses.Lookup });
+foreach (var item in found.Items) Console.WriteLine($"[{item.Reference.Id}] {item.Content} ({item.Metadata?["source"]})");
+```
+
+**Stop the old application first.** On Windows a file that is still open is refused; elsewhere nothing says so, and what is written after the
+copy stays behind. While it runs, the import needs about three times the old file's size on the new file's disk, and a small database a few times more. One run on
+one machine took 12 seconds for 107 MB: 20,000 entries, 100,000 links and 20,000 vectors.
+
+**What it does to your files.** It reads the old one, works in a folder it makes for itself beside the new one (`app-2.db.importing-` and a random name), and deletes that folder and
+nothing else.
+
+- **An import that fails, or finds the disk full, leaves no new database.** Run it again.
+- **One whose process is killed leaves its folder too**, with a copy of the old database in it. It is in no later import's way. Delete it when no import is running.
+  The result's `NotDeleted` names the folder in the rare case that another program had a file of it open.
+- **Of several processes that import to one path at once, one succeeds.** The others get an `IOException`, and find a whole database there.
+- **An import refuses to start where a journal lies that a deleted database left**, `app-2.db-wal` or `app-2.db-journal`: SQLite would read it into the new database.
+  Move it away. It also refuses a name that SQLite gives a file beside the other database, such as `app.db-wal`.
+
+**What comes**: every domain's rows, each under the id it had, so a reference your data holds still leads to its entry. For memory that is the text,
+metadata (your sources), grade, subjects, links, validity and corrections, and how well each entry was remembered. An id that was removed is not
+handed out again. Text the old version had forgotten, but left in the empty pages of its file, does not come.
+
+**What stays behind** is in `Left`, with the reason:
+
+| Left | Why |
+|---|---|
+| jobs that had not finished | in both databases they could run twice. Let the old version finish or cancel them, or enqueue them again |
+| the response cache, and what workers and running calls held | a cache fills again, and the others belonged to the old process |
+| your application's own tables in the same file | Lyntai does not know them. Copy them yourself |
+| rows that point at an entry already gone | nothing could read them |
+
+**What comes and still needs you:**
+
+- **Which of two old facts holds.** 3.5.3 could not say that one entry replaces another. If your application noted it in a link or in metadata, that
+  note comes as you wrote it, and **both facts still read as current** until you write the newer one with `Supersedes`
+  ([how](memory.md#say-when-a-fact-held-and-what-it-replaced)).
+- **Vectors come as the old version's model made them.** Where the model changed, and for every `Model2Vec` one unless you keep its old rules
+  (`CHANGELOG.md`, **D367** and **D374**), run `ReindexAsync` for each task of an engine. `ISemanticMemory` has no such call: forget and remember its texts again.
+- **Links the engine drew take today's names** (`similar` is `resembles`, `subject` is `shares-subject`), so an application that used one of those two
+  names for links of its own finds them renamed too. A link with no name keeps none, since nothing says whether a recall drew it or you did.
+
+**An old file where a new one belongs is refused** by `UseSqliteStorage` and `MigrateUp` with a message that names this import, and is left as it was. One that holds no
+data is simply used. A factory of your own is not checked, because Lyntai runs no migration there.
+
+**Other backends need no import.**
+
+- **PostgreSQL**: restore a dump of the old database into a new one and point `UsePostgresStorage` at that. It is brought up to date on
+  startup, links included, and the old one is not touched. Pointed at the old one, it upgrades that in place.
+- **Files**: a folder an earlier version wrote is opened as it is. Copy it first if you want to go back. Its links keep their old names, and a
+  recall follows them all the same.
+
+**What this was tried on**: databases of invented data that 3.0.2, 3.4.0 and 3.5.3 wrote, and two unreleased builds since. A test keeps the 3.5.3 one. An application's maintainer
+also imported a copy of a real database, which an unreleased build since 3.5.3 wrote, on Windows, and reports every entry and link the same afterwards. PostgreSQL and
+files were each tried once, from 3.5.3, with invented data and without vectors. Nothing older than 3.0.2 was tried, and no real database that 3.5.3 itself wrote.
 
 ## Structured output
 
@@ -348,17 +634,19 @@ them:
 
 ```csharp
 services.AddLyntai(cfg => cfg
-    .AddOpenAiProvider(apiKey: "…")
+    .AddOpenAiProvider(apiKey: "…", model: "gpt-4o-mini")
+    .UseDefaultCandidates("openai")                         // needed once a second text backend is registered
     .AddResponseCache(c => c.Ttl = TimeSpan.FromHours(6))   // defaults: 1h TTL, 1000 entries
     .AddUsageBudget(b =>
     {
-        b.MaxCostUsd = 20.00;                              // global ceiling
-        b.PerConsumer["scoring"] = new(MaxCostUsd: 2.00);  // a tighter cap for one consumer
+        b.MaxTokens = 5_000_000;                            // every consumer together, input + output
+        b.ReserveTokens = 20_000;                           // held per call while it runs: the most one call can use
+        b.PerConsumer["scoring"] = new(MaxTokens: 500_000); // a tighter cap for one consumer
     })
     .AddRateLimit(r =>
     {
         r.PermitsPerSecond = 10;
-        r.Burst = 20;                                      // allow a burst after idle
+        r.Burst = 20;                                       // allow a burst after idle
         r.PerConsumer["scoring"] = new(PermitsPerSecond: 2);
     }));
 ```
@@ -366,22 +654,28 @@ services.AddLyntai(cfg => cfg
 - **The cache** is keyed by a stable hash of the output-determining request fields and the model the call
   resolves to — `Consumer` itself excluded, so two consumers issuing the same request to the same model share a
   hit; a live route, or a client's candidate list when a candidate pins a model, joins the key — and holds only
-  clean `Ok`, non-streaming completions without native tools. **When consumers are tenants, set
+  clean `Ok`, non-streaming completions without native tools. The live route is read once per call and the reply
+  comes from that same read, so a route changed mid-call moves the NEXT call. A client with no provider the route
+  names answers from its own candidates and stores nothing: those calls run uncached until the route fits. **When consumers are tenants, set
   `c.PartitionByConsumer = true`**: each consumer then gets its own entries, on every backend (`docs/DECISIONS.md`
   **D208**).
 - **The budget** refuses a completion over a cap with `Verdict == Refused`, calling no provider. The ceiling
-  is **soft**: the call that crosses a cap still runs, the next is refused. `IUsageTracker.TotalAsync()` and
-  `ResetAsync()` read and reset spend at runtime. **For a hard cap, set `b.ReserveCostUsd`** (or `ReserveTokens`)
-  to the most one call can cost: each call then holds that much before it runs, admitted only if spend plus every
-  call in flight still fits, and settles to what it reported afterwards, whether it succeeds, fails or is
-  cancelled (`docs/DECISIONS.md` **D206**). Every shipped tracker can reserve (`IReservingUsageTracker`); a custom
-  one that does not keeps the soft check.
+  is **soft** by default: the call that crosses a cap still runs, and so does every call already in flight.
+  `IUsageTracker.TotalAsync()` and `ResetAsync()` read and reset spend at runtime. [Which cap can bind, and how
+  to make it hard](#which-cap-binds-and-how-hard) is below.
 - **The rate limit** is a token bucket: over the rate a call waits briefly for a permit, then is refused with
   `RateLimited`. Register your own `IRateLimiter` for a limiter shared across processes.
 
 **A reply's `Usage` is what the backend reported it billed, whatever the verdict**: a failed reply or an `Error`
 chunk carries it when the provider read one, the router's answer adds every candidate it moved on from, and a cache
 hit carries none. So the budget, a tool loop's total and a trace step each count a call once, failures included.
+An embed's or a rerank's `Usage` is its own attempt's, and the budget records every attempt behind it.
+
+**A call that ends with no answer is still billed for what was reported.** Cancel it, or stop reading its stream, and the
+budget records one call for the attempts before it and whatever the last backend had stated by then. A backend that had
+stated nothing adds nothing: Lyntai does not estimate. If the ledger itself fails at that moment, the failure is logged
+and you still get your cancellation; on an answered call it throws. **An unreported cost is null on the reply but adds 0 to a total**: `UsageTotals.CostUsd` and
+`RunTrace.TotalCostUsd` are the least that was spent.
 
 They compose **cache outermost, rate-limit innermost**, so a cached hit spends nothing. `UseSqliteResponseCache()`
 and `UseSqliteUsageTracking()` (or their Postgres twins) persist the cache and spend across restarts, or register
@@ -389,6 +683,46 @@ your own `IResponseCache` / `IUsageTracker` for a shared store. **The same walle
 (`docs/DECISIONS.md` **D163**), and the library stamps its own traffic: memory's embeds, semantic recalls and
 scoring verification bill to `"memory"`, the tool selector's embeds to `"agent"`, so `b.PerConsumer["memory"]`
 fences memory spend, and a reached cap degrades a recall through its fail-open paths rather than failing it.
+
+### Which cap binds, and how hard
+
+**A cap counts only what the backend reports, and Lyntai never prices tokens itself.** `MaxCostUsd` over a backend
+that states no cost is never reached, however much is spent:
+
+| Backend | What Lyntai reads from it | Cap that can bind |
+|---|---|---|
+| OpenAI, Azure OpenAI, OpenRouter, llama.cpp, Ollama, any `AddHttpProvider` endpoint, the `codex` CLI | tokens | `MaxTokens` |
+| the `claude` CLI | tokens and a dollar figure | `MaxTokens`, `MaxCostUsd` |
+| embeds and reranks over HTTP | prompt tokens, where the server states them | `MaxTokens` |
+| in-process models (LLamaSharp, ONNX, `model2vec`) | nothing | none; use the rate limit |
+| `AddBridgeProvider` | what your delegate puts in `Usage` | whichever you fill in |
+
+To cap dollars on a token-only backend, divide your budget by the price of its dearer token (usually output) and set
+the result as `MaxTokens`.
+
+**`ReserveTokens` makes the token cap hard, and `ReserveCostUsd` does the same for a backend that states a cost**
+(`docs/DECISIONS.md` **D206**). Each call holds that much before it runs and is admitted only if spend, every call in
+flight and its own hold fit. When it ends, however it ends, the hold becomes what the call reported. So:
+
+- **Hold the most one call can use**: the prompt, the reply, and every retry and fallback behind that call. A call that
+  uses more passes the cap by the difference. `TextRequest.MaxTokens` bounds the reply on a backend that honours it.
+- **Keep the hold below the smallest cap.** A consumer capped at 10,000 with a 20,000 hold is refused on its first call,
+  and any cap starts refusing up to one hold early.
+- **`ReserveCostUsd` over a token-only backend adds nothing**: the hold is released and 0 is recorded.
+- A tracker of your own must implement `IReservingUsageTracker`, as every shipped one does, or the check stays soft.
+
+**What the budget covers.** The in-memory ledger is one process's and starts at zero on a restart; a SQL tracker keeps
+it, and a shared one covers every process that uses it. The budget is not a period: call `ResetAsync()` when yours
+begins. **An `IAgentSession` or a kept agent run is outside it**: the agent makes its own model calls, so a spent cap
+does not stop a session, and its tokens reach the ledger only if you record its `UsageFinal`:
+
+<!-- compile-given: IUsageTracker tracker; UsageFinal final; -->
+```csharp
+// the front door now counts what the session used; a running session is still not stopped
+await tracker.RecordAsync("agent-session", new ProviderUsage(final.InputTokens, final.OutputTokens));
+```
+
+### Layers of your own, and persistence
 
 **A layer of your own goes on the same chain:** `AddFrontDoorDecorator(order, (sp, inner) => …)` folds PII
 redaction, request logging or a bespoke cache in beside the built-ins — higher `order` = further out, with
@@ -540,11 +874,7 @@ tracerProviderBuilder.AddSource(LyntaiDiagnostics.ActivitySourceName);        //
 meterProviderBuilder.AddMeter(LyntaiDiagnostics.MeterName);                   // duration, token usage,
                                                                               // time_to_first_chunk
 
-// image/video/audio/3d renders emit on a second source/meter:
-tracerProviderBuilder.AddSource(LyntaiDiagnostics.GenerationActivitySourceName);  // "Lyntai.Generation" spans
-meterProviderBuilder.AddMeter(LyntaiDiagnostics.GenerationMeterName);         // render duration + reported cost
-
-// the agentic subsystems (tool loop, durable jobs, guards) emit on a third source/meter:
+// the agentic subsystems (tool loop, durable jobs, guards) emit on a second source/meter:
 tracerProviderBuilder.AddSource(LyntaiDiagnostics.AgentActivitySourceName);   // "Lyntai.Agents" spans
 meterProviderBuilder.AddMeter(LyntaiDiagnostics.AgentMeterName);              // tool/job/guard, cache and refusal counters
 ```
@@ -559,10 +889,13 @@ is separate and **app-driven**: a durable, queryable run history you record your
 `recorder.Record(step)`) into the wired `ITraceStore`.
 
 **`AddTextCallTracing()` records one for you**: a step per front-door call — consumer, usage, duration, verdict,
-model — then the registered scorers `TextCallTracingOptions.Scorers` selects, the deterministic ones by default,
-saved under the trace's session id (`docs/DECISIONS.md` **D193**). Each call is a trace of its own unless it runs
+requested model — then the registered scorers `TextCallTracingOptions.Scorers` selects, the deterministic ones by
+default, saved under the trace's session id (`docs/DECISIONS.md` **D193**). `requested-model` is what the request
+asked for; the model each attempt was sent is `gen_ai.request.model` on its `chat` span, joined by
+`RunTrace.TraceId`. A step's numbers are 0 when nobody reported them, and its `Detail` then says `usage=unreported`
+or `cost=unreported`. Each call is a trace of its own unless it runs
 inside `using (TextCallTracing.Into(recorder))`, which puts a run of calls on your recorder and saves each call's
-scores under `{SessionId}#{n}`. Cached and streamed calls are traced, a scorer's own model call never is, and the
+scores under `{SessionId}#{n}`, `n` counting that recorder's calls from 0 across every scope you give it to. Cached and streamed calls are traced, a scorer's own model call never is, and the
 reply's text is stored only with `RecordText`. Tracing never fails a call, but it runs on the call's path: the
 reply waits for the step and the scores, so a slow store or an opted-in LLM scorer adds to every traced call.
 
@@ -597,10 +930,10 @@ services.AddSingleton<IProcessRunner>(new MySandboxedProcessRunner());
 ```
 
 Owning the schema means running Lyntai's migrations yourself (`MigrationRunnerService.MigrateUp` /
-`MigrateUpAsync`). Anything you register wins over Lyntai's default (the defaults use `TryAdd`), and every
+`MigrateUpAsync`; an older SQLite database is [imported](#coming-from-an-earlier-version-a-new-database) first). Anything you register wins over Lyntai's default (the defaults use `TryAdd`), and every
 storage domain is an interface you can implement wholesale. A BYO `IProcessRunner` owes `StreamBytesAsync`
-only if a byte-streaming backend (piper) routes through it; its default refuses rather than decoding binary
-as text (**D165**).
+only if a provider of yours reads a child's raw bytes through it, which none of the shipped ones does; its
+default refuses rather than decoding binary as text (**D165**).
 
 **The interfaces the library itself decorates.** A BYO implementation of one of these can end up wrapped by
 a class the library ships, and a BYO decorator joins a chain beside them. A decorator forwards every member
@@ -615,7 +948,6 @@ decorated interface fails the tests until it is listed here, and so does a row n
 | interface | decorated by | what a decorator owes it |
 | --- | --- | --- |
 | `ITextClient` | `DelegatingTextClient` (derive from it), `BudgetedTextClient`, `CachingTextClient`, `RateLimitedTextClient`, `GuardedTextClient`, `RefusalScreeningTextClient` | every member, `GetCapabilitiesAsync` included |
-| `IMediaRouter` | `BudgetedMediaRouter`, `RateLimitedMediaRouter` | all three doors, each one governed: the compiler cannot tell a governed door from a pass-through |
 | `IAgentSession` | `RetryingAgentSession` (`AddAgentRetry`), `RecordingAgentSession` | `StreamAsync`, forwarding the options as given or with a resumed turn's prompt and token, and `ContinuesTurn` set on a resumed turn (**D349**) |
 | `IConversationStore` | `EnrichingConversationStore` | every member |
 | `IDbConnectionFactory` | `LazyMigratingConnectionFactory` | `Open`, and `OpenAsync`, whose default loses the inner factory's async open |
@@ -744,67 +1076,37 @@ public sealed class MyCliBackend : CliBackendBase
 …plus a provider of forwarding members that composes the engine with it (`ClaudeCliProvider` is exactly that);
 the rules are `.agents/knowledge/extending-lyntai.md` §Add an LLM provider.
 
-## Generation: image · video · audio · 3d (`Lyntai.Generation`)
-
-The LLM front door's idea, for generated artifacts: you register backends, Lyntai routes across them. It is
-a **platform, not an engine** — a backend you choose produces every pixel and sample — and `Kind` is an open
-string. `docs/generation.md` is the full guide.
-
-<!-- compile-given: string key; -->
-```csharp
-services.AddLyntai(cfg => cfg
-    // hosted: an OpenAI-shaped images API
-    .AddOpenAiImageProvider(o => { o.ApiKey = key; o.Model = "gpt-image-1"; })
-    // local: a Stable Diffusion WebUI on this machine
-    .AddAutomatic1111Provider(o => { })
-    .UseDefaultMediaCandidates("openai-images", "a1111"));
-```
-
-Every option has a default, so a registration sets only what differs; a blank base URL reports
-`NotConfigured`. A render backend of your own is `AddProvider(sp => …, declares: …)` plus `AddMediaRouting()`.
-
-<!-- compile-given: IReadOnlyList<ProviderCandidate> candidates;
-     byte[] sourcePng;
-     void Save(byte[] data) { } -->
-```csharp
-var result = await router.GenerateAsync(candidates, new MediaRequest
-{
-    Kind = ProviderKinds.Image,                 // open string: image / video / audio / 3d / whatever's next
-    Prompt = "the same room, at night",
-    Inputs = [MediaInput.Init(sourcePng, "image/png")],   // a named factory: the role cannot be omitted
-    Options = new Dictionary<string, string> { ["size"] = "1024x1024" },
-});
-if (result.IsOk) Save(result.Artifacts[0].Data!);
-```
-
-Build inputs with the **named factories** (`Init` / `FirstFrame` / `Reference` / `Voice`, or `From(role, …)`),
-never the positional constructor, whose role comes last and binds silently to the wrong slot (**D28**). The
-router **skips a candidate that can't serve the request** before spending anything, across **three delivery
-modes** declared in `ProviderCapabilities.Operations`: inline, an async job (`IMediaJobProvider`: submit →
-poll → fetch) and streaming. **Chaining is first-class**: `RunPipelineAsync` feeds each stage's artifact into
-the next over the inline door, and a pipeline with a QUEUED stage runs as a durable job
-(`GenerationPipelineJobHandler`) that checkpoints each submission before its first poll and each result before
-delivery, so a restart or a throwing sink does not pay for a render twice — bar a crash in the instant before a
-checkpoint, or a result over `GenerationPipelineJobOptions.MaxCheckpointBytes` (`docs/generation.md` §7 and §8).
-
-Each shipped backend's delivery mode and how it was measured (`docs/generation.md` §2), what a fal request bills (§3),
-a hosted fallback of your own (§4), the agent tools `AddGenerationTools(consumer)` exposes (§9) and what is out of
-scope by design (§11) are the generation guide's.
-
 ## When your users own the backend configuration (`Lyntai.Inference`)
 
 If an **end user** owns backend configuration — settings that change at any moment, several configurations
-of one backend live at once — hand `ITextRouterFactory` or `IMediaRouterFactory` a `ProviderKey` per
-configuration and a way to build each backend. `UseProviderPool()` (the default) reuses a backend while its
-key is unchanged, `UseTransientProviders()` builds one per call, and **cooldown and admission are keyed on the
-configuration, not the backend id**, so one tenant's rate limit never benches another's (`docs/DECISIONS.md`
-D30). A worked example: `docs/generation.md` §10.
+of one backend live at once — hand `ITextRouterFactory` a `ProviderKey` per configuration and a way to build
+each backend. `UseProviderPool()` (the default) reuses a backend while its
+key is unchanged, `UseTransientProviders()` builds one per call and keeps none, and **cooldown and
+admission are keyed on the configuration, not the backend id**, so one tenant's rate limit never benches another's
+(`docs/DECISIONS.md` D30):
 
-**The text routers carry no governance** — the budget, cache, rate limit and refusal screening live on the composed
-`ITextClient`; a media router from `IMediaRouterFactory` (`docs/generation.md` §10) does carry the generation budget
-and rate limit when they are configured (§9). When the text providers themselves are what users edit,
-`UseTextProviderRegistry()` instead lets
-the DEFAULT client route over them: `ITextProviderRegistry.Register(new(key, create))`, `Unregister(id)` and
+<!-- compile-skip: per-tenant pseudo-code over the reader's own settings service and injected factory -->
+```csharp
+var cfg = await _settings.ForTenantAsync(tenantId, ct);   // your source; Lyntai never asks where it lives
+
+var key = ProviderKey.For(cfg.Id)
+    .With("baseUrl", cfg.BaseUrl).With("model", cfg.Model)
+    .WithSecret("apiKey", cfg.ApiKey)                      // hashed into the key, never retained
+    .Build();
+
+var router = _routers.For([new(key, () => new HttpModelProvider(cfg.Id,            // ITextRouterFactory, injected
+    new HttpModelOptions { BaseUrl = cfg.BaseUrl, Model = cfg.Model, ApiKey = cfg.ApiKey },
+    () => _httpClients.CreateClient("tenants"), _options))]);
+var reply = await router.CompleteAsync(candidates, request, ct);
+```
+
+Name every contribution to the key, and include the values the backend resolves at run time as well as the ones the
+user typed: a path that appears when a download finishes changes the backend though no saved setting changed. A
+replaced entry is **retired**, not disposed, so a call in flight finishes normally.
+
+**The routers a factory builds carry no governance** — the budget, cache, rate limit and refusal screening live on
+the composed `ITextClient`. When the text providers themselves are what users edit, `UseTextProviderRegistry()`
+instead lets the DEFAULT client route over them: `ITextProviderRegistry.Register(new(key, create))`, `Unregister(id)` and
 `SetDefaultCandidates(…)` take effect on the next call, and everything folded onto that client governs them. The
 provider is built at `Register`, so a mistake fails there. A named client keeps the providers it was composed
 with (`docs/DECISIONS.md` **D193**).
@@ -947,6 +1249,43 @@ is not shown the picture is still told of it; an image over the cap, or one that
 alone, and audio and blobs are always lines. A guard that rewrites an observation withholds its images, since it
 read only the text. Your own tool can do the same by implementing `IAttachmentTool`.
 
+**Showing a person what an MCP tool returned** — its title, its flags, its files, and whether it really failed. List
+the tools yourself and adapt that listing; `OnResult` then hands your app each answer whole, from the same call the
+model reads, so nothing is listed twice and no tool runs twice for its file:
+
+<!-- compile-given: McpClient mcp; TextRequest request; static class Screen { public static void Tool(string name, string? title, bool? destructive) { } public static void Answer(string? callId, McpToolResult? answer) { } } -->
+```csharp
+var listed = await mcp.ListToolsAsync();                 // the one listing, yours to show
+foreach (var tool in listed)
+    Screen.Tool(tool.Name, tool.Title, tool.ProtocolTool.Annotations?.DestructiveHint);
+
+var answers = new AsyncLocal<List<McpToolResult>?>();    // each run's own, however many runs are going
+services.AddLyntai(b => b.AddClaudeCliProvider().UseDefaultCandidates("claude-cli")
+    .AddMcpTools(McpToolset.FromTools(listed, new McpToolsetOptions { OnResult = a => answers.Value?.Add(a) })));
+
+// per run, on the injected IToolLoop:
+var mine = new List<McpToolResult>();
+answers.Value = mine;
+await foreach (var e in toolLoop.StreamAsync(request))
+{
+    if (e is ToolCall) mine.Clear();                     // a run makes its calls one at a time
+    if (e is ToolResult result) Screen.Answer(result.CallId, mine.SingleOrDefault());
+}
+```
+
+- **A real failure** is `answer.Result.IsError == true`. The stream's own `ToolResult.IsError` reads the text's `error:`
+  prefix, so it is also set for a tool whose ordinary answer starts that way.
+- **The files** are in `answer.Result.Content`: `ImageContentBlock`, `AudioContentBlock` and an `EmbeddedResourceBlock` holding
+  `BlobResourceContents`, each with its `DecodedData`. The model still reads the line naming each, and sees an image only under
+  `MaxImageBytes`. Nothing is stored: a file lives as long as you keep it.
+- **No answer** (`null` here) means the server gave none: arguments that were not a JSON object, a protocol error, a
+  timeout, or a call a guard or an approver stopped. The stream's `ToolResult` says why.
+- **A guard has not read it.** `OnResult` runs before the guards see the result, so what one withholds from the model is still here.
+- **Set the `AsyncLocal` in the method that reads the stream**, never inside a `yield return` iterator of your own around it:
+  what an iterator sets is gone once it resumes, and every answer after that is lost without an error. There, give each run
+  its own tools, which asks the server nothing: a `ToolLoop` over
+  `new ToolRegistry(McpToolset.FromTools(listed, new McpToolsetOptions { OnResult = mine.Add }))`, passing it your guards and approvers.
+
 **Hosting your tools for a CLI agent** — the reverse direction. A CLI running its own agent loop reaches
 custom tools only over MCP, so this hosts your `ITool`s as a localhost-only MCP server for the length of each
 CLI call and passes the CLI the flags that point it there:
@@ -986,6 +1325,37 @@ A provisioner of your own sees the call through `ProvisionAsync(CliToolRequest, 
 shapes), so another CLI is one small class (`.agents/knowledge/extending-lyntai.md` §Add a CLI tool-hosting
 connector), registered keyed on its `ProviderId` beside the others. The loopback `HttpListener` it runs
 during each call is a deliberate, scoped exception to Lyntai's otherwise host-free design.
+
+## Image, video, audio and 3D: through a tool or MCP
+
+**Lyntai generates no media.** 3.5.3 is the last version with the `Lyntai.Generation` package and the media types in
+`Lyntai.Core` (`docs/DECISIONS.md` **D422**).
+
+- **An application that uses them stays on the version it runs**, and pins every Lyntai package to it:
+  `Lyntai.Generation` does not work beside a newer `Lyntai.Core`. Its guide is in that version's tag on GitHub.
+- **A new project gives the agent a tool.** A service with an MCP server needs only its connection; anything else is
+  one `ITool` over the client you already have. The loop, a CLI agent and an approver treat it like any other tool:
+
+<!-- compile-given: static class Studio { public static System.Threading.Tasks.Task<string> RenderAsync(string argumentsJson, System.Threading.CancellationToken ct) => System.Threading.Tasks.Task.FromResult(""); } -->
+```csharp
+await using var studio = await McpClient.CreateAsync(new StdioClientTransport(new() { Command = "studio-mcp" }));
+var studioTools = await McpToolset.FromClientAsync(studio);      // a service that has an MCP server
+
+services.AddLyntai(b => b
+    .AddClaudeCliProvider()
+    .AddMcpTools(studioTools)
+    .AddTool(_ => new FunctionTool("draw_scene",                 // or a client of your own
+        (argumentsJson, ct) => Studio.RenderAsync(argumentsJson, ct),
+        "Draw a scene and answer where the picture was saved"))
+    .UseDefaultCandidates("claude-cli"));
+```
+
+- **Something that takes minutes is a durable job.** The tool enqueues it and answers with the job's id; the handler
+  submits once, checkpoints the service's own id, and answers `JobOutcome.Poll(delay)` until it is ready.
+- **Its cost is your application's to record.** `IIdempotentUsageTracker.RecordOnceAsync` records a spend once per key,
+  so a job that is reclaimed does not count the same bill twice.
+
+A picture as **input** to a model is unchanged: `TextMessage.UserWithImage`.
 
 ## CLI-agent session vs `IToolLoop` (`IAgentSession`)
 
@@ -1054,8 +1424,7 @@ await scheduler.RunAsync(ct);   // in your IHostedService, alongside runner.RunA
 **Schedules your users author** go in an `IJobScheduleStore`, which the scheduler lists on every tick after the
 registered ones; a changed cron or interval re-anchors rather than firing at the old slot. **Status a UI
 localizes** is a `JobMessage`: its `Text` is what any reader shows, and its `Code` and `Arguments` are what a
-translation looks up and fills in — the generation job engine reports its stages this way
-(`GenerationJobMessages`):
+translation looks up and fills in:
 
 <!-- compile-given: IJobScheduleStore schedules;
      JobContext ctx; -->

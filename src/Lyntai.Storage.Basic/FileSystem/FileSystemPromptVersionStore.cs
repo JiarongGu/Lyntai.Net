@@ -10,7 +10,10 @@ namespace Lyntai.Storage.FileSystem;
 /// <para><b>A save is still two writes, the revision and then the pointer</b>, and a process killed between them
 /// leaves a revision in the history that was never active, with the previous one still active. Nothing repairs
 /// it: the revision is whole, the next save numbers past it, and a rollback can activate it. A failure the
-/// process survives deletes the revision instead.</para></summary>
+/// process survives deletes the revision instead.</para>
+/// <para><b>A hand-made copy is the same prompt</b>, as in the key-value store: directories holding one name are one
+/// history, the later file by name winning a revision both hold, and saves go to the directory whose pointer was
+/// read.</para></summary>
 internal sealed class FileSystemPromptVersionStore(FileSystemRoot root, Func<DateTimeOffset>? clock = null)
     : IPromptVersionStore
 {
@@ -18,7 +21,7 @@ internal sealed class FileSystemPromptVersionStore(FileSystemRoot root, Func<Dat
 
     private sealed class Prompt(string directory)
     {
-        public string Directory { get; } = directory;
+        public string Directory { get; set; } = directory;
         public List<PromptVersion> Versions { get; } = [];
         public int? Active { get; set; }
     }
@@ -43,8 +46,12 @@ internal sealed class FileSystemPromptVersionStore(FileSystemRoot root, Func<Dat
                              Active: h.Long("active"))))
                 {
                     if (!prompts.TryGetValue(name, out var prompt)) prompts[name] = prompt = new Prompt(dir);
-                    if (version is not null) prompt.Versions.Add(version);
-                    if (active is { } a) prompt.Active = (int)a;
+                    if (version is not null)
+                    {
+                        prompt.Versions.RemoveAll(v => v.Version == version.Version);
+                        prompt.Versions.Add(version);
+                    }
+                    if (active is { } a) (prompt.Active, prompt.Directory) = ((int)a, dir);
                 }
         return _prompts = prompts;
     }

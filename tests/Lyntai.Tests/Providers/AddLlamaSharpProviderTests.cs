@@ -77,6 +77,23 @@ public class AddLlamaSharpProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_text_only_model_is_not_sent_is_logged_and_a_plain_request_logs_nothing_of_it()
+    {
+        var log = new CapturingLogger<LlamaSharpProvider>();
+        using var provider = new LlamaSharpProvider("local", new LlamaSharpOptions { ModelPath = MissingModel() }, new LyntaiOptions(), log);
+
+        await provider.CompleteAsync(Ask());
+        Assert.DoesNotContain(log.Messages, m => m.Contains("dropped", StringComparison.Ordinal));
+
+        await provider.CompleteAsync(new TextRequest
+        {
+            Messages = [TextMessage.UserWithImage("what is this?", [1, 2, 3], "image/png")],
+            Tools = [new TextTool("lookup")],
+        });
+        Assert.Contains(log.Messages, m => m.Contains("1 attachment(s) and 1 tool declaration(s) dropped", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_call_after_Dispose_answers_Failed_and_a_second_Dispose_is_harmless()
     {
         var provider = new LlamaSharpProvider("local", new LlamaSharpOptions { ModelPath = MissingModel() },

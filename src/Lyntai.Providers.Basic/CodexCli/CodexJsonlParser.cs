@@ -71,8 +71,5 @@ internal static class CodexJsonlParser
 
     /// <summary><c>{"usage":{"input_tokens":…,"cached_input_tokens":…,"output_tokens":…}}</c>. Codex reports no
     /// cost, so <see cref="TextUsage.CostUsd"/> stays null rather than being invented from a token price.</summary>
-    private static TextUsage? ReadUsage(JsonElement root) =>
-        CodexEnvelope.ReadUsage(root) is { } usage
-            ? new TextUsage(usage.Input, usage.Output, usage.CacheRead)
-            : null;
+    private static TextUsage? ReadUsage(JsonElement root) => CodexEnvelope.ReadUsage(root)?.ToTextUsage();
 }

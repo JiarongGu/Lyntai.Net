@@ -5,8 +5,8 @@ namespace Lyntai.Inference;
 /// <summary>
 /// Call-site predicates over <see cref="ProviderVerdict"/>, so the common branches read as questions rather
 /// than as a chain of enum comparisons. They hang off the ENUM, not off any one response type, because every
-/// call shape carries a verdict — the text, vector, score and media responses, <see cref="TextChunk"/>,
-/// <see cref="QueuedOperation"/>, <see cref="Agents.SessionEnded"/>, <see cref="Agents.AgentSessionResult"/>,
+/// call shape carries a verdict — the text, vector and score responses, <see cref="TextChunk"/>,
+/// <see cref="Agents.SessionEnded"/>, <see cref="Agents.AgentSessionResult"/>,
 /// <see cref="Agents.ToolLoopResult"/> — and one definition should serve all of them.
 /// <para><b>Why categories and not one method per verdict.</b> <see cref="ProviderVerdict"/> grows —
 /// <see cref="ProviderVerdict.NotConfigured"/> was appended after the 1.0 freeze (<c>docs/DECISIONS.md</c> D31)
@@ -17,8 +17,7 @@ namespace Lyntai.Inference;
 /// </summary>
 public static class ProviderVerdictExtensions
 {
-    /// <summary>The call produced an answer. Mirrors <see cref="MediaResponse.IsOk"/> — the
-    /// same question gets the same name in both domains.</summary>
+    /// <summary>The call produced an answer.</summary>
     public static bool IsOk(this ProviderVerdict verdict) => verdict == ProviderVerdict.Ok;
 
     /// <summary>Whether this verdict is a BLAME-FREE rejection — the backend declined without anything
@@ -33,9 +32,8 @@ public static class ProviderVerdictExtensions
     /// also swallow <see cref="ProviderVerdict.ContextWindowExceeded"/>, and "your prompt is too big" is a
     /// real, actionable answer that must still surface.</para>
     ///
-    /// <para><b>It decides ELIGIBILITY only, never which failure wins.</b> The two routers differ there on
-    /// purpose — <c>TextRouter</c> keeps the LAST substantive failure, <c>MediaRouter</c> the FIRST,
-    /// because the first backend's error explains a media run better. That difference is untouched.</para></summary>
+    /// <para><b>It decides ELIGIBILITY only, never which failure wins</b> — that is each router's own
+    /// rule.</para></summary>
     public static bool IsBlameless(this ProviderVerdict verdict) =>
         verdict is ProviderVerdict.NotConfigured or ProviderVerdict.Unsupported;
 

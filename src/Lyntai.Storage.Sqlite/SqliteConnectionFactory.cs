@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace Lyntai.Storage.Sqlite;
 
 /// <summary>Opens pooled SQLite connections with the family pragmas applied:
-/// WAL journal, 5s busy timeout, foreign keys ON, and the <c>lyntai_fold</c> case-folding function the
+/// WAL journal, 5s busy timeout, foreign keys ON, deleted content overwritten (<c>secure_delete</c>), and the <c>lyntai_fold</c> case-folding function the
 /// stores' substring scan calls.</summary>
 public sealed class SqliteConnectionFactory : IDbConnectionFactory
 {
@@ -45,8 +45,9 @@ public sealed class SqliteConnectionFactory : IDbConnectionFactory
     /// <c>-wal</c> and <c>-shm</c> files while nothing writes.</para></summary>
     public string DbPath { get; }
 
-    // journal_mode persists in the db but is idempotent; busy_timeout + foreign_keys are per-connection
-    private const string Pragmas = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;";
+    // journal_mode persists in the db but is idempotent; the others are per-connection. secure_delete is on every one and not on a
+    // forget's alone: a row an update moved leaves its old copy behind, which the later delete does not see (D428)
+    private const string Pragmas = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;";
 
     // Renting from the driver's pool is serialized, process-wide because the pool is keyed by connection string:
     // the driver marks a fresh handle active BEFORE it records who holds it, and a rent racing that gap reads the

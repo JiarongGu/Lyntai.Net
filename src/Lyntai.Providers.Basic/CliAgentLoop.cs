@@ -86,9 +86,10 @@ internal static class CliAgentLoop
     {
         TextDelta => AgentShownKind.Text,
         Thinking => AgentShownKind.Thinking,
-        ToolCall => AgentShownKind.ToolCall,
+        // a held request is a call the agent stands before, which a crash may leave made or not
+        ToolCall or PermissionRequested => AgentShownKind.ToolCall,
         ToolResult => AgentShownKind.ToolResult,
-        UsageLive or UsageFinal or UsageReading or ContextReading => AgentShownKind.Usage,
+        UsageLive or UsageFinal or UsageReading or ContextReading or SessionCost => AgentShownKind.Usage,
         PlanUpdated => AgentShownKind.Plan,
         AgentTaskStarted or AgentTaskUpdated or AgentTaskEnded or AgentTaskOutputFile => AgentShownKind.Task,
         ChildSessionStarted or ChildSessionEnded => AgentShownKind.Task,
@@ -134,6 +135,14 @@ internal static class CliAgentLoop
             endAtTerminal: false, reader.Read, reader.Unread, logger, backend, announcesBeforeWrite: false, written: static () => null, answered: static () => false, ct,
             end: reader.ReadEnd);
 
+    // seen before the terminal is stamped, since a call that may have begun decides its delivery
+    private static IReadOnlyList<AgentStreamEvent> ShowHeld(Func<IReadOnlyList<AgentStreamEvent>>? held, TurnWatch watch)
+    {
+        var left = held?.Invoke() ?? [];
+        foreach (var evt in left) watch.See(evt);
+        return left;
+    }
+
     /// <summary>The loop over lines already being read: <see cref="RunAsync"/>'s own, and a protocol door's,
     /// whose process is spoken to as it answers. <paramref name="endAtTerminal"/> ends the turn at its
     /// terminal event instead of reading on to the process's exit, which abandons the read and so ends the
@@ -155,13 +164,16 @@ internal static class CliAgentLoop
     /// <param name="end">Told once when the lines end, with the exit code (0 on a clean end, else the runner's
     /// <see cref="ProcessRunException.ExitCode"/>); the terminal it returns ends a turn that has none and is ignored
     /// otherwise. Null for a door whose agent states its own ending.</param>
+    /// <param name="held">What the reader read and has not yielded yet, asked once when the lines end with no terminal of the
+    /// agent's; the turn shows it before its own. Null for a reader that keeps nothing back.</param>
     public static async IAsyncEnumerable<AgentStreamEvent> RunLinesAsync(
         IAsyncEnumerable<string> lines, bool endAtTerminal,
         Func<string, IReadOnlyList<AgentStreamEvent>> read, Func<IReadOnlyList<AgentUnreadFrame>> unread, ILogger logger, string backend,
         bool announcesBeforeWrite, Func<bool?> written, Func<bool> answered,
         [EnumeratorCancellation] CancellationToken ct,
-        Func<int, SessionEnded?>? end = null)
+        Func<int, SessionEnded?>? end = null, Func<IReadOnlyList<AgentStreamEvent>>? held = null)
     {
+        IReadOnlyList<AgentStreamEvent> left = [];
         var sawTerminal = false;
         var sawContent = false;
         var watch = new TurnWatch(announcesBeforeWrite, written, answered, unread);
@@ -177,6 +189,7 @@ internal static class CliAgentLoop
                 async () => await e.MoveNextAsync().ConfigureAwait(false) ? e.Current : null,
                 ex =>
                 {
+                    if (!sawTerminal) left = ShowHeld(held, watch);
                     // a program that ended non-zero is told so, and its own ending outranks the fault's default
                     var told = ex is ProcessRunException exited ? end?.Invoke(exited.ExitCode) : null;
                     if (told is not null && !sawTerminal) return Stamp(told, watch);
@@ -191,7 +204,9 @@ internal static class CliAgentLoop
                 if (terminal is not null)
                 {
                     // a CLI can report failure IN BAND and still exit non-zero: the reader's terminal stands
-                    if (!sawTerminal) yield return terminal;
+                    if (sawTerminal) yield break;
+                    foreach (var evt in left) yield return evt;
+                    yield return terminal;
                     yield break;
                 }
 
@@ -223,6 +238,13 @@ internal static class CliAgentLoop
         // told once, whether or not the turn already ended; a program that exited cleanly without a terminal ends here
         var closing = end?.Invoke(0);
         if (sawTerminal) yield break;
+        left = ShowHeld(held, watch);
+        foreach (var evt in left)
+        {
+            sawContent = true;
+            yield return evt;
+        }
+
         if (closing is not null)
         {
             yield return Stamp(closing, watch);

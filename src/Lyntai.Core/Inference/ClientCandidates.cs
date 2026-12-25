@@ -45,6 +45,15 @@ internal static class ClientCandidates
         return derived;
     }
 
+    /// <summary>What the default list is when the host stated none: the one registered backend that serves text.
+    /// Empty when there is none, and when there are several, since which comes first is the host's to say.</summary>
+    /// <param name="providers">Every registered backend; the first under an id wins, as in the router.</param>
+    internal static IReadOnlyList<ProviderCandidate> Sole(IEnumerable<IModelProvider> providers)
+    {
+        var text = ProviderLookup.ById(providers).Values.Where(ServesText).Take(2).ToList();
+        return text.Count == 1 ? [new ProviderCandidate(text[0].Id)] : [];
+    }
+
     /// <summary>The stated candidates naming a backend outside <paramref name="providerIds"/> — each one a
     /// call that can only ever fail, so the caller hears about it at composition instead of per request.
     /// <para>Takes the RESOLVED pool, not the declared ids: a client that names no provider is pooled over

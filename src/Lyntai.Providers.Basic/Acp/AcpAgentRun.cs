@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading.Channels;
 using Lyntai.Agents;
 using Lyntai.Inference;
@@ -15,13 +16,15 @@ namespace Lyntai.Providers.Acp;
 /// terminal. The process's inactivity window counts only while a sent turn runs: between turns, and during a woken turn, the run
 /// holds it paused, since an idle agent is the host waiting and a woken turn's end is the host's bound
 /// (<see cref="AgentRunOptions.WokenTurnQuiet"/>), never the runner's.</summary>
-internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
+internal sealed class AcpAgentRun : IAcpAgentRun, IAgentRunSteering
 {
-    /// <summary>What a run needs of the door that opens it.</summary>
+    /// <summary>What a run needs of the door that opens it. <paramref name="StopGrace"/> is how long a stop waits for the agent's
+    /// answer, infinite where the host bounds it; <paramref name="CancelGrace"/>, always finite, is how long a leaving process gets.</summary>
     internal sealed record Host(
-        IProcessRunner Runner, AcpAgentSession.AcpLaunch Launch, IReadOnlyList<string> Arguments, TimeSpan CancelGrace,
+        IProcessRunner Runner, AcpAgentSession.AcpLaunch Launch, IReadOnlyList<string> Arguments, TimeSpan StopGrace, TimeSpan CancelGrace,
         TimeProvider Time, IReadOnlyList<IAcpExtensionReader> Extensions, IAcpPermissionApprover? Permissions,
-        AcpPermissionWait PermissionWait, ILogger Logger, string ClientVersion, bool ChildSessions = false);
+        AcpPermissionWait PermissionWait, ILogger Logger, string ClientVersion, bool ChildSessions = false, bool ListedModelsOnly = false,
+        string? SessionMeta = null);
 
     private sealed class TurnSink(AcpTurnState state, CliAgentLoop.TurnWatch watch)
     {
@@ -47,6 +50,7 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
     private readonly object _timerGate = new();
     private readonly List<TurnSink> _live = [];
     private readonly Channel<AgentRunTurn> _woken = Channel.CreateUnbounded<AgentRunTurn>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<AgentStreamEvent> _between = Channel.CreateUnbounded<AgentStreamEvent>(new UnboundedChannelOptions { SingleReader = true });
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<SessionEnded> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private List<AgentStreamEvent>? _openEvents = [];
@@ -68,11 +72,12 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
         _reader = new AcpAgentReader(options, host.Launch.Cwd, host.ClientVersion, _outbox.Writer, host.Time, host.Extensions,
             host.Permissions, host.Launch.Inactivity, host.Logger,
             host.PermissionWait == AcpPermissionWait.AsLongAsApproverHolds ? _pause : null,
-            kept: true, wokenSink: CreateSink, wokenMoved: ScheduleQuiet, childSessions: host.ChildSessions);
+            kept: true, wokenSink: CreateSink, wokenMoved: ScheduleQuiet, childSessions: host.ChildSessions,
+            listedModelsOnly: host.ListedModelsOnly, sessionMeta: host.SessionMeta, betweenTurns: evt => _between.Writer.TryWrite(evt));
     }
 
     /// <summary>A run that never started: the refusal that kept it from spawning, as the run's own end.</summary>
-    public static IAgentRun AlreadyOver(SessionEnded refusal) => new SteeringOverRun(refusal);
+    public static IAgentRun AlreadyOver(SessionEnded refusal) => new NeverOpened(refusal);
 
     /// <summary>Spawn the agent, open its session and return the run idle, or already over when the open failed.</summary>
     public static async Task<IAgentRun> OpenAsync(
@@ -88,7 +93,7 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
         catch (OperationCanceledException)
         {
             instance.Kill("the open was cancelled");
-            await instance._pump.ConfigureAwait(false);
+            await KeptRuns.GoneAsync(instance._pump, host.CancelGrace, host.Time).ConfigureAwait(false);
             throw;
         }
 
@@ -119,19 +124,43 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
     public string? SessionId => _openOk ? _reader.SessionId : null;
 
     /// <inheritdoc />
+    public AgentOffers? Offers => _openOk ? _reader.Offers : null;
+
+    /// <inheritdoc />
+    public bool TakesImages => _openOk && _reader.TakesImages;
+
+    /// <inheritdoc />
     public Task<SessionEnded> Ended => _ended.Task;
 
     /// <inheritdoc />
     public IAsyncEnumerable<AgentRunTurn> WokenTurns => _woken.Reader.ReadAllAsync();
 
     /// <inheritdoc />
-    public Task<AgentRunTurn> SendAsync(string prompt, CancellationToken ct = default)
+    public JsonElement? InitializeResult => _reader.InitializeResult;
+
+    /// <inheritdoc />
+    public JsonElement? OpenResult => _reader.OpenResult;
+
+    /// <inheritdoc />
+    public IAsyncEnumerable<AgentStreamEvent> BetweenTurns => _between.Reader.ReadAllAsync();
+
+    /// <inheritdoc />
+    public Task<AcpExtensionReply> RequestAsync(AcpExtensionRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ct.ThrowIfCancellationRequested();
+        return _reader.AskAsync(request, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<AgentRunTurn> SendAsync(AgentPrompt prompt, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         ct.ThrowIfCancellationRequested();
-        if (_ended.Task.IsCompleted) return Task.FromResult(Refused(AgentRunSubtypes.Over, "the run is over."));
+        if (_ended.Task.IsCompleted) return Task.FromResult(KeptRuns.Over(_cause!, SessionId));
+        if (WhyNoImages(prompt.Images) is { } why) return Task.FromResult(Refused(AgentRunSubtypes.ImagesUnavailable, why));
 
-        var refusal = _reader.TryPrompt(prompt, _queuedWords, CreateSink, out var turn);
+        var refusal = _reader.TryPrompt(prompt.Text, _queuedWords, CreateSink, out var turn, prompt.Images);
         switch (refusal)
         {
             case AcpPromptRefusal.None:
@@ -148,6 +177,15 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
         }
     }
 
+    private string? WhyNoImages(IReadOnlyList<TextAttachment> images)
+    {
+        if (images.Count == 0) return null;
+        if (!TakesImages) return "the agent's open did not state promptCapabilities.image.";
+        return images.Any(i => i is not { Data.Length: > 0 } || !i.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            ? "an image of a prompt is inline data of an image/* type, and one of these is not."
+            : null;
+    }
+
     /// <inheritdoc />
     public Task<AgentSteerResult> SteerAsync(string words, CancellationToken ct = default)
     {
@@ -162,13 +200,14 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
     public Task<bool> StopAsync(CancellationToken ct = default)
     {
         if (!_reader.TryCancelRun(out var turn)) return Task.FromResult(false);
+        if (_host.StopGrace == Timeout.InfiniteTimeSpan) return Task.FromResult(true);   // the host bounds the stop, by disposing the run
 
         // an agent that never answers its cancel ends the run, as the one-turn door ends its process after the grace
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(_host.CancelGrace, _host.Time, _killToken).ConfigureAwait(false);
+                await Task.Delay(_host.StopGrace, _host.Time, _killToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -183,7 +222,12 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposing, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposing, 1) != 0)
+        {
+            await _ended.Task.ConfigureAwait(false);   // the first dispose always ends the run, and a caller here waits for that too
+            return;
+        }
+
         _outbox.Writer.TryComplete();   // stdin closes, which is the agent's cue to go
         try
         {
@@ -192,7 +236,7 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
         catch (TimeoutException)
         {
             Kill("the agent did not leave within its grace after the run was disposed");
-            await _pump.ConfigureAwait(false);
+            if (!await KeptRuns.GoneAsync(_pump, _host.CancelGrace, _host.Time).ConfigureAwait(false)) _killReason += KeptRuns.StillRunning;
         }
 
         Over(DisposedEnd());
@@ -286,14 +330,16 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
             var sink = (TurnSink)turn.Sink!;
             if (Volatile.Read(ref sink.Terminated) == 1) continue;
             if (evt is SessionEnded ended) Terminate(sink, CliAgentLoop.Stamp(ended, sink.Watch));
-            else
-            {
-                sink.Watch.See(evt);
-                sink.Events.Writer.TryWrite(evt);
-            }
+            else Show(sink, evt);
         }
 
         return false;
+    }
+
+    private static void Show(TurnSink sink, AgentStreamEvent evt)
+    {
+        sink.Watch.See(evt);
+        sink.Events.Writer.TryWrite(evt);
     }
 
     private bool OpenEvent(AgentStreamEvent evt)
@@ -413,9 +459,14 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
                 if (_cause is not null) return;
                 _cause = ended;
                 open = [.. _live];
+                _ended.TrySetResult(ended);   // before any turn's end: a host that has read one looks here before it sends again
             }
 
-            foreach (var sink in open) Terminate(sink, KeptRuns.Cut(ended, sink.Watch));
+            foreach (var sink in open)
+            {
+                foreach (var held in _reader.TakeHeld(sink.State)) Show(sink, held);
+                Terminate(sink, KeptRuns.Cut(ended, sink.Watch));
+            }
         }
 
         lock (_windowGate)
@@ -430,18 +481,30 @@ internal sealed class AcpAgentRun : IAgentRun, IAgentRunSteering
             _quietTimer = null;
         }
 
-        _reader.Close();   // a request held for an approver has nobody to answer now
+        _reader.Close();   // a request held for an approver has nobody to answer now, and the host's own has nobody to answer it
         _outbox.Writer.TryComplete();
         _woken.Writer.TryComplete();
-        _ended.TrySetResult(ended);
+        _between.Writer.TryComplete();
         _opened.TrySetResult();
     }
 
     private AgentRunTurn Refused(string subtype, string why) => KeptRuns.Refused(subtype, why, SessionId);
 
-    // a run that never started, which refuses a steer as it refuses a prompt
-    private sealed class SteeringOverRun(SessionEnded refusal) : KeptRuns.OverRun(refusal), IAgentRunSteering
+    // a run that never started, which refuses a steer as it refuses a prompt, and has nobody to ask
+    private sealed class NeverOpened(SessionEnded refusal) : KeptRuns.OverRun(refusal), IAcpAgentRun, IAgentRunSteering
     {
+        public JsonElement? InitializeResult => null;
+
+        public JsonElement? OpenResult => null;
+
+        public IAsyncEnumerable<AgentStreamEvent> BetweenTurns { get; } = AsyncEnumerable.Empty<AgentStreamEvent>();
+
+        public Task<AcpExtensionReply> RequestAsync(AcpExtensionRequest request, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return Task.FromResult(new AcpExtensionReply(request) { Unanswered = "the run is over: " + Refusal.Diagnostic });
+        }
+
         public Task<AgentSteerResult> SteerAsync(string words, CancellationToken ct = default) =>
             Task.FromResult(new AgentSteerResult(AgentSteerOutcome.Refused) { Subtype = AgentRunSubtypes.Over, Detail = "the run is over: " + Refusal.Diagnostic });
     }

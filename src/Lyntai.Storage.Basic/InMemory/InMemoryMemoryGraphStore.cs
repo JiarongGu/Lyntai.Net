@@ -24,7 +24,7 @@ namespace Lyntai.Storage.InMemory;
 public sealed class InMemoryMemoryGraphStore(Func<DateTimeOffset>? clock = null)
     : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
         ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IUnsetPruningMemoryGraphStore
+    IUnsetPruningMemoryGraphStore, IOccurrenceMemoryGraphStore
 {
     private readonly MemoryGraphState _graph = new(clock ?? (() => DateTimeOffset.UtcNow));
     private readonly Lock _lock = new();
@@ -205,6 +205,14 @@ public sealed class InMemoryMemoryGraphStore(Func<DateTimeOffset>? clock = null)
     {
         ct.ThrowIfCancellationRequested();
         lock (_lock) return Task.FromResult(_graph.Get(engine, id));
+    }
+
+    /// <inheritdoc />
+    public Task<GraphNode?> FindAsync(string engine, string taskKey, string scope, string content, string? occurrence,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (_lock) return Task.FromResult(_graph.Find(engine, taskKey, scope, content, occurrence));
     }
 
     /// <inheritdoc />

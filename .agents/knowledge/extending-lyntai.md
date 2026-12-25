@@ -1,12 +1,12 @@
 ---
 name: extending-lyntai
-applies_when: adding an LLM provider, a storage backend, a scorer, a CLI tool-hosting connector, a generation backend, or a migration
+applies_when: adding an LLM provider, a storage backend, a scorer, a CLI tool-hosting connector, or a migration
 enforces: an interface in Lyntai.Core + an implementation in an adapter (never adapter→adapter) + one LyntaiBuilder extension; a new package only when the dependency footprint earns one, scaffolded by new-package
 ---
 
 # Extending Lyntai
 
-On-demand detail for the six extension points. Read the one you're touching. The always-on rules are
+On-demand detail for the five extension points. Read the one you're touching. The always-on rules are
 in `.claude/rules/` — `dotnet-package-layout.md` for the boundaries, `repo-mechanics.md` for this repo's
 bindings; the correctness invariants are in `llm-and-router.md` and `storage.md`; the traps are in
 `pitfalls.md`.
@@ -169,9 +169,16 @@ Non-negotiables (see `llm-and-router.md` for why — the router trusts every pro
 - **Streaming iterates `GuardedStream.ReadAll`**, whose inactivity clock is the timeout — never a single
   `CancelAfter` over the whole stream (`llm-and-router.md` §Provider streaming timeout).
 - **Only yield `TextChunk.Content` for non-empty text**; end with exactly one `Final` or `Error`, each carrying
-  the usage the backend reported (**D350**).
+  the usage the backend reported (**D350**). A backend that states its count before the end may have it on the earlier
+  chunks too, as the total so far: that is what a stream left early is billed.
 - Spawning a CLI? Go through `ProcessRunner` (ArgumentList only, prompt via stdin, BOM-less UTF-8,
   kill-tree). Never build a provider that shells out directly.
+- **Put a mapping you could not run behind an OPTION, never a literal** (**D69**): a wrong guess is then a
+  consumer's configuration edit rather than a breaking change. Measure the wire first wherever you can; a mapping
+  taken from vendor documentation is a guess wearing a type.
+- **A child whose output is BINARY is read through `IProcessRunner.StreamBytesAsync`** (**D165**), not the
+  line-shaped sibling, since 0x0A is data there. No shipped provider uses it. The member is DEFAULTED and its default
+  THROWS, so a host's own runner implements it before such a provider can run through it.
 - **Declare what you serve.** A text backend's `Produces` lists `ProviderKinds.Text` (**D178**), and
   `Operations` lists every door it overrides, because the text router asks a backend only on a declared door
   (`ClientCandidates.Serves`).
@@ -237,102 +244,13 @@ own seams without Core, or a consumer, learning they exist.
 
 **A backend MAY serve several kinds, and that is said in data.** `ProviderCapabilities.Produces` is a LIST
 for one call returning several. Whether a backend's OPTIONS take one kind or many mirrors what it can
-actually do — `ComfyUiOptions`/`FalOptions` take a list because one workflow host serves image AND
-video; `HttpModelOptions` and `OnnxProviderOptions` take one, because one registration is one route and one
-session is one graph. Copy the side your backend is actually on.
+actually do: `HttpModelOptions` and `OnnxProviderOptions` take one, because one registration is one route and one
+session is one graph, while a host that serves several kinds behind one endpoint takes a list. Copy the side your
+backend is actually on.
 
 **Where the EF analogy STOPS:** EF binds one provider per `DbContext`; Lyntai registers many and ROUTES
 across them with fallback and cooldown. A provider here is a candidate, not a choice — which is exactly why
 what it produces must be DATA the head states rather than a class the consumer picks between.
-
----
-
-## Add a generation backend
-
-The media seam (image / video / audio / 3d) behind one capability-aware contract. Same shape as everything
-else: **the CONTRACTS are in `Lyntai.Core`** — the call shape (`MediaRequest`, `MediaResponse`,
-`IMediaJobProvider`, `QueuedOperation`), `MediaRouter` and `ProviderVerdictClassifier` under `Lyntai.Inference`,
-and what RUNS a generation (pipelines, jobs, tools) under `Lyntai.Generation`, `.Jobs` and `.Tools` — while
-the BACKENDS live in the `Lyntai.Generation` package under `Lyntai.Generation.Providers`, and each ships a
-one-line `builder.Add<Name>Provider(...)` shim over `AddProvider(sp => …)` plus `AddMediaRouting()`. Every
-builder method names what it REGISTERS with the vendor as the qualifier (**D137**), so the suffix is on
-both — and the qualifier names the ENGINE, never what the backend produces (**D152**, **D156**): every
-shipped media preset is `AddOpenAiImageProvider`, `AddAutomatic1111Provider`, `AddComfyUiProvider`,
-`AddFalProvider`, `AddLocalDiffusionProvider`, `AddPiperProvider`. There is no `Add<Domain>Provider`,
-because a domain is not a kind of provider — it is a `ProviderCapabilities.Produces` value.
-
-**Put anything you are unsure of behind an OPTION rather than a literal** (**D69**): a wrong guess is then a
-consumer's configuration edit, not a breaking change. The package carries the same SemVer promise as every
-other (**D70**).
-
-What a backend implements:
-- **`IModelProvider`** — `Id`, `Capabilities` (read by the router BEFORE spending anything),
-  `ProbeAsync` and inline `GenerateAsync`. Both must **FAIL SAFE**: a value with a verdict, never a throw
-  (cancellation propagates). `ProbeAsync` must **never generate** to answer a setup question — the
-  generate-and-discard pattern it replaces bills a render to find out whether a key works.
-- **Inline and STREAMING are declared in DATA, the stateful JOB protocol is still an interface** — and
-  which of the two a mode is decides how it breaks. `ProviderOperation.Complete` / `.Stream` go in
-  `ProviderCapabilities.Operations`, so the failure is a DECLARATION/IMPLEMENTATION mismatch: the router
-  selects on the flag, and the inherited default then answers `Unsupported`. `GenerationProviderContract`
-  fails a backend that declares `Stream` without overriding it, or `Queued` without `IMediaJobProvider` —
-  derive your test class from `GenerationProviderContractFacts`, as the six shipped backends do. `IMediaJobProvider`
-  (submit → poll → fetch, for queued/long renders) is an ADDITIONAL interface the router type-tests, which
-  is why nothing may wrap a provider in a decorator implementing only the base seam (see `pitfalls.md`) —
-  a decorator erases the type test and every video render silently stops routing while image renders keep
-  working. **The two halves fail differently: a wrong FLAG mis-routes, a lost INTERFACE mis-routes
-  silently.** Before **D127** all three were interfaces; it moved two into data and kept the third,
-  because submit → poll → fetch → cancel is a contract SHAPE rather than a content type.
-- **Classify through `ProviderVerdictClassifier`, never a second copy of "what does a 429 look like"**:
-  `FromHttpFailure(status, body, hasCredentials)` for an HTTP answer (an uncredentialed 401/403 is
-  `NotConfigured` — `llm-and-router.md` §Verdict taxonomy), and `FromThrown` for an exception an INLINE call
-  caught, which never reads a throw as `Refused`. A queue backend in this package shares `QueueCalls` (the
-  poll and fetch deadlines, and what a failed status call reads as) and a one-source-image backend
-  `SingleInitInput` (an input it cannot place is refused, never dropped); both are internal.
-- **Declaring `ProviderOperation.Queued` sends a pipeline stage to your submit path — but not always.** The
-  pipeline job gives a stage the door of its FIRST capable candidate, queued wherever that candidate declares
-  `Queued` for the request and implements `IMediaJobProvider` (**D181**). A backend declaring both doors is
-  therefore submitted when it leads the list, yet still asked INLINE in two cases: when an inline-only candidate
-  precedes it, the router's inline door reaches it in turn; and when the queued door is exhausted — its own
-  submission refused included — the fallback asks it inline. So declare only the doors you implement, and serve
-  each one honestly. **A failed submission's verdict steers the fallback**: `Unsupported` sends the stage to the
-  other door's candidates, while a surfaced `Refused` ends it.
-- **A submit whose outcome is UNKNOWN is `QueuedOperation.Inconclusive`, and is never re-submitted.** A
-  backend that ANSWERS "no" can be retried elsewhere for free; a backend that never answered may already hold
-  a billable render, and handing the same request to the next candidate buys the same generation twice. The
-  router surfaces such a submission instead of advancing, and does not count it toward the dead-host
-  threshold — no answer is no evidence of ill health either. **A backend that catches its own exceptions
-  applies that rule itself**, because the router's throw rules never see a caught throw: a thrown submit is
-  `QueuedOperation.FromThrownSubmit(ex, sent)` (Inconclusive once the request may have left the process,
-  unless the throw proves it never did); any other failed submission is `QueuedOperation.Failure(detail,
-  verdict)`; and a 2xx submit answer with no operation id is Inconclusive too.
-- **MEASURE the wire format before shipping it.** Of the six backends here, three are measured against a
-  real engine (`sd-cli`, ComfyUI, piper); two are measured against a LOCAL SERVER that speaks their API
-  (`Automatic1111`, `OpenAiImage`: stable-diffusion.cpp's `sd-server`, which is neither the WebUI nor OpenAI —
-  what it proves is in `docs/generation.md` §2); and one is written from vendor documentation with no key to
-  call it (`fal`, `TASKS.md` Part 33). One of the
-  three measurements found its mapping WRONG — the engine had retired the `img2img` mode value, so every
-  img2img render failed at the argv parse while the build stayed green. Do not add another unmeasured one: a
-  mapping derived from vendor docs is a guess wearing a type.
-
-- **A backend whose output is BINARY streams it through `IProcessRunner.StreamBytesAsync`** (**D165**), not
-  the line-shaped sibling — 0x0A is data in a PCM frame, not a line break. Declare
-  `ProviderOperation.Stream` beside `Complete`, yield `MediaChunk.Content(bytes, mediaType)` and stamp the
-  media type on EVERY chunk (a raw wire carries no metadata of its own), then one `MediaChunk.Completed`.
-  `PiperProvider` is the worked example, and its buffered `GenerateAsync` is literally its own stream
-  collected, so the two modes cannot disagree. **The BYO consequence is real**: that member is DEFAULTED and
-  its default THROWS rather than degrading, so a host running a sandboxed `IProcessRunner` must implement it
-  before a byte-streaming backend can route through them.
-
-- **A door that SPENDS records through the media-spend gate, never the unkeyed `IUsageTracker`** (**D185**).
-  `AddMediaUsageBudget` is the one switch: the router, both durable job handlers and `generate_fetch` record
-  under its keyed tracker, because a text budget or a storage package registers the unkeyed one too, and a
-  door reading that would bill renders nobody asked to meter.
-
-Before writing code, read the four generation traps already recorded in `pitfalls.md` — `TimeSpan.Zero` means
-"no deadline" here and "cancel instantly" on the LLM side; a cooldown keyed on the provider id benches other
-tenants; decorating a provider erases `IMediaJobProvider` so every video render silently stops routing
-while every image render keeps working; and `MediaRouter`'s `Surface` arm returns one frame shallower
-than the admission permit it depends on.
 
 ---
 
@@ -400,7 +318,10 @@ to index. Layered on `ITemporalMemoryGraphStore`, each extending the one before 
 `ITypedLinkMemoryGraphStore`'s `LinksAmongAsync`), then `ISupersedingMemoryGraphStore` (`SupersedeWithAsync`).
 Each is opted into by implementing it, its contract is the XML doc on the interface, and the relational
 backends share `GraphReceiptSql` and `GraphSupersedeSql` (`src/Shared/Relational/`) for the keyed and
-superseding halves. Two more stand alone, prune halves. `IConditionalDeleteMemoryGraphStore` (**D410**): `DeleteIfUnchangedAsync`.
+superseding halves. `IOccurrenceMemoryGraphStore` (**D417**) stands alone: the same words more than once. You owe identity on
+`MemoryContentKey.Of(content, occurrence)` in every write, import and `FindAsync`, and `GraphNode.Occurrence` on every read; store it
+NULLABLE, since an old row states none and its key is unchanged. Skip it and the engine REFUSES a write or an import that states one, because
+your store would refresh the entry already in those words. Two more stand alone, prune halves. `IConditionalDeleteMemoryGraphStore` (**D410**): `DeleteIfUnchangedAsync`.
 You owe: the read and the delete in ONE transaction or under the store's lock, and a delete only while the entry reads as
 `Unchanged` says it was judged. Skip it and the engine's derivable prune deletes unconditionally, losing a write that lands
 between its judgement and the delete. `IUnsetPruningMemoryGraphStore` (**D412**): a `PruneAsync` handed the policy's initial
@@ -418,8 +339,8 @@ SQL, the store's lock in process); and a stale call writes nothing. Skip it and 
 
 **`IUsageTracker` has two OPTIONAL interfaces.** The first is **`IIdempotentUsageTracker`** (**D371**): `RecordOnceAsync`
 records a spend once per key. You owe: the key and the spend written as ONE step; keys compared ordinally across
-consumers; keys kept through `ResetAsync`; and none removed but by `PruneRecordKeysAsync`. Skip it and every fetch of a
-queued render is billed. `IdempotentUsageContract` pins it.
+consumers; keys kept through `ResetAsync`; and none removed but by `PruneRecordKeysAsync`. Skip it and work billed by an
+outside id is counted again whenever a reclaimed job reads its result a second time. `IdempotentUsageContract` pins it.
 
 The second is **`IReservingUsageTracker`** (**D206**): `ReserveAsync` holds an amount
 against `UsageCaps`, and `ReconcileAsync` swaps the hold for what the call spent. You owe: the admission check and

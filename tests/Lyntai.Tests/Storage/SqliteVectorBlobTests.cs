@@ -1,7 +1,7 @@
 using Dapper;
 using Lyntai.Memory;
 using Lyntai.Storage.Sqlite;
-using Lyntai.Storage.Sqlite.Migrations;
+using Microsoft.Data.Sqlite;
 
 namespace Lyntai.Tests.Storage;
 
@@ -118,9 +118,11 @@ public sealed class SqliteVectorBlobTests : IDisposable
             await conn.ExecuteAsync("DELETE FROM lyntai_version_info WHERE Version = 202610281422");
         }
 
-        MigrationRunnerService.MigrateUp(_db.Path);
+        SqliteConnection.ClearPool(new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = _db.Path }.ToString()));
+        using var imported = new TempDbPath("vector-import");
+        SqliteDatabaseImport.Run(_db.Path, imported.Path);
 
-        await using var check = await _db.Factory.OpenAsync();
+        await using var check = await new SqliteConnectionFactory(imported.Path).OpenAsync();
         var rows = (await check.QueryAsync<(string Collection, string Id, byte[]? Blob)>(
             "SELECT collection AS Collection, vec_id AS Id, vector_blob AS Blob FROM lyntai_vector")).ToList();
         Assert.Equal(1301, rows.Count);

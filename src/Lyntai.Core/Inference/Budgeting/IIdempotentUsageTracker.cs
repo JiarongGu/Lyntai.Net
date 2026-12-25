@@ -2,10 +2,10 @@ using Lyntai.Inference;
 namespace Lyntai.Inference.Budgeting;
 
 /// <summary>An OPTIONAL <see cref="IUsageTracker"/> capability that records a spend once per KEY, however often it is
-/// reported: a render fetched twice is paid for once. A caller that holds a key for its spend type-tests the registered
-/// tracker for this and falls back to <see cref="IUsageTracker.RecordAsync"/> — counting every report — when it is
-/// absent. The generation job handlers and <c>generate_fetch</c> key a queued render's bill
-/// <c>generation:&lt;backend id&gt;:&lt;operation id&gt;</c>.
+/// reported: a remote operation collected twice, by a job that was reclaimed, is paid for once. It is for an
+/// APPLICATION billing work this library did not route, such as a tool's own charge: name the spend with a key
+/// (<c>&lt;service&gt;:&lt;operation id&gt;</c>), type-test the registered tracker for this, and fall back to
+/// <see cref="IUsageTracker.RecordAsync"/> — counting every report — when it is absent.
 /// <para>An implementer must write the key and the spend in ONE atomic step, so racing callers with one key record
 /// one entry; compare keys ordinally (an operation id is the backend's, and its case is part of it); keep keys across
 /// <see cref="IUsageTracker.ResetAsync"/>, which clears SPEND, so an operation billed before a reset is not billed again

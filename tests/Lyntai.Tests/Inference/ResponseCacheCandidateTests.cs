@@ -1,4 +1,6 @@
 using Lyntai.Inference;
+using Lyntai.Inference.Caching;
+using Lyntai.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Lyntai.Tests.Inference;
@@ -55,5 +57,30 @@ public class ResponseCacheCandidateTests
 
         Assert.Equal("answered by (default)", second.Text);
         Assert.Single(served); // the second client read the first one's entry
+    }
+
+    [Fact]
+    public async Task Default_candidates_edited_while_a_call_runs_never_store_its_reply_under_the_list_it_was_keyed_on()
+    {
+        var cache = new MissHookCache();
+        var services = new ServiceCollection();
+        services.AddSingleton<IResponseCache>(cache);
+        services.AddLyntai(b => b
+            .AddBridgeProvider("claude", (req, _) => Task.FromResult(new TextResponse($"answered by {req.Model}", ProviderVerdict.Ok)))
+            .UseDefaultCandidates("claude").UseTextProviderRegistry().AddResponseCache());
+        using var sp = services.BuildServiceProvider();
+        var client = sp.GetRequiredService<ITextClient>();
+        var registry = sp.GetRequiredService<ITextProviderRegistry>();
+        registry.SetDefaultCandidates([new("claude", "haiku")]);
+        cache.OnNextMiss = () =>
+        {
+            registry.SetDefaultCandidates([new("claude", "opus")]);
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal("answered by opus", (await client.CompleteAsync(Ask)).Text); // the edit reaches the running call
+        registry.SetDefaultCandidates([new("claude", "haiku")]);
+
+        Assert.Equal("answered by haiku", (await client.CompleteAsync(Ask)).Text);
     }
 }

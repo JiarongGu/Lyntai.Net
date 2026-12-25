@@ -14,7 +14,11 @@ namespace Lyntai.Providers.ClaudeCli;
 /// the CLI's first <c>system/init</c>, which it says with the first turn. A pump reads the CLI's lines and hands them to the turn that
 /// runs. With none running: what the CLI says before the first line leads the first turn, a task's line waits for the next turn, the
 /// CLI's own speech is unread on the next turn and refuses a line until a <c>result</c> closes it, and anything else is dropped. The
-/// process's inactivity window counts only while a sent turn runs.</summary>
+/// process's inactivity window counts only while a sent turn runs.
+/// <para><b>A word</b>, a line sent while a turn runs, lands where the CLI's echo of it (<c>--replay-user-messages</c>) falls: before
+/// the running turn's <c>result</c> it folded into that turn, which ends <see cref="AgentRunSubtypes.Folded"/> while the word owns the
+/// rest; a <c>result</c> first makes it the next turn. One line at a time is out without its echo, so an echo names one line: a word
+/// sent before the CLI took the earlier line up waits here, and a CLI that echoes nothing answers it as an ordinary next turn.</para></summary>
 internal sealed class ClaudeCliAgentRun : IAgentRun
 {
     /// <summary>How long the CLI has to answer an interrupt, or to leave once its stdin closes, before it is killed.</summary>
@@ -28,11 +32,23 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
 
     private sealed class TurnSink
     {
-        public TurnSink(int line, Func<int> written, Func<IReadOnlyList<AgentUnreadFrame>> unread)
+        public TurnSink(string prompt, Func<int> written, Func<IReadOnlyList<AgentUnreadFrame>> unread)
         {
-            Watch = new CliAgentLoop.TurnWatch(false, () => written() > line, () => Answered, unread);
+            Prompt = prompt;
+            Watch = new CliAgentLoop.TurnWatch(false, () => Line >= 0 && written() > Line, () => Answered, () => Running ? unread() : []);
             Turn = new AgentRunTurn(AgentRunTurnOrigin.Sent, Events.Reader.ReadAllAsync(), Ended.Task);
         }
+
+        public string Prompt { get; }
+
+        // the line's place in stdin; -1 while the run still holds it
+        public int Line { get; set; } = -1;
+
+        // what the CLI says is this turn's; false for a word that has not landed
+        public bool Running { get; set; }
+
+        // the CLI echoed the line, which it does when it takes the line up and not when the line is written
+        public bool TakenUp { get; set; }
 
         public CliAgentLoop.TurnWatch Watch { get; }
 
@@ -42,7 +58,7 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
 
         public AgentRunTurn Turn { get; }
 
-        // the CLI's result answers the line: it read it, whatever the turn showed before
+        // the CLI's result, or its echo of the line, answers the line: it read it, whatever the turn showed before
         public bool Answered { get; set; }
     }
 
@@ -68,6 +84,8 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
     private readonly Channel<AgentRunTurn> _woken = Channel.CreateBounded<AgentRunTurn>(1);
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<SessionEnded> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // the words that have not landed, in the order sent; only the first may be on the wire
+    private readonly Queue<TurnSink> _words = new();
     private List<AgentStreamEvent> _held = [];
     private TurnSink? _current;
     private Stop? _stop;
@@ -101,7 +119,7 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
         catch (OperationCanceledException)
         {
             run.Kill("the open was cancelled");
-            await run._pump.ConfigureAwait(false);
+            await KeptRuns.GoneAsync(run._pump, host.StopGrace, host.Time).ConfigureAwait(false);
             throw;
         }
 
@@ -136,33 +154,28 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
     public IAsyncEnumerable<AgentRunTurn> WokenTurns => _woken.Reader.ReadAllAsync();
 
     /// <inheritdoc />
-    public Task<AgentRunTurn> SendAsync(string prompt, CancellationToken ct = default)
+    public Task<AgentRunTurn> SendAsync(AgentPrompt prompt, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         ct.ThrowIfCancellationRequested();
+        if (prompt.Images.Count > 0) return Refused(AgentRunSubtypes.ImagesUnavailable, "this door sends a prompt's words alone.");
         AgentRunTurn turn;
         lock (_gate)
         {
-            if (_cause is not null) return Refused(AgentRunSubtypes.Over, "the run is over.");
-            if (_current is not null)
-                return Refused(AgentRunSubtypes.Busy, "a turn is running, and this door takes no word into it: on its wire a word lands in the running turn or becomes the next one, and nothing tells which.");
+            if (_cause is not null) return Task.FromResult(KeptRuns.Over(_cause, SessionId));
             if (_stop is not null)
                 return Refused(AgentRunSubtypes.Busy, "a stop is out: the stopped turn's end and the CLI's answer to the interrupt are both awaited.");
-            if (_speaking)
+            if (_current is null && _speaking)
                 return Refused(AgentRunSubtypes.WokenRunning, "the CLI is speaking with no turn of the host's running, and no record shows a line sent into its own turn.");
 
-            _reader.BeginTurn();
-            var sink = new TurnSink(_queued, () => Volatile.Read(ref _written), _reader.Unread);
-            foreach (var evt in _held)
+            var sink = new TurnSink(prompt.Text, () => Volatile.Read(ref _written), _reader.Unread);
+            if (_current is null) Begin(sink);
+            else
             {
-                sink.Watch.Carry(evt);   // seen before the line was written: shown, and no sign it was read
-                sink.Events.Writer.TryWrite(evt);
+                _words.Enqueue(sink);
+                Feed();
             }
 
-            _held = [];
-            _sent = true;
-            Volatile.Write(ref _current, sink);
-            Write(UserLine(prompt));
             turn = sink.Turn;
         }
 
@@ -176,7 +189,8 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
         Stop stop;
         lock (_gate)
         {
-            if (_cause is not null || _current is null || _stop is not null) return Task.FromResult(false);
+            // no record shows what an interrupt does to a line the CLI has queued, so none is sent with a word on its way
+            if (_cause is not null || _current is null || _stop is not null || _words.Count > 0) return Task.FromResult(false);
             stop = _stop = new Stop($"lyntai-interrupt-{++_stops}");
             Write(InterruptLine(stop.Id));
         }
@@ -203,7 +217,12 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposing, 1) != 0) return;
+        if (Interlocked.Exchange(ref _disposing, 1) != 0)
+        {
+            await _ended.Task.ConfigureAwait(false);   // the first dispose always ends the run, and a caller here waits for that too
+            return;
+        }
+
         _outbox.Writer.TryComplete();   // stdin closes, which ends the CLI's session
         try
         {
@@ -212,7 +231,7 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
         catch (TimeoutException)
         {
             Kill("the claude CLI did not leave within its grace after the run was disposed");
-            await _pump.ConfigureAwait(false);
+            if (!await KeptRuns.GoneAsync(_pump, _host.StopGrace, _host.Time).ConfigureAwait(false)) _killReason += KeptRuns.StillRunning;
         }
 
         Over(DisposedEnd());
@@ -223,7 +242,8 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
 
     // ── the wire ─────────────────────────────────────────────────────────────
 
-    // RECORDED (a host's stream-json note, 2.1.281): no priority and no id, so the CLI takes it as the next turn's prompt
+    // RECORDED (a host's stream-json note, 2.1.281; study §11.4, 2.1.325): no priority and no id. An idle CLI takes it as the next
+    // turn's prompt; a busy one folds it in at a tool step, or takes it as the next turn after a streaming one
     private static string UserLine(string prompt) => new JsonObject
     {
         ["type"] = "user",
@@ -299,6 +319,12 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
             return;
         }
 
+        if (frame.Kind == StreamJsonAgentReader.RunFrameKind.Replay)
+        {
+            TakeUp(frame.Words);
+            return;
+        }
+
         if (_current is { } turn)
         {
             foreach (var evt in events)
@@ -335,6 +361,77 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
         }
     }
 
+    // ── a line and where it lands (all under the gate) ───────────────────────
+
+    // The turn runs from here. What was held for it leads it, and its line goes out unless it went out as a word.
+    private void Begin(TurnSink turn)
+    {
+        _reader.BeginTurn();
+        foreach (var evt in _held)
+        {
+            turn.Watch.Carry(evt);   // seen before the line was written: shown, and no sign it was read
+            turn.Events.Writer.TryWrite(evt);
+        }
+
+        _held = [];
+        _sent = true;
+        turn.Running = true;
+        Volatile.Write(ref _current, turn);
+        Put(turn);
+    }
+
+    private void Put(TurnSink turn)
+    {
+        if (turn.Line >= 0) return;
+        turn.Line = _queued;
+        Write(UserLine(turn.Prompt));
+    }
+
+    // The next word goes out only once the running turn's own line was taken up, so one line at most waits for an echo.
+    private void Feed()
+    {
+        if (_current is { TakenUp: true } && _words.TryPeek(out var word)) Put(word);
+    }
+
+    // The CLI echoed a line: the running turn's own, or the word that is out, which it has then folded into the running turn.
+    private void TakeUp(string? words)
+    {
+        if (_current is not { } turn) return;
+        if (!turn.TakenUp)
+        {
+            if (!Echoes(words, turn.Prompt)) return;
+        }
+        else
+        {
+            if (!_words.TryPeek(out var word) || word.Line < 0 || !Echoes(words, word.Prompt)) return;
+            _words.Dequeue();
+            Fold(turn, word);
+            turn = word;
+        }
+
+        turn.TakenUp = true;
+        turn.Answered = true;
+        Feed();
+    }
+
+    // One result is still to come and it is the word's: the earlier turn ends here with the words it had said and no final usage.
+    private void Fold(TurnSink earlier, TurnSink word)
+    {
+        var said = _reader.FoldTurn();
+        Terminate(earlier, CliAgentLoop.Stamp(
+            new SessionEnded(ProviderVerdict.Ok, false, AgentRunSubtypes.Folded, SessionId, said, null), earlier.Watch));
+        _reader.EndTurn();
+        word.Running = true;
+        Volatile.Write(ref _current, word);
+    }
+
+    // An echo that carries other words is no sign of the line that is out; one whose words cannot be read is told by its place alone.
+    private static bool Echoes(string? words, string prompt) =>
+        string.IsNullOrWhiteSpace(words) || string.Equals(Plain(words), Plain(prompt), StringComparison.Ordinal);
+
+    private static string Plain(string words) => words.ReplaceLineEndings("\n").Trim();
+
+    // A result ends the running turn, and a word still waiting is the next one: the CLI has its line, or gets it now.
     private void EndTurn(TurnSink turn, SessionEnded ended)
     {
         Terminate(turn, ended);
@@ -345,6 +442,8 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
             stop.TurnEnded = true;
             Settle();
         }
+
+        if (_words.TryDequeue(out var word)) Begin(word);
     }
 
     private void Settle()
@@ -406,15 +505,19 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
 
     private void Over(SessionEnded ended)
     {
+        foreach (var path in _host.TempFiles) OwnerOnlyTempFile.TryDelete(path);   // the MCP document lives as long as the run
         lock (_gate)
         {
             if (_cause is not null) return;
             Volatile.Write(ref _cause, ended);
+            _ended.TrySetResult(ended);   // before any turn's end: a host that has read one looks here before it sends again
             if (_current is { } open)
             {
                 Terminate(open, KeptRuns.Cut(ended, open.Watch));
                 Volatile.Write(ref _current, null);
             }
+
+            while (_words.TryDequeue(out var word)) Terminate(word, KeptRuns.Cut(ended, word.Watch));
             _stop = null;
         }
 
@@ -426,8 +529,6 @@ internal sealed class ClaudeCliAgentRun : IAgentRun
 
         _outbox.Writer.TryComplete();
         _woken.Writer.TryComplete();
-        foreach (var path in _host.TempFiles) OwnerOnlyTempFile.TryDelete(path);   // the MCP document lives as long as the run
-        _ended.TrySetResult(ended);
         _opened.TrySetResult();
     }
 

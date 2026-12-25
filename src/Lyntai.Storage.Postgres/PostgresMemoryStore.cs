@@ -10,7 +10,7 @@ namespace Lyntai.Storage.Postgres;
 /// SQLite/InMemory backends: dedup on remember, per-entry TTL, a configurable
 /// <see cref="MemoryEvictionPolicy"/> (count cap + FIFO/LRU eviction, default TTL, size budget) applied via
 /// the shared <see cref="MemoryEviction"/> helper, and fail-open recall (ILIKE substring, trigram-accelerated,
-/// recency-ordered). Null parameters used in IS-NULL checks are cast (Npgsql can't infer the type otherwise).
+/// ordered by how many terms matched, then recency). Null parameters used in IS-NULL checks are cast (Npgsql can't infer the type otherwise).
 /// </summary>
 public sealed class PostgresMemoryStore(
     IDbConnectionFactory factory,
@@ -50,7 +50,7 @@ public sealed class PostgresMemoryStore(
                 c => FetchScopedAsync(conn, taskKey, scope, c),
                 (ids, c) => conn.ExecuteAsync(new CommandDefinition(
                     "DELETE FROM lyntai_memory_entry WHERE id = ANY(@ids)", new { ids = ids.ToArray() }, cancellationToken: c)),
-                writtenId, ct).ConfigureAwait(false);
+                ct, writtenId).ConfigureAwait(false);
         else if (policy.MaxEntriesPerScope is int cap and > 0)
             await CapEvictAsync(conn, taskKey, scope, cap, policy.Mode, now, writtenId, ct).ConfigureAwait(false);
     }

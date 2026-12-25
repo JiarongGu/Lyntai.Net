@@ -11,10 +11,10 @@ namespace Lyntai.Benchmarks;
 
 /// <summary>
 /// <c>memory-density</c> — does a CORRECTION separate from a RECURRENCE on
-/// <see cref="SalienceContext.SimilarCount"/> at all? The cheapest possible refutation of the gist tier's
-/// promotion rule (<c>local/superpowers/specs/2026-08-27-gist-tier-design.md</c> §5): a correction resembles
-/// exactly one stored entry, a recurrence resembles many, and if the two do not separate here — authored
-/// fixtures, a real vector backend, no corpus and no tier — nothing downstream can work.
+/// <see cref="SalienceContext.SimilarCount"/> with a real vector backend? A correction resembles exactly one
+/// stored entry, a recurrence resembles many. Written to refute the gist tier's promotion rule cheaply; that
+/// tier was refused for other reasons (<c>docs/DECISIONS.md</c> D106), and this stays for the count itself,
+/// which ships and which a host's salience policy can read.
 /// </summary>
 /// <remarks>
 /// <para><b>Fixtures, never <see cref="MemoryCorpus"/>.</b> The corpus has no CORRECTION class — the gist
@@ -263,8 +263,8 @@ internal static class MemoryDensitySweep
             $"(sensitivity {sensitivity:F2}, specificity {specificity:F2}, J = {j:F2}).");
         Console.WriteLine();
         Console.WriteLine(auc >= SignalFloor
-            ? $"  Signal: separable (AUC >= {SignalFloor:F2}) — worth building the gist tier's promotion rule on."
-            : $"  Signal: NOT separable enough (AUC < {SignalFloor:F2}) — the promotion rule has nothing to read.");
+            ? $"  Signal: separable (AUC >= {SignalFloor:F2}) — on these fixtures a policy can read the two apart."
+            : $"  Signal: NOT separable enough (AUC < {SignalFloor:F2}) — a policy reading the count cannot tell them apart.");
         Console.WriteLine();
     }
 

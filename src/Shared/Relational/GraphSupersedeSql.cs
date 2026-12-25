@@ -19,7 +19,7 @@ internal static class GraphSupersedeSql
                valid_to AS ValidTo, superseded_at AS SupersededAt,
                CASE WHEN EXISTS (SELECT 1 FROM lyntai_memory_node s WHERE s.id = lyntai_memory_node.superseded_by)
                     THEN 1 ELSE 0 END AS SuccessorLives
-        FROM lyntai_memory_node WHERE id = @id AND engine = @engine
+        FROM lyntai_memory_node WHERE id = @id AND (engine = @engine) IS TRUE
         """;
 
     // a predecessor ended with no reason: SupersedeAsync's rule (MemoryGraphSql.Supersede), guarded by the revision when one is
@@ -27,7 +27,7 @@ internal static class GraphSupersedeSql
     private const string SupersedeOne = """
         UPDATE lyntai_memory_node
         SET superseded_by = CAST(@by AS BIGINT), superseded_at = @at, revision = revision + 1
-        WHERE id = @id AND engine = @engine
+        WHERE id = @id AND (engine = @engine) IS TRUE
           AND (CAST(@expected AS BIGINT) IS NULL OR revision = CAST(@expected AS BIGINT))
           AND (superseded_by IS NULL OR superseded_by = CAST(@by AS BIGINT)
                OR NOT EXISTS (SELECT 1 FROM lyntai_memory_node s WHERE s.id = lyntai_memory_node.superseded_by))

@@ -62,7 +62,7 @@ public sealed partial class DreamSnapshot
         var deferred = Unread.ToImmutableArray();
         return new(this, new(Guid.NewGuid(), DateTimeOffset.UtcNow, Fingerprints, [Verdict(claim, feedback, note)], [])
         {
-            Deferred = deferred, SkippedSources = deferred.Length,
+            Deferred = deferred, SkippedSources = deferred.Length, OldestNext = Active!.OldestNext,
         });
     }
 

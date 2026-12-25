@@ -135,4 +135,13 @@ public interface IProcessRunner
     /// members takes this default, and a local wrapper over <see cref="ProcessRunner"/> then reports every command
     /// present.</remarks>
     bool CommandExists(string command) => true;
+
+    /// <summary>The absolute directory a child of THIS runner starts in when asked for <paramref name="requested"/>, spelled as the
+    /// child reads it. A caller that must name the directory to the child as well (the protocol door's <c>cwd</c>) names this, and
+    /// hands the same string to the run.</summary>
+    /// <param name="requested">The directory a caller was given; null = the runner's own default.</param>
+    /// <remarks><b>The default body is this machine's</b>: the full path of what was requested, else the current directory. A runner
+    /// whose children live elsewhere (a container, another machine, a Linux subsystem) overrides it, since a path of theirs read by
+    /// this machine's rules is another path: <c>/home/me</c> becomes <c>C:\home\me</c>. <b>A decorator forwards it</b>.</remarks>
+    string ResolveWorkingDirectory(string? requested) => Path.GetFullPath(requested ?? Directory.GetCurrentDirectory());
 }

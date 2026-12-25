@@ -66,7 +66,7 @@ public class ProviderCapabilitiesTests
     [Fact]
     public void Refuses_an_INPUT_kind_it_does_not_accept()
     {
-        // An image-to-video backend accepts image; a text-only one must not be handed one.
+        // A vision model accepts image; a text-only one must not be handed one.
         var textIn = Text(ProviderOperation.Complete);
 
         Assert.True(textIn.Supports(ProviderKinds.Text, ProviderOperation.Complete, accepts: ProviderKinds.Text));
@@ -113,17 +113,5 @@ public class ProviderCapabilitiesTests
         Assert.True(pinned.Supports(ProviderKinds.Text, ProviderOperation.Complete, model: "GPT-4o"));
         Assert.False(pinned.Supports(ProviderKinds.Text, ProviderOperation.Complete, model: "claude-opus"));
         Assert.True(pinned.Supports(ProviderKinds.Text, ProviderOperation.Complete));
-    }
-
-    [Fact]
-    public void Refuses_a_request_carrying_INPUTS_when_it_cannot_take_them()
-    {
-        // A backend that ignores request inputs while accepting the call produces a plausible, wrong result
-        // — the exact defect found in ComfyUiProvider (docs/task-archive.md Part 125).
-        var noInputs = Text(ProviderOperation.Complete);
-        var withInputs = noInputs with { SupportsInputs = true };
-
-        Assert.False(noInputs.Supports(ProviderKinds.Text, ProviderOperation.Complete, hasInputs: true));
-        Assert.True(withInputs.Supports(ProviderKinds.Text, ProviderOperation.Complete, hasInputs: true));
     }
 }

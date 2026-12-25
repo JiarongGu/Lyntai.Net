@@ -124,4 +124,19 @@ public class SessionContextTests
         Assert.Equal(["d2"], back.Live.Select(e => e.Id));
         Assert.Throws<ArgumentException>(() => SessionContext.FromEntries(c.Entries.Reverse()));
     }
+
+    [Fact]
+    public void Where_an_entry_is_from_is_kept_and_rebuilt_with_it()
+    {
+        var note = new SessionContextNote(SessionContextKind.Step, "Send {}")
+        {
+            By = "Mei", At = DateTimeOffset.UnixEpoch, Reference = "call 1", Subject = "Send", Unfinished = true,
+            Conversation = new AgentConversationSource("claude", "cli", "work") { SessionId = "s-1" },
+        };
+        var one = SessionContext.Empty.Append(note, SessionContextAuthor.Agent);
+        var e = one.Entries[0];
+
+        Assert.Equal((note.By, note.At, note.Reference, note.Conversation, true), (e.By, e.At, e.Reference, e.Conversation, e.Unfinished));
+        Assert.Equal(e, SessionContext.FromEntries(one.Entries).Entries[0]);
+    }
 }

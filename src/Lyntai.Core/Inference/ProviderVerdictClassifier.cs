@@ -229,12 +229,13 @@ public static partial class ProviderVerdictClassifier
     // credits. Ask your workspace owner to refill…"), named with no reset time and no 429 — the same remedy
     // as a quota: bench this account and advance
     // …and so is a usage limit a vendor names in its own words ("You've hit your usage limit", "You've hit your
-    // weekly limit · resets Mon 12:00am", a spend cap, a team's shared budget)
-    [GeneratedRegex(@"rate[\s_-]?limit|too\s+many\s+requests|quota\s+exceeded|resource[\s_-]?exhausted|out\s+of\s+credits|usage\s+limit|spend\s+cap|hit\s+your\s+(?:[\w'’]+\s+){0,2}(?:limit|budget)|(?:http|status(?:\s+code)?|error|code)\s*[:=]?\s*429\b", RegexOptions.IgnoreCase)]
+    // weekly limit · resets Mon 12:00am", a spend cap, a team's shared budget), or a plan that ended (recorded: "Claude Code can't
+    // use your Claude subscription, usually because your plan has ended or a payment is past due")
+    [GeneratedRegex(@"can['’]t\s+use\s+your\s+claude\s+subscription|rate[\s_-]?limit|too\s+many\s+requests|quota\s+exceeded|resource[\s_-]?exhausted|out\s+of\s+credits|usage\s+limit|spend\s+cap|hit\s+your\s+(?:[\w'’]+\s+){0,2}(?:limit|budget)|(?:http|status(?:\s+code)?|error|code)\s*[:=]?\s*429\b", RegexOptions.IgnoreCase)]
     private static partial Regex RateLimitPattern();
 
     // what a limit sentence says ran out. Credits and a spend cap wait for a person; the rest are an allowance
-    [GeneratedRegex(@"out\s+of\s+(?:usage\s+)?credits|spend\s+cap", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"out\s+of\s+(?:usage\s+)?credits|spend\s+cap|can['’]t\s+use\s+your\s+claude\s+subscription", RegexOptions.IgnoreCase)]
     private static partial Regex CreditPattern();
 
     [GeneratedRegex(@"quota|resource[\s_-]?exhausted|usage\s+limit|hit\s+your\s+(?:[\w'’]+\s+){0,2}(?:limit|budget)", RegexOptions.IgnoreCase)]
@@ -310,18 +311,4 @@ public static partial class ProviderVerdictClassifier
         var verdict = FromException(ex);
         return verdict == ProviderVerdict.Refused ? ProviderVerdict.Failed : verdict;
     }
-
-    /// <summary>Whether a thrown exception proves the request never left this process — a refused connection, a
-    /// name that would not resolve, a TLS handshake that never completed — so nothing was submitted and nothing
-    /// charged. Deliberately NOT a catch-all: a timeout, a protocol error mid-response, or anything unrecognised
-    /// may have been delivered, and the expensive mistake is assuming it was not. Read only for a SUBMIT, where
-    /// asking is what commits the money (<see cref="QueuedOperation.FromThrownSubmit"/>).</summary>
-    internal static bool NeverReachedTheBackend(Exception ex) => ex switch
-    {
-        HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError
-                                              or HttpRequestError.NameResolutionError
-                                              or HttpRequestError.SecureConnectionError } => true,
-        System.Net.Sockets.SocketException => true,
-        _ => false,
-    };
 }

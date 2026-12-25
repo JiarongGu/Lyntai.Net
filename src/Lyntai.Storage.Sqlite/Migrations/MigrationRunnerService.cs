@@ -18,7 +18,18 @@ public static class MigrationRunnerService
     /// only <see cref="StorageFeatures.AllTag"/>, which every migration carries — a migration that omits that
     /// tag never runs on the default path. A disabled feature's migration is never applied, so its table never
     /// lands.</summary>
+    /// <exception cref="InvalidOperationException">An earlier version made the database and it holds data:
+    /// <see cref="SqliteDatabaseImport"/> carries it into a new one.</exception>
     public static void MigrateUp(string dbPath, StorageFeature features)
+    {
+        EarlierDatabase.Refuse(dbPath);
+        Upgrade(dbPath, features);
+    }
+
+    /// <summary>Bring an import's own copy of an older database to today's shape, data and all.</summary>
+    internal static void UpgradeCopy(string dbPath) => Upgrade(dbPath, StorageFeature.All);
+
+    private static void Upgrade(string dbPath, StorageFeature features)
     {
         CreateDirectory(dbPath);
         try
@@ -57,9 +68,11 @@ public static class MigrationRunnerService
     /// The awaited work here is the pragma seed; the migration passes themselves are blocking.</para></summary>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled before the call, or
     /// between two feature passes.</exception>
+    /// <exception cref="InvalidOperationException">As <see cref="MigrateUp(string, StorageFeature)"/> says.</exception>
     public static async Task MigrateUpAsync(string dbPath, StorageFeature features, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested(); // before ANY work — not even the db file is created
+        EarlierDatabase.Refuse(dbPath);
         CreateDirectory(dbPath);
         try
         {

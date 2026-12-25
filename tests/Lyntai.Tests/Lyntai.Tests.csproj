@@ -11,6 +11,17 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- The benches' paired statistics, result shape, option flag and measured experiments, linked so what is tested is the code the benches run. -->
+  <ItemGroup>
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\BenchStats.cs" Link="Memory\Corpus\BenchStats.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\BenchResults.cs" Link="Memory\Corpus\BenchResults.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\ReadOption.cs" Link="Memory\Corpus\ReadOption.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\HubLimit.cs" Link="Memory\Corpus\HubLimit.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\KindShares.cs" Link="Memory\Corpus\KindShares.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\BenchShard.cs" Link="Memory\Corpus\BenchShard.cs" />
+    <Compile Include="..\..\bench\Lyntai.Benchmarks\BenchCommit.cs" Link="Memory\Corpus\BenchCommit.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Lyntai.Core\Lyntai.Core.csproj" />
     <ProjectReference Include="..\..\src\Lyntai.Providers.Basic\Lyntai.Providers.Basic.csproj" />
@@ -21,10 +32,9 @@
     <ProjectReference Include="..\..\src\Lyntai.Tools.Mcp\Lyntai.Tools.Mcp.csproj" />
     <ProjectReference Include="..\..\src\Lyntai.Secrets.Dpapi\Lyntai.Secrets.Dpapi.csproj" />
     <ProjectReference Include="..\..\src\Lyntai.Providers.Onnx\Lyntai.Providers.Onnx.csproj" />
-    <ProjectReference Include="..\..\src\Lyntai.Generation\Lyntai.Generation.csproj" />
+    <ProjectReference Include="..\..\samples\Lyntai.Companions\Recipe\Lyntai.Companions.Recipe.csproj" />
     <ProjectReference Include="..\..\samples\Lyntai.Dreaming\Lyntai.Dreaming.csproj" />
-    <!-- the example image pipeline: its templates, recipe and runner are unit-tested against a scripted server -->
-    <ProjectReference Include="..\..\samples\Lyntai.ImagePipeline\Lyntai.ImagePipeline.csproj" />
+    <ProjectReference Include="..\..\samples\Lyntai.OpenMatters\Lyntai.OpenMatters.csproj" />
   </ItemGroup>
 
   <ItemGroup>

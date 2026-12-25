@@ -362,6 +362,67 @@ public class StreamJsonAgentReaderTests
         Assert.Equal("kind0", reader.Unread()[0].Type);
     }
 
+    // RECORDED by a host (claude 2.1.355: 40 such frames in one run); the ids are invented
+    private const string Heartbeat =
+        """{"type":"tool_progress","session_id":"s","tool_use_id":"toolu_1","parent_tool_use_id":null,"tool_name":"Bash","elapsed_time_seconds":12,"heartbeat":true}""";
+
+    [Fact] // a long step says many times that it still runs: that is no second call, no result, no answer and nothing the door failed to read
+    public void A_long_tool_steps_heartbeats_are_one_call_and_one_result_and_no_unread_frame()
+    {
+        var reader = new StreamJsonAgentReader();
+        string[] turn = [
+            """{"type":"system","subtype":"init","session_id":"s"}""",
+            """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"send"}}]}}""",
+            .. Enumerable.Repeat(Heartbeat, 40),
+            """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"sent"}]}}""",
+            """{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"s"}"""];
+
+        var events = turn.SelectMany(reader.Read).ToList();
+
+        Assert.Equal([typeof(SessionStarted), typeof(ToolCall), typeof(ToolResult), typeof(SessionEnded)], events.Select(e => e.GetType()));
+        Assert.Empty(reader.Unread());
+    }
+
+    [Fact] // cut off while it beats: the call is still open, so a clean exit is no good ending
+    public void A_turn_that_ends_among_heartbeats_leaves_its_call_open()
+    {
+        var reader = new StreamJsonAgentReader();
+        _ = reader.Read("""{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{}}]}}""").ToList();
+        _ = reader.Read(Heartbeat).ToList();
+
+        Assert.Null(reader.ReadEnd(0));
+    }
+
+    [Theory] // the agent's own figure, as written; a turn that failed cost something too
+    [InlineData("false", "0.012", "0.012")]
+    [InlineData("true", "0.006008830000000001", "0.006008830000000001")]
+    [InlineData("false", "0", "0")]
+    public void A_results_stated_cost_is_carried_once_before_the_end(string isError, string wire, string expected)
+    {
+        var reader = new StreamJsonAgentReader();
+
+        var events = reader.Read($$"""{"type":"result","subtype":"x","is_error":{{isError}},"result":"r","session_id":"s","total_cost_usd":{{wire}}}""").ToList();
+
+        Assert.Equal(new SessionCost(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), "USD"), Assert.Single(events.OfType<SessionCost>()));
+        Assert.IsType<SessionEnded>(events[^1]);
+    }
+
+    [Theory] // no figure is no figure: never a zero the agent did not state
+    [InlineData("")]
+    [InlineData(""","total_cost_usd":null""")]
+    [InlineData(",\"total_cost_usd\":\"0.01\"")]
+    [InlineData(""","total_cost_usd":-0.012""")]
+    [InlineData(""","total_cost_usd":1e999""")]
+    public void A_result_that_states_no_cost_that_can_be_read_yields_none(string cost)
+    {
+        var reader = new StreamJsonAgentReader();
+
+        var events = reader.Read($$"""{"type":"result","subtype":"success","is_error":false,"result":"r","session_id":"s"{{cost}}}""").ToList();
+
+        Assert.Empty(events.OfType<SessionCost>());
+        Assert.False(Assert.Single(events.OfType<SessionEnded>()).IsError);
+    }
+
     private static readonly string[] FullTurn =
     [
         """{"type":"system","subtype":"init","session_id":"s"}""",
@@ -723,6 +784,18 @@ public class StreamJsonAgentReaderTests
 
         var final = Assert.Single(events.OfType<UsageFinal>());
         Assert.Equal("claude-sonnet-4-8", final.Model);
+    }
+
+    [Fact] // the CLI signs a message of its own making (an API error, a notice) "<synthetic>": no model answered it
+    public void A_message_the_CLI_made_itself_never_replaces_the_model_in_UsageFinal()
+    {
+        var reader = new StreamJsonAgentReader();
+        _ = reader.Read("""{"type":"assistant","message":{"model":"claude-sonnet-4-8","content":[{"type":"text","text":"working"}]}}""").ToList();
+        _ = reader.Read("""{"type":"assistant","error":"overloaded","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error: 529 Overloaded"}]}}""").ToList();
+
+        var events = reader.Read("""{"type":"result","subtype":"success","is_error":true,"result":"API Error: 529 Overloaded","session_id":"s2","usage":{"input_tokens":10,"output_tokens":5}}""").ToList();
+
+        Assert.Equal("claude-sonnet-4-8", Assert.Single(events.OfType<UsageFinal>()).Model);
     }
 
     // ── a subagent's lines ───────────────────────────────────────────────────

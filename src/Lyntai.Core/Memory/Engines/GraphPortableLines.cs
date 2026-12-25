@@ -58,8 +58,10 @@ internal static class GraphPortableLines
                 if (node.EndedReason is { } reason) w.WriteString("endedReason", reason);
                 if (node.Recheck is { } recheck) w.WriteString("recheck", recheck);
                 if (node.ConfirmedAt is { } confirmed) w.WriteString("confirmedAt", confirmed);
-            }, ct, node.Validity is null && node.Recheck is null && node.ConfirmedAt is null
-                ? MemoryPortableFormat.Version : MemoryPortableFormat.TemporalVersion).ConfigureAwait(false);
+                if (node.Occurrence is { } occurrence) w.WriteString("occurrence", occurrence);
+            }, ct, node.Occurrence is not null ? MemoryPortableFormat.OccurrenceVersion
+                : node.Validity is null && node.Recheck is null && node.ConfirmedAt is null ? MemoryPortableFormat.Version
+                : MemoryPortableFormat.TemporalVersion).ConfigureAwait(false);
         }
         foreach (var link in export.Links)
         {
@@ -157,6 +159,7 @@ internal static class GraphPortableLines
                 EndedReason = MemoryPortableFormat.OptionalString(line, "endedReason"),
                 Recheck = MemoryPortableFormat.OptionalString(line, "recheck"),
                 ConfirmedAt = Instant(line, "confirmedAt"),
+                Occurrence = MemoryPortableFormat.OptionalString(line, "occurrence"),
             }, line.Body.TryGetProperty("supersededBy", out _) ? MemoryPortableFormat.Whole(line, "supersededBy") : null));
             // a successor with no instant would name who ended an entry and not when, which no reading can use
             if (nodes[^1].SupersededBy is not null && nodes[^1].Node.SupersededAt is null)
@@ -164,6 +167,8 @@ internal static class GraphPortableLines
             // and a reason with no end would read current while every other reading took it as history; an end always sets one
             if (nodes[^1].Node is { EndedReason: not null, SupersededAt: null, ValidTo: null })
                 throw MemoryPortableFormat.Refuse(line.Number, "carries an \"endedReason\" and neither \"supersededAt\" nor \"validTo\"");
+            if (MemoryOccurrenceRefusal.Problem(nodes[^1].Node.Occurrence) is { } problem)
+                throw MemoryPortableFormat.Refuse(line.Number, $"carries an \"occurrence\" that is not one ({problem})");
         }
         return (nodes, links);
     }

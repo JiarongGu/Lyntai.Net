@@ -3,7 +3,6 @@ using Dapper;
 using Lyntai.Storage;
 using Lyntai.Storage.Postgres;
 using Lyntai.Storage.Postgres.Migrations;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Lyntai.Tests.Storage;
@@ -36,9 +35,8 @@ public sealed class PgMigrationSchemaSnapshotTests(PostgresFixture pg)
 
         // A dedicated throwaway container migrated with the FULL feature set and NOTHING else — so the dump
         // reflects only what the migrations create (no lazily-created lyntai_vector, no other tests' rows).
-        await using var container = new PostgreSqlBuilder("pgvector/pgvector:pg16").Build();
-        await container.StartAsync();
-        var cs = container.GetConnectionString();
+        await using var database = await ThrowawayPostgres.StartAsync();
+        var cs = database.ConnectionString;
         MigrationRunnerService.MigrateUp(cs);
         var factory = new PostgresConnectionFactory(cs);
 
@@ -69,6 +67,7 @@ public sealed class PgMigrationSchemaSnapshotTests(PostgresFixture pg)
     private static async Task<string> DumpSchema(IDbConnectionFactory factory)
     {
         using var conn = factory.Open();
+        await conn.ExecuteAsync("SET TIME ZONE 'UTC'");   // a default that is a moment is shown in the session's own zone, which is the server's
         var sb = new StringBuilder();
 
         sb.Append("== columns ==\n");

@@ -4,7 +4,7 @@ using Lyntai.Inference.Budgeting;
 namespace Lyntai.Tests.Storage;
 
 /// <summary>Backend-agnostic <see cref="IIdempotentUsageTracker"/> contract — run by the InMemory, SQLite and Postgres
-/// suites. The capability exists so a spend that is FETCHED twice (a model calling <c>generate_fetch</c> again, a job
+/// suites. The capability exists so a spend that is FETCHED twice (a model asking for one operation again, a job
 /// reclaimed after it billed) is billed once, so the facts that matter are that a key bills once whoever asks, and that
 /// racing callers with one key record one entry.
 ///
@@ -17,7 +17,7 @@ public static class IdempotentUsageContract
 
     public static async Task RecordOnce_records_a_key_once(IIdempotentUsageTracker tracker, string consumer)
     {
-        var key = $"generation:video:{consumer}";
+        var key = $"service:operation:{consumer}";
 
         Assert.True(await tracker.RecordOnceAsync(consumer, Cost(0.5), key));
         Assert.False(await tracker.RecordOnceAsync(consumer, Cost(0.5), key));
@@ -31,7 +31,7 @@ public static class IdempotentUsageContract
     /// paid for once.</summary>
     public static async Task A_key_is_spent_once_whatever_consumer_names_it(IIdempotentUsageTracker tracker, string consumer)
     {
-        var key = $"generation:video:{consumer}";
+        var key = $"service:operation:{consumer}";
         Assert.True(await tracker.RecordOnceAsync(consumer + "-a", Cost(0.5), key));
 
         Assert.False(await tracker.RecordOnceAsync(consumer + "-b", Cost(0.5), key));
@@ -42,9 +42,9 @@ public static class IdempotentUsageContract
     /// operations.</summary>
     public static async Task Keys_that_differ_only_in_case_are_two_keys(IIdempotentUsageTracker tracker, string consumer)
     {
-        Assert.True(await tracker.RecordOnceAsync(consumer, Cost(0.1), $"generation:video:{consumer}-abc"));
+        Assert.True(await tracker.RecordOnceAsync(consumer, Cost(0.1), $"service:operation:{consumer}-abc"));
 
-        Assert.True(await tracker.RecordOnceAsync(consumer, Cost(0.1), $"generation:video:{consumer}-ABC"));
+        Assert.True(await tracker.RecordOnceAsync(consumer, Cost(0.1), $"service:operation:{consumer}-ABC"));
         Assert.Equal(2, (await tracker.TotalAsync(consumer)).Calls);
     }
 
@@ -52,7 +52,7 @@ public static class IdempotentUsageContract
     /// window and fetched again in this one is not billed a second time.</summary>
     public static async Task Resetting_spend_keeps_the_keys(IIdempotentUsageTracker tracker, string consumer)
     {
-        var key = $"generation:video:{consumer}";
+        var key = $"service:operation:{consumer}";
         await tracker.RecordOnceAsync(consumer, Cost(0.5), key);
 
         await tracker.ResetAsync(consumer);
@@ -64,7 +64,7 @@ public static class IdempotentUsageContract
     /// <summary>The point of the capability under load: racing callers with one key record exactly one entry.</summary>
     public static async Task Racing_callers_with_one_key_record_it_once(IIdempotentUsageTracker tracker, string consumer)
     {
-        var key = $"generation:video:{consumer}";
+        var key = $"service:operation:{consumer}";
 
         var recorded = await Task.WhenAll(Enumerable.Range(0, 12)
             .Select(_ => Task.Run(async () => await tracker.RecordOnceAsync(consumer, Cost(0.25), key))));
@@ -88,7 +88,7 @@ public static class IdempotentUsageContract
     [Unscoped("a prune reaches every key older than the instant")]
     public static async Task Pruning_forgets_only_keys_recorded_before_the_instant(IIdempotentUsageTracker tracker, string consumer)
     {
-        var key = $"generation:video:{consumer}";
+        var key = $"service:operation:{consumer}";
         await tracker.RecordOnceAsync(consumer, Cost(0.5), key);
 
         Assert.Equal(0, await tracker.PruneRecordKeysAsync(DateTimeOffset.UtcNow.AddHours(-1)));

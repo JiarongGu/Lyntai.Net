@@ -38,4 +38,12 @@ public static class MemoryContentKey
         ArgumentNullException.ThrowIfNull(content);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
     }
+
+    /// <summary>The dedup key for <paramref name="content"/> said on <paramref name="occurrence"/>: <see cref="Of(string)"/> alone
+    /// where none is stated, else both keys joined by a colon. No content's own key holds one, so an entry that states an
+    /// occurrence never shares a key with one that states none.</summary>
+    /// <param name="content">The entry's content, verbatim.</param>
+    /// <param name="occurrence">Which happening (<see cref="MemoryWrite.Occurrence"/>), or null for the ordinary entry.</param>
+    public static string Of(string content, string? occurrence) =>
+        occurrence is null ? Of(content) : $"{Of(content)}:{Of(occurrence)}";
 }

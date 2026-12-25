@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -8,6 +9,7 @@ using Lyntai.Memory.Forgetting;
 using Lyntai.Memory.Interference;
 using Lyntai.Memory.Modulation;
 using Lyntai.Memory.Ranking;
+using Lyntai.Storage;
 using Lyntai.Storage.Sqlite;
 using Lyntai.Storage.Sqlite.Migrations;
 using Lyntai.Tests.Memory.Corpus;
@@ -132,6 +134,9 @@ internal static class MemoryPolicySweep
 
     private const int QueryLimit = 10;
 
+    // the class whose queries have an empty relevant set: MissRate is 0 there by convention, so it decides nothing
+    private const string StaleClass = "hot-ephemeral (stale)";
+
     private sealed record Arm(string Label, IMemoryRankingPolicy Ranking, IMemoryRetrievabilityPolicy Retrieval);
 
     private sealed record Shape(string Label, CorpusShape Value);
@@ -160,8 +165,51 @@ internal static class MemoryPolicySweep
     /// is spelled out, so every other method asks THIS rather than re-deriving it from a substring test.</summary>
     private static bool IsLiveArm(string armLabel) => armLabel.EndsWith("+Live", StringComparison.Ordinal);
 
-    public static async Task<int> RunAsync()
+    /// <param name="args"><c>--seeds N</c> runs exactly N seeds and skips the pilot. Two runs to be paired need it: the
+    /// pilot sizes the grid from the very numbers under comparison, so two builds may settle on different grids.
+    /// <c>--shard i/n</c> runs one part of those seeds. <c>--live-only</c> leaves out the two Inert arms, which repeat the Live
+    /// ones replay for replay while <see cref="DsrOptions.ReinforceGain"/> ships at 0: half the work of a pair, and no loss to it.</param>
+    public static async Task<int> RunAsync(string[] args)
     {
+        BenchShard? shard;
+        try { shard = BenchShard.Parse(args); }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"memory-sweep: {ex.Message}");
+            return 1;
+        }
+
+        if (args.Contains(BenchResults.OptionFlag))
+        {
+            Console.Error.WriteLine("memory-sweep: no embedder is wired here, so a hub option has no similarity link and no vector "
+                + $"channel to act on and would read as a null. Run memory-locomo --retrieval {BenchResults.OptionFlag} ..., or memory-divergent.");
+            return 1;
+        }
+
+        int? fixedSeeds = null;
+        if (Array.IndexOf(args, "--seeds") is >= 0 and var seedsAt)
+        {
+            if (seedsAt + 1 >= args.Length || !int.TryParse(args[seedsAt + 1], out var asked) || asked is < 1 or > MaxSeedCount)
+            {
+                Console.Error.WriteLine($"memory-sweep: --seeds takes a count from 1 to {MaxSeedCount}.");
+                return 1;
+            }
+            fixedSeeds = asked;
+        }
+        if (shard is not null && fixedSeeds is null)
+        {
+            Console.Error.WriteLine($"memory-sweep: {BenchShard.Flag} splits a fixed set of seeds, so it needs --seeds.");
+            return 1;
+        }
+
+        var liveOnly = args.Contains("--live-only");
+        if (liveOnly && (fixedSeeds is null || new DsrOptions().ReinforceGain != 0))
+        {
+            Console.Error.WriteLine("memory-sweep: --live-only needs --seeds, since the pilot reads the difficulty effect, and "
+                + "a ReinforceGain of 0, since any other makes the Inert arms a measurement of their own.");
+            return 1;
+        }
+
         var stopwatch = Stopwatch.StartNew();
         var parallelism = Environment.ProcessorCount;
 
@@ -214,7 +262,7 @@ internal static class MemoryPolicySweep
             new Arm("Multiplicative+Inert", multiplicative, Wrap(inertCurve)),
             new Arm("RRF+Live", rrf, Wrap(liveCurve)),
             new Arm("RRF+Inert", rrf, Wrap(inertCurve)),
-        };
+        }.Where(a => !liveOnly || IsLiveArm(a.Label)).ToArray();
 
         // Unchanged from every predecessor: one-factor-at-a-time against CorpusShape.Default for the CORPUS
         // shape grid. This task crosses ranking x difficulty FULLY (all four arms, every shape) rather than
@@ -249,7 +297,7 @@ internal static class MemoryPolicySweep
             var corpus = CorpusFor(seed, shape);
             var declaredOrder = corpus.Steps.Select(CorpusStepMarker).ToList();
 
-            using var db = new SweepDb();
+            using var db = new SweepDb(durable: false);
             var store = new SqliteMemoryGraphStore(db.Factory);
             var engine = new GraphMemoryEngine("sweep", store, options: graphOptions, seams: new GraphMemorySeams
                 {
@@ -271,42 +319,58 @@ internal static class MemoryPolicySweep
                 replay.ObservedOrder.Count(c => c == 'W'), replay.ObservedOrder.Count(c => c == 'Q')));
         }
 
-        // ---- PILOT: PilotSeedCount seeds, every shape, every arm — run first, decide N from what it shows.
-        var pilotSeeds = Enumerable.Range(0, PilotSeedCount).Select(i => BaseSeed + i).ToList();
-        var pilotStopwatch = Stopwatch.StartNew();
-        await Parallel.ForEachAsync(
-            from seed in pilotSeeds from shape in shapes from arm in arms select (seed, shape, arm),
+        Task RunSeedsAsync(IEnumerable<int> seeds) => Parallel.ForEachAsync(
+            from seed in seeds from shape in shapes from arm in arms select (seed, shape, arm),
             new ParallelOptions { MaxDegreeOfParallelism = parallelism },
             async (item, _) => await RunOneAsync(item.seed, item.shape, item.arm));
+
+        // ---- PILOT: PilotSeedCount seeds, every shape, every arm — run first, decide N from what it shows.
+        // A fixed count is run whole instead, with nothing left to decide.
+        var pilotSeeds = Enumerable.Range(0, fixedSeeds ?? PilotSeedCount).Where(i => shard?.Holds(i) ?? true)
+            .Select(i => BaseSeed + i).ToList();
+        if (pilotSeeds.Count == 0)
+        {
+            Console.Error.WriteLine($"memory-sweep: part {shard!.Spec} of {fixedSeeds} seed(s) holds none.");
+            return 1;
+        }
+        var pilotStopwatch = Stopwatch.StartNew();
+        await RunSeedsAsync(pilotSeeds);
         var pilotElapsed = pilotStopwatch.Elapsed;
 
-        var pilotRowsSnapshot = rows.ToList();
-        var (pilotSd, pilotSdShape, pilotSdClass, pilotSdEffect) = WorstEffectSd(pilotRowsSnapshot, shapes);
-        var requiredNRaw = pilotSd <= 0
-            ? PilotSeedCount
-            : (int)Math.Ceiling(Math.Pow((ZAlpha2 + ZBeta80) * pilotSd / MinDetectableEffect, 2));
-        var cappedByCeiling = requiredNRaw > MaxSeedCount;
-        var requiredN = Math.Clamp(Math.Max(requiredNRaw, PilotSeedCount), PilotSeedCount, MaxSeedCount);
+        var requiredN = pilotSeeds.Count;
+        if (fixedSeeds is { } count)
+        {
+            Console.WriteLine($"Seeds: {count}, fixed by --seeds; no pilot sized this grid, so its power is not established."
+                + (shard is null ? "" : $" Part {shard.Spec}: {pilotSeeds.Count} of them here, and every table below is of these alone."));
+            Console.WriteLine();
+        }
+        else
+        {
+            var pilotRowsSnapshot = rows.ToList();
+            var (pilotSd, pilotSdShape, pilotSdClass, pilotSdEffect) = WorstEffectSd(pilotRowsSnapshot, shapes);
+            var requiredNRaw = pilotSd <= 0
+                ? PilotSeedCount
+                : (int)Math.Ceiling(Math.Pow((ZAlpha2 + ZBeta80) * pilotSd / MinDetectableEffect, 2));
+            var cappedByCeiling = requiredNRaw > MaxSeedCount;
+            requiredN = Math.Clamp(Math.Max(requiredNRaw, PilotSeedCount), PilotSeedCount, MaxSeedCount);
 
-        PrintPilotDecision(pilotSeeds, pilotSd, pilotSdShape, pilotSdClass, pilotSdEffect, requiredNRaw, requiredN,
-            cappedByCeiling, pilotElapsed);
+            PrintPilotDecision(pilotSeeds, pilotSd, pilotSdShape, pilotSdClass, pilotSdEffect, requiredNRaw, requiredN,
+                cappedByCeiling, pilotElapsed);
+        }
 
         // ---- SCALE: top up to the derived N, reusing the pilot's own seeds/data rather than discarding them.
-        var allSeeds = Enumerable.Range(0, requiredN).Select(i => BaseSeed + i).ToList();
-        var additionalSeeds = allSeeds.Skip(PilotSeedCount).ToList();
+        var allSeeds = shard is null ? Enumerable.Range(0, requiredN).Select(i => BaseSeed + i).ToList() : pilotSeeds;
+        var additionalSeeds = allSeeds.Skip(pilotSeeds.Count).ToList();
         if (additionalSeeds.Count > 0)
         {
             var scaleStopwatch = Stopwatch.StartNew();
-            await Parallel.ForEachAsync(
-                from seed in additionalSeeds from shape in shapes from arm in arms select (seed, shape, arm),
-                new ParallelOptions { MaxDegreeOfParallelism = parallelism },
-                async (item, _) => await RunOneAsync(item.seed, item.shape, item.arm));
+            await RunSeedsAsync(additionalSeeds);
             Console.WriteLine($"Scale-up: {additionalSeeds.Count} additional seed(s) x {shapes.Length} shapes x " +
                 $"{arms.Length} arms = {additionalSeeds.Count * shapes.Length * arms.Length} combinations in " +
                 $"{scaleStopwatch.Elapsed.TotalSeconds:F1}s.");
             Console.WriteLine();
         }
-        else
+        else if (fixedSeeds is null)
         {
             Console.WriteLine("Scale-up: none needed — the pilot's own seed count already meets the derived N.");
             Console.WriteLine();
@@ -315,7 +379,8 @@ internal static class MemoryPolicySweep
         var allRows = rows.ToList();
 
         PrintArmTable(allRows, shapes, arms);
-        PrintEffectsTable(allRows, shapes, allSeeds.Count);
+        if (liveOnly) Console.WriteLine("No effects table: --live-only leaves the difficulty axis out of this grid.\n");
+        else PrintEffectsTable(allRows, shapes, allSeeds.Count);
 
         var controlsOk = PrintControlsConfirmed(c0Checks.ToList(), engineFacts.ToList(), arms,
             multiplicativeOptions.RelativeFloor, rrfOptions.RelativeFloor, difficultyLiveOptions, difficultyInertOptions);
@@ -326,9 +391,31 @@ internal static class MemoryPolicySweep
         if (!controlsOk)
             Console.Error.WriteLine("MemoryPolicySweep: at least one confound control did NOT hold — see the " +
                 "'confirmed' block above. The table printed above is NOT trustworthy. Exiting non-zero.");
+        else
+        {
+            // One row per (seed, shape, class): the unit this file pairs on, since a class's queries within one replay are
+            // correlated draws. The corpus is hashed into the id, so a changed generator refuses to pair.
+            var results = new BenchResults("memory-sweep", "all-needed-recalled", args, shard: shard);
+            var corpusOf = corpusCache.ToDictionary(c => c.Key, c => BenchResults.Fingerprint(c.Value.Steps.Select(StepText)));
+            foreach (var r in allRows.Where(r => r.Class != StaleClass)
+                         .OrderBy(r => r.Arm, StringComparer.Ordinal).ThenBy(r => ClassOrder.GetValueOrDefault(r.Class, 99))
+                         .ThenBy(r => r.Shape, StringComparer.Ordinal).ThenBy(r => r.Seed))
+                results.Add($"{r.Arm}/{r.Class}", $"{r.Shape}/s{r.Seed}/{corpusOf[(r.Seed, r.Shape)]}", r.MissRate == 0,
+                    score: 1 - r.MissRate);
+            await results.WriteAsync();
+        }
 
         return controlsOk ? 0 : 1;
     }
+
+    /// <summary>What a step asks of the engine, for the corpus's fingerprint.</summary>
+    private static string StepText(CorpusStep step) => step switch
+    {
+        CorpusWrite w => $"W {w.Write.Content}",
+        CorpusQuery q => $"Q {q.Text} > {string.Join(',', q.RelevantIds)} ({q.SupportNeeded})",
+        CorpusExpand e => $"X {e.EntryId}",
+        _ => throw new InvalidOperationException($"Unhandled {nameof(CorpusStep)} '{step.GetType().Name}'."),
+    };
 
     private static readonly BindingFlags NonPublicInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
@@ -534,7 +621,7 @@ internal static class MemoryPolicySweep
         : IsAnyAttributeCue(q.Text) ? "attribute (subject cue)"
         : q.Text.Contains("critical", StringComparison.Ordinal) ? "critical-rare"
         : q.Text.Contains("hot", StringComparison.Ordinal)
-            ? (q.RelevantIds.Count > 0 ? "hot-ephemeral (in-window)" : "hot-ephemeral (stale)")
+            ? (q.RelevantIds.Count > 0 ? "hot-ephemeral (in-window)" : StaleClass)
         : q.Text.Contains("topic", StringComparison.Ordinal) ? "topical"
         : "other";
 
@@ -556,7 +643,7 @@ internal static class MemoryPolicySweep
         ["attribute (subject cue)"] = 1,   // the cluster class — see MemoryCorpus.AttributeCount
         ["critical-rare"] = 2,
         ["hot-ephemeral (in-window)"] = 3,
-        ["hot-ephemeral (stale)"] = 4,
+        [StaleClass] = 4,
         ["topical"] = 5,
         // the frequency pair, in timeline order — the second is the discriminating one, where the correct
         // answer is phase B alone and phase A scores as pollution (see CorpusShape.RoutineCount)
@@ -1040,6 +1127,13 @@ internal static class MemoryPolicySweep
         // the Live and Inert arms — confirmed via RedactDifficultyWeights rather than trusted from the
         // `with` expression that built them, because a read-back that trusted its own ingredient would not
         // be a control at all.
+        if (arms.All(a => IsLiveArm(a.Label)))
+        {
+            Console.WriteLine("C2 (difficulty) — not checked: no Inert arm ran, so this grid claims nothing about difficulty.");
+            Console.WriteLine();
+            return ok;
+        }
+
         var liveFacts = facts.Where(f => IsLiveArm(f.Arm)).ToList();
         var inertFacts = facts.Where(f => !IsLiveArm(f.Arm)).ToList();
         var liveWeightsOk = liveFacts.Count > 0
@@ -1235,26 +1329,64 @@ internal static class MemoryPolicySweep
             ? $"{ci.Mean:+0.000;-0.000;0.000} (n={ci.N})"
             : $"{ci.Mean:+0.000;-0.000;0.000}+/-{ci.HalfWidth:F3}";
 
-    private static string ScratchDbDir()
-    {
-        var dir = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "devtools", "_memory-sweep-dbs"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    // from the working directory, as every other bench file is: counted up from the assembly it left the ignored folders as
+    // soon as a build wrote its output anywhere else
+    private static string ScratchDbDir() =>
+        Directory.CreateDirectory(Path.GetFullPath(Path.Combine("devtools", "_memory-sweep-dbs"))).FullName;
 
     /// <summary>A fresh, migrated SQLite db per <c>(seed, shape, arm)</c> combination — created, migrated,
     /// deleted. No shared mutable state with any other combination, which is what makes the whole grid safe
     /// to fan out through <see cref="Parallel.ForEachAsync{TSource}(System.Collections.Generic.IEnumerable{TSource},ParallelOptions,System.Func{TSource,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask})"/>.
     /// </summary>
+    /// <remarks>The schema is migrated once a process and copied for every database after it: the runner writes the same tables
+    /// each time.</remarks>
     internal sealed class SweepDb : IDisposable
     {
-        private readonly string _path = Path.Combine(ScratchDbDir(), $"sweep-{Guid.NewGuid():N}.db");
-
-        public SweepDb()
+        private static readonly Lazy<byte[]> Migrated = new(() =>
         {
-            MigrationRunnerService.MigrateUp(_path);
-            Factory = new SqliteConnectionFactory(_path);
+            var path = NewPath();
+            try
+            {
+                MigrationRunnerService.MigrateUp(path);
+                if (File.Exists(path + "-wal"))
+                    throw new InvalidOperationException("the migration left a write-ahead log, so a copy of the file alone would be partial.");
+                return File.ReadAllBytes(path);
+            }
+            finally { File.Delete(path); }
+        });
+
+        private readonly string _path = NewPath();
+        private readonly bool _durable;
+
+        /// <param name="durable">False skips SQLite's wait for the disk on every commit. It loses a store only to a power cut and
+        /// changes nothing a query returns, so a study of recall QUALITY takes it; one that reports latency must not.</param>
+        public SweepDb(bool durable = true)
+        {
+            File.WriteAllBytes(_path, Migrated.Value);
+            _durable = durable;
+            Factory = FactoryFor(_path, durable);
+        }
+
+        private static string NewPath() => Path.Combine(ScratchDbDir(), $"sweep-{Guid.NewGuid():N}.db");
+
+        private static IDbConnectionFactory FactoryFor(string path, bool durable) =>
+            durable ? new SqliteConnectionFactory(path) : new Undurable(new SqliteConnectionFactory(path));
+
+        /// <summary>The library's own connections with the wait for the disk off. The pragma belongs to a connection, so every
+        /// open sets it.</summary>
+        private sealed class Undurable(SqliteConnectionFactory inner) : IDbConnectionFactory
+        {
+            public DbConnection Open() => Relax(inner.Open());
+
+            public async Task<DbConnection> OpenAsync(CancellationToken ct = default) => Relax(await inner.OpenAsync(ct));
+
+            private static DbConnection Relax(DbConnection connection)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA synchronous=OFF";
+                command.ExecuteNonQuery();
+                return connection;
+            }
         }
 
         // The clone path: copy an already-migrated file instead of migrating a new one. Private because a
@@ -1267,10 +1399,11 @@ internal static class MemoryPolicySweep
             // -shm is deliberately NOT copied, being rebuilt from the wal on open.
             var wal = template._path + "-wal";
             if (File.Exists(wal) && new FileInfo(wal).Length > 0) File.Copy(wal, _path + "-wal");
-            Factory = new SqliteConnectionFactory(_path);
+            _durable = template._durable;
+            Factory = FactoryFor(_path, _durable);
         }
 
-        public SqliteConnectionFactory Factory { get; }
+        public IDbConnectionFactory Factory { get; }
 
         /// <summary>A byte copy of this db, migrated and populated, as an independent database.
         /// <para><b>Why a study wants one.</b> A recall MUTATES the store — it reinforces what it returned,

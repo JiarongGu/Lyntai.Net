@@ -48,13 +48,12 @@ public class DecoratedInterfaceTests
     }
 
     [Fact]
-    public void The_scan_sees_a_delegating_base_a_governance_wrapper_and_a_composite()
+    public void The_scan_sees_a_delegating_base_and_a_composite()
     {
         // the positive control: a scan that found no decorator would pass the gate above vacuously
         var decorated = DecoratedInterfaces.Find(Shipped);
 
         Assert.Contains(nameof(DelegatingTextClient), decorated[typeof(ITextClient)]);
-        Assert.Contains(nameof(BudgetedMediaRouter), decorated[typeof(IMediaRouter)]);
         Assert.Contains(nameof(CompositeMemoryEngine), decorated[typeof(IMemoryEngine)]);
     }
 

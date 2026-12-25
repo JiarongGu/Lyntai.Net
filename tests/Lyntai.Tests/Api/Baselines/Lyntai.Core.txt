@@ -167,35 +167,6 @@ sealed class Lyntai.Agents.AgentAllowanceWindow
     UsedPercent : Nullable<Double> { get; init; }
     UsedStep : Nullable<Double> { get; init; }
     Weekly : String const
-sealed class Lyntai.Agents.AgentBrief
-    .ctor(String Text, Int32 Characters, Boolean WithinBound, AgentBriefOmitted Omitted)
-    Characters : Int32 { get; init; }
-    Deconstruct(String& Text, Int32& Characters, Boolean& WithinBound, AgentBriefOmitted& Omitted) : Void
-    Equals(AgentBrief other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Omitted : AgentBriefOmitted { get; init; }
-    Text : String { get; init; }
-    ToString() : String
-    WithinBound : Boolean { get; init; }
-sealed class Lyntai.Agents.AgentBriefComposer
-    .ctor(AgentBriefOptions options = null)
-    Brief(AgentTranscript transcript, IReadOnlyList<String> facts = null) : AgentBrief
-sealed class Lyntai.Agents.AgentBriefOmitted
-    .ctor(Int32 ToolSummaries, Int32 AgentMessages, Boolean Plan, Int32 Facts)
-    AgentMessages : Int32 { get; init; }
-    Deconstruct(Int32& ToolSummaries, Int32& AgentMessages, Boolean& Plan, Int32& Facts) : Void
-    Equals(AgentBriefOmitted other) : Boolean
-    Equals(Object obj) : Boolean
-    Facts : Int32 { get; init; }
-    GetHashCode() : Int32
-    IsNone : Boolean { get; }
-    Plan : Boolean { get; init; }
-    ToString() : String
-    ToolSummaries : Int32 { get; init; }
-sealed class Lyntai.Agents.AgentBriefOptions
-    .ctor()
-    MaxCharacters : Int32 { get; set; }
 sealed class Lyntai.Agents.AgentChoice
     .ctor()
     Accounts : IReadOnlyList<AgentAccount> { get; init; } required
@@ -219,6 +190,7 @@ sealed class Lyntai.Agents.AgentConversationSource
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
     ProviderId : String { get; init; }
+    SessionId : String { get; init; }
     ToString() : String
 enum Lyntai.Agents.AgentDelivery
     NeverSent : AgentDelivery const
@@ -260,22 +232,17 @@ enum Lyntai.Agents.AgentFailureKind
     Transient : AgentFailureKind const
     value__ : Int32
 static class Lyntai.Agents.AgentHandover
-    static Decide(AgentTranscript transcript, AgentProviderDescriptor target, String doorId, String account = null) : AgentHandoverDecision
+    static Decide(SessionContext context, AgentProviderDescriptor target, String doorId, String account = null) : AgentHandoverDecision
 sealed class Lyntai.Agents.AgentHandoverDecision
-    .ctor(AgentHandoverKind Kind, AgentHandoverReason Reason, String ResumeToken)
-    Apply(AgentSessionOptions next, AgentBrief brief) : AgentSessionOptions
-    Deconstruct(AgentHandoverKind& Kind, AgentHandoverReason& Reason, String& ResumeToken) : Void
+    .ctor(AgentHandoverReason Reason, String ResumeToken, Int32 Seen)
+    Deconstruct(AgentHandoverReason& Reason, String& ResumeToken, Int32& Seen) : Void
     Equals(AgentHandoverDecision other) : Boolean
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
-    Kind : AgentHandoverKind { get; init; }
     Reason : AgentHandoverReason { get; init; }
     ResumeToken : String { get; init; }
+    Seen : Int32 { get; init; }
     ToString() : String
-enum Lyntai.Agents.AgentHandoverKind
-    FreshWithBrief : AgentHandoverKind const
-    Resume : AgentHandoverKind const
-    value__ : Int32
 enum Lyntai.Agents.AgentHandoverReason
     AccountChanged : AgentHandoverReason const
     Allowed : AgentHandoverReason const
@@ -300,44 +267,11 @@ sealed class Lyntai.Agents.AgentHold
     Scope : String { get; init; }
     State : AgentHoldState { get; init; }
     ToString() : String
-sealed class Lyntai.Agents.AgentHoldEntry
-    .ctor(String Id, Int64 Revision, String Scope, AgentRestriction Restriction, DateTimeOffset ObservedAt, Nullable<DateTimeOffset> ReleasedAt, Nullable<DateTimeOffset> LeaseUntil, String LeaseToken)
-    Deconstruct(String& Id, Int64& Revision, String& Scope, AgentRestriction& Restriction, DateTimeOffset& ObservedAt, Nullable`1& ReleasedAt, Nullable`1& LeaseUntil, String& LeaseToken) : Void
-    Equals(AgentHoldEntry other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Id : String { get; init; }
-    LeaseToken : String { get; init; }
-    LeaseUntil : Nullable<DateTimeOffset> { get; init; }
-    ObservedAt : DateTimeOffset { get; init; }
-    ReleasedAt : Nullable<DateTimeOffset> { get; init; }
-    Restriction : AgentRestriction { get; init; }
-    Revision : Int64 { get; init; }
-    Scope : String { get; init; }
-    ToString() : String
-sealed class Lyntai.Agents.AgentHoldRequest
-    .ctor(String Scope, AgentRestriction Restriction)
-    Deconstruct(String& Scope, AgentRestriction& Restriction) : Void
-    Equals(AgentHoldRequest other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Restriction : AgentRestriction { get; init; }
-    Scope : String { get; init; }
-    ToString() : String
 enum Lyntai.Agents.AgentHoldState
     Attempting : AgentHoldState const
     Blocked : AgentHoldState const
     Ready : AgentHoldState const
     value__ : Int32
-struct Lyntai.Agents.AgentLease
-    .ctor(String HoldId, Int64 Revision)
-    Deconstruct(String& HoldId, Int64& Revision) : Void
-    Equals(AgentLease other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    HoldId : String { get; init; }
-    Revision : Int64 { get; init; }
-    ToString() : String
 sealed class Lyntai.Agents.AgentLoaded
     .ctor(IReadOnlyList<String> Tools, IReadOnlyList<AgentLoadedServer> McpServers, IReadOnlyList<String> Skills, IReadOnlyList<String> Plugins)
     Deconstruct(IReadOnlyList`1& Tools, IReadOnlyList`1& McpServers, IReadOnlyList`1& Skills, IReadOnlyList`1& Plugins) : Void
@@ -370,11 +304,13 @@ sealed class Lyntai.Agents.AgentMcpServer
     Equals(AgentMcpServer other) : Boolean
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
+    Headers : IReadOnlyDictionary<String,String> { get; init; }
     Name : String { get; init; } required
     ToString() : String
     Transport : McpTransport { get; init; }
     Url : String { get; init; }
     static Http(String name, String url, String authToken = null) : AgentMcpServer
+    static Sse(String name, String url, String authToken = null) : AgentMcpServer
     static Stdio(String name, String command, IEnumerable<String> arguments = null, IReadOnlyDictionary<String,String> environment = null) : AgentMcpServer
 sealed class Lyntai.Agents.AgentModelUsage
     .ctor(IReadOnlyList<AgentModelUsageEntry> Models, DateTimeOffset MeasuredAt)
@@ -448,66 +384,21 @@ sealed class Lyntai.Agents.AgentPickResult
     Pick : AgentPick { get; init; }
     ReadyAt : Nullable<DateTimeOffset> { get; init; }
     ToString() : String
-sealed class Lyntai.Agents.AgentPoolEvidence
-    .ctor(String HoldId, Int64 Revision, String SubjectKey, DateTimeOffset MeasuredAt, IReadOnlyCollection<RecoveryKind> Answers)
-    Answers : IReadOnlyCollection<RecoveryKind> { get; init; }
-    Deconstruct(String& HoldId, Int64& Revision, String& SubjectKey, DateTimeOffset& MeasuredAt, IReadOnlyCollection`1& Answers) : Void
-    Equals(AgentPoolEvidence other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    HoldId : String { get; init; }
-    MeasuredAt : DateTimeOffset { get; init; }
-    Revision : Int64 { get; init; }
-    SubjectKey : String { get; init; }
-    ToString() : String
 sealed class Lyntai.Agents.AgentPoolOptions
     .ctor()
     AttemptLease : TimeSpan { get; set; }
     Choices : List<AgentChoice> { get; }
     Name : String { get; set; }
     UnknownProbeAfter : Nullable<TimeSpan> { get; set; }
-static class Lyntai.Agents.AgentPoolReducer
-    static Abandon(AgentPoolSnapshot snapshot, String token) : AgentPoolStep<Int32>
-    static AccountScope(String provider, String account) : String
-    static Admit(AgentPoolSnapshot snapshot, IReadOnlyList<String> covering, DateTimeOffset now, AgentPoolTiming timing) : AgentSeatAdmission
-    static AllowanceScope(String allowance) : String
-    static Clear(AgentPoolSnapshot snapshot, String id, Int64 revision, DateTimeOffset now) : AgentPoolStep<Boolean>
-    static Covering(AgentAccount account, String provider, String model, String allowance) : IReadOnlyList<String>
-    static Discharge(AgentPoolSnapshot snapshot, AgentPoolEvidence evidence) : AgentPoolStep<Boolean>
-    static EndpointScope(String provider) : String
-    static HoldOf(AgentFailure failure, AgentAccount account, String provider, String model, String allowance) : AgentHoldRequest
-    static Label(String scope) : String
-    static Observe(AgentPoolSnapshot snapshot, AgentFailure failure, AgentAccount account, String provider, String model, String allowance, DateTimeOffset now) : AgentPoolStep<AgentHoldEntry>
-    static Observe(AgentPoolSnapshot snapshot, String scope, AgentRestriction restriction, DateTimeOffset now) : AgentPoolStep<AgentHoldEntry>
-    static Phase(AgentHoldEntry hold, DateTimeOffset now, AgentPoolTiming timing) : AgentHoldState
-    static ReleaseTime(AgentHoldEntry hold, AgentPoolTiming timing) : Nullable<DateTimeOffset>
-    static SeatScope(String provider, String account, String model) : String
-    static Succeed(AgentPoolSnapshot snapshot, IEnumerable<AgentLease> leases, String token) : AgentPoolStep<IReadOnlyList<String>>
-    static TakeSeat(AgentPoolSnapshot snapshot, IReadOnlyList<String> covering, String token, DateTimeOffset now, AgentPoolTiming timing) : AgentPoolStep<AgentSeatTaken>
-sealed class Lyntai.Agents.AgentPoolSnapshot
-    Holds : IReadOnlyDictionary<String,AgentHoldEntry> { get; }
-    RetiredRevisions : IReadOnlyDictionary<String,Int64> { get; }
-    static Create(IEnumerable<AgentHoldEntry> holds, IReadOnlyDictionary<String,Int64> retiredRevisions = null) : AgentPoolSnapshot
-    static Empty : AgentPoolSnapshot { get; }
-struct Lyntai.Agents.AgentPoolStep`1
-    .ctor(AgentPoolSnapshot Snapshot, T Outcome)
-    Deconstruct(AgentPoolSnapshot& Snapshot, T& Outcome) : Void
-    Equals(AgentPoolStep<T> other) : Boolean
+sealed class Lyntai.Agents.AgentPrompt
+    .ctor(String Text)
+    Deconstruct(String& Text) : Void
+    Equals(AgentPrompt other) : Boolean
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
-    Outcome : T { get; init; }
-    Snapshot : AgentPoolSnapshot { get; init; }
+    Images : IReadOnlyList<TextAttachment> { get; init; }
+    Text : String { get; init; }
     ToString() : String
-struct Lyntai.Agents.AgentPoolTiming
-    .ctor(TimeSpan AttemptLease, Nullable<TimeSpan> UnknownProbeAfter)
-    AttemptLease : TimeSpan { get; init; }
-    Deconstruct(TimeSpan& AttemptLease, Nullable`1& UnknownProbeAfter) : Void
-    Equals(AgentPoolTiming other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    ToString() : String
-    UnknownProbeAfter : Nullable<TimeSpan> { get; init; }
-    static From(AgentPoolOptions options) : AgentPoolTiming
 sealed class Lyntai.Agents.AgentProvider
     .ctor(AgentProviderDescriptor descriptor, Func<AgentDoor,IAgentSession> sessions)
     AccountRefusedSubtype : String const
@@ -561,6 +452,7 @@ static class Lyntai.Agents.AgentRunSubtypes
     Cancelled : String const
     Disposed : String const
     Folded : String const
+    ImagesUnavailable : String const
     Over : String const
     Quiet : String const
     RequestHeld : String const
@@ -585,27 +477,6 @@ sealed class Lyntai.Agents.AgentSeat
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
     IsProbe : Boolean { get; init; }
-    ToString() : String
-sealed class Lyntai.Agents.AgentSeatAdmission
-    .ctor(Boolean Permitted, IReadOnlyList<AgentHoldEntry> Probing, Nullable<DateTimeOffset> ReadyAt)
-    Deconstruct(Boolean& Permitted, IReadOnlyList`1& Probing, Nullable`1& ReadyAt) : Void
-    Equals(AgentSeatAdmission other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Permitted : Boolean { get; init; }
-    Probing : IReadOnlyList<AgentHoldEntry> { get; init; }
-    ReadyAt : Nullable<DateTimeOffset> { get; init; }
-    ToString() : String
-sealed class Lyntai.Agents.AgentSeatTaken
-    .ctor(Boolean Permitted, IReadOnlyList<AgentLease> Leases, Nullable<DateTimeOffset> ReadyAt)
-    Deconstruct(Boolean& Permitted, IReadOnlyList`1& Leases, Nullable`1& ReadyAt) : Void
-    Equals(AgentSeatTaken other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    IsProbe : Boolean { get; }
-    Leases : IReadOnlyList<AgentLease> { get; init; }
-    Permitted : Boolean { get; init; }
-    ReadyAt : Nullable<DateTimeOffset> { get; init; }
     ToString() : String
 static class Lyntai.Agents.AgentSessionExtensions
     static RunAsync(IAgentSession session, AgentSessionOptions options, Action<AgentStreamEvent> onEvent = null, CancellationToken ct = default) : Task<AgentSessionResult>
@@ -639,6 +510,7 @@ sealed class Lyntai.Agents.AgentSessionResult
     Diagnostic : String { get; init; }
     Equals(AgentSessionResult other) : Boolean
     Equals(Object obj) : Boolean
+    Failure : AgentFailure { get; init; }
     FinalText : String { get; init; }
     GetHashCode() : Int32
     IsError : Boolean { get; init; }
@@ -647,6 +519,17 @@ sealed class Lyntai.Agents.AgentSessionResult
     ToString() : String
     Usage : UsageFinal { get; init; }
     Verdict : ProviderVerdict { get; init; }
+sealed class Lyntai.Agents.AgentSettingsChanged
+    .ctor(AgentOffers Now)
+    Deconstruct(AgentOffers& Now) : Void
+    EqualityContract : Type { protected get; }
+    Equals(AgentSettingsChanged other) : Boolean
+    Equals(AgentStreamEvent other) : Boolean
+    Equals(Object obj) : Boolean
+    GetHashCode() : Int32
+    Now : AgentOffers { get; init; }
+    PrintMembers(StringBuilder builder) : Boolean
+    ToString() : String
 enum Lyntai.Agents.AgentShownKind
     Plan : AgentShownKind const
     Task : AgentShownKind const
@@ -766,21 +649,6 @@ enum Lyntai.Agents.AgentToolPolicy
     ReadOnly : AgentToolPolicy const
     Write : AgentToolPolicy const
     value__ : Int32
-sealed class Lyntai.Agents.AgentTranscript
-    .ctor(IReadOnlyList<TranscriptTurn> Turns)
-    Deconstruct(IReadOnlyList`1& Turns) : Void
-    Equals(AgentTranscript other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    LatestSession : TranscriptTurn { get; }
-    ToString() : String
-    Turns : IReadOnlyList<TranscriptTurn> { get; init; }
-    static Empty : AgentTranscript { get; }
-sealed class Lyntai.Agents.AgentTranscriptRecorder
-    .ctor()
-    Add(AgentStreamEvent e) : Void
-    BeginTurn(AgentConversationSource source, AgentSessionOptions options) : Void
-    Transcript : AgentTranscript { get; }
 sealed class Lyntai.Agents.AgentTurnEvidence
     .ctor(Nullable<Boolean> Written, IReadOnlyList<AgentShownKind> Shown)
     Deconstruct(Nullable`1& Written, IReadOnlyList`1& Shown) : Void
@@ -917,30 +785,18 @@ enum Lyntai.Agents.ContextForm
     Resume : ContextForm const
     Seed : ContextForm const
     value__ : Int32
-sealed class Lyntai.Agents.ContextHead
-    .ctor(String Text, Int32 Characters, Boolean WithinBound, ContextHeadOmitted Omitted, IReadOnlyList<ContextFile> Files)
-    Characters : Int32 { get; init; }
-    Deconstruct(String& Text, Int32& Characters, Boolean& WithinBound, ContextHeadOmitted& Omitted, IReadOnlyList`1& Files) : Void
-    Equals(ContextHead other) : Boolean
-    Equals(Object obj) : Boolean
-    Files : IReadOnlyList<ContextFile> { get; init; }
-    GetHashCode() : Int32
-    Omitted : ContextHeadOmitted { get; init; }
-    Text : String { get; init; }
-    ToString() : String
-    WithinBound : Boolean { get; init; }
-static class Lyntai.Agents.ContextHeadComposer
-    static Head(SessionContext context, Int32 maxCharacters) : ContextHead
 sealed class Lyntai.Agents.ContextHeadOmitted
-    .ctor(Int32 Found, Int32 Tree, Int32 Standing, Int32 Decided)
+    .ctor(Int32 Steps, Int32 Found, Int32 Tree, Int32 Standing, Int32 Plan, Int32 Decided)
     Decided : Int32 { get; init; }
-    Deconstruct(Int32& Found, Int32& Tree, Int32& Standing, Int32& Decided) : Void
+    Deconstruct(Int32& Steps, Int32& Found, Int32& Tree, Int32& Standing, Int32& Plan, Int32& Decided) : Void
     Equals(ContextHeadOmitted other) : Boolean
     Equals(Object obj) : Boolean
     Found : Int32 { get; init; }
     GetHashCode() : Int32
     IsNone : Boolean { get; }
+    Plan : Int32 { get; init; }
     Standing : Int32 { get; init; }
+    Steps : Int32 { get; init; }
     ToString() : String
     Tree : Int32 { get; init; }
 sealed class Lyntai.Agents.ContextReading
@@ -979,13 +835,12 @@ sealed class Lyntai.Agents.ContextRenderRequest
     DoorId : String { get; init; }
     Equals(ContextRenderRequest other) : Boolean
     Equals(Object obj) : Boolean
+    Folder : String { get; init; }
     Form : ContextForm { get; init; }
     GetHashCode() : Int32
     History : SeedConversation { get; init; }
     SeedSessionId : String { get; init; }
-    Seen : Int32 { get; init; }
     ToString() : String
-    Transcript : AgentTranscript { get; init; }
 sealed class Lyntai.Agents.ContextRenderResult
     Equals(ContextRenderResult other) : Boolean
     Equals(Object obj) : Boolean
@@ -996,10 +851,10 @@ sealed class Lyntai.Agents.ContextRenderResult
     static Made(ContextRendered rendered) : ContextRenderResult
     static Refused(ContextRefusal refusal) : ContextRenderResult
 sealed class Lyntai.Agents.ContextRendered
-    .ctor(ContextForm Form, String Text, Int32 Characters, Int32 Through)
+    .ctor(ContextForm Form, String Text, Int32 Characters)
     Apply(AgentSessionOptions next) : AgentSessionOptions
     Characters : Int32 { get; init; }
-    Deconstruct(ContextForm& Form, String& Text, Int32& Characters, Int32& Through) : Void
+    Deconstruct(ContextForm& Form, String& Text, Int32& Characters) : Void
     Equals(ContextRendered other) : Boolean
     Equals(Object obj) : Boolean
     Files : IReadOnlyList<ContextFile> { get; init; }
@@ -1008,12 +863,8 @@ sealed class Lyntai.Agents.ContextRendered
     Omitted : ContextHeadOmitted { get; init; }
     ResumeToken : String { get; init; }
     Text : String { get; init; }
-    Through : Int32 { get; init; }
     ToString() : String
     WithinBound : Boolean { get; init; }
-sealed class Lyntai.Agents.ContextRenderingOptions
-    .ctor()
-    PromptBudget : Int32 { get; set; }
 sealed class Lyntai.Agents.FunctionTool
     .ctor(String name, Func<String,CancellationToken,Task<String>> invoke, String description = null, String parametersJsonSchema = null)
     Description : String { get; }
@@ -1045,9 +896,12 @@ interface Lyntai.Agents.IAgentProvider
     Open(String doorId) : IAgentSession
 interface Lyntai.Agents.IAgentRun
     Ended : Task<SessionEnded> { get; }
+    Offers : AgentOffers { get; }
+    SendAsync(AgentPrompt prompt, CancellationToken ct = default) : Task<AgentRunTurn>
     SendAsync(String prompt, CancellationToken ct = default) : Task<AgentRunTurn>
     SessionId : String { get; }
     StopAsync(CancellationToken ct = default) : Task<Boolean>
+    TakesImages : Boolean { get; }
     WokenTurns : IAsyncEnumerable<AgentRunTurn> { get; }
 interface Lyntai.Agents.IAgentRunProvider
     OpenRunAsync(String doorId, AgentSessionOptions options, AgentRunOptions run = null, CancellationToken ct = default) : Task<IAgentRun>
@@ -1055,6 +909,8 @@ interface Lyntai.Agents.IAgentRunSteering
     SteerAsync(String words, CancellationToken ct = default) : Task<AgentSteerResult>
 interface Lyntai.Agents.IAgentSession
     StreamAsync(AgentSessionOptions options, CancellationToken ct = default) : IAsyncEnumerable<AgentStreamEvent>
+interface Lyntai.Agents.IAgentToolServer
+    ServeAsync(String consumer = "default", CancellationToken ct = default) : Task<ServedTools>
 interface Lyntai.Agents.IAgentUsageSource
     ReadAllowanceAsync(AgentAccount account, CancellationToken ct = default) : Task<AgentAllowanceReading>
 interface Lyntai.Agents.IAgentUsageVersionPolicy
@@ -1074,7 +930,6 @@ interface Lyntai.Agents.ICliToolProvisioner
 interface Lyntai.Agents.IContextRendering
     PromptBudget : Int32 { get; }
     Provider : AgentProviderDescriptor { get; }
-    ReadBack(SessionContext context, TranscriptTurn turn) : SessionContext
     Render(SessionContext context, ContextRenderRequest request) : ContextRenderResult
     SupportFor(ContextForm form, String doorId) : AgentSupport
 interface Lyntai.Agents.IConversationSeedWriter
@@ -1084,6 +939,9 @@ interface Lyntai.Agents.IConversationSeedWriter
 interface Lyntai.Agents.IMcpCliConnector
     BuildArgsAsync(McpCliContext context, CancellationToken ct = default) : ValueTask<IReadOnlyList<String>>
     ProviderId : String { get; }
+interface Lyntai.Agents.IRecoverableTool
+    FindOutAsync(RecordedToolCall call, CancellationToken ct = default) : Task<ToolCallFate>
+    InvokeAsync(RecordedToolCall call, CancellationToken ct = default) : Task<ToolObservation>
 interface Lyntai.Agents.ITool
     Description : String { get; }
     InvokeAsync(String argumentsJson, CancellationToken ct = default) : Task<String>
@@ -1115,6 +973,7 @@ sealed class Lyntai.Agents.McpEndpoint
     Url : String { get; init; }
 enum Lyntai.Agents.McpTransport
     Http : McpTransport const
+    Sse : McpTransport const
     Stdio : McpTransport const
     value__ : Int32
 enum Lyntai.Agents.OwnerActionReason
@@ -1124,6 +983,18 @@ enum Lyntai.Agents.OwnerActionReason
     SignIn : OwnerActionReason const
     Unknown : OwnerActionReason const
     value__ : Int32
+sealed class Lyntai.Agents.PermissionRequested
+    .ctor(String RequestId, String CallId)
+    CallId : String { get; init; }
+    Deconstruct(String& RequestId, String& CallId) : Void
+    EqualityContract : Type { protected get; }
+    Equals(AgentStreamEvent other) : Boolean
+    Equals(Object obj) : Boolean
+    Equals(PermissionRequested other) : Boolean
+    GetHashCode() : Int32
+    PrintMembers(StringBuilder builder) : Boolean
+    RequestId : String { get; init; }
+    ToString() : String
 sealed class Lyntai.Agents.PlanEntry
     .ctor(String Content, Nullable<PlanEntryStatus> Status)
     Content : String { get; init; }
@@ -1149,9 +1020,24 @@ sealed class Lyntai.Agents.PlanUpdated
     GetHashCode() : Int32
     PrintMembers(StringBuilder builder) : Boolean
     ToString() : String
-sealed class Lyntai.Agents.RecordingAgentSession
-    .ctor(IAgentSession inner, AgentTranscriptRecorder recorder, AgentConversationSource source)
-    StreamAsync(AgentSessionOptions options, CancellationToken ct = default) : IAsyncEnumerable<AgentStreamEvent>
+sealed class Lyntai.Agents.RecordedToolCall
+    .ctor(String Key, String ToolName, String ArgumentsJson, DateTimeOffset BegunAt)
+    ArgumentsJson : String { get; init; }
+    BegunAt : DateTimeOffset { get; init; }
+    Deconstruct(String& Key, String& ToolName, String& ArgumentsJson, DateTimeOffset& BegunAt) : Void
+    Equals(Object obj) : Boolean
+    Equals(RecordedToolCall other) : Boolean
+    GetHashCode() : Int32
+    Key : String { get; init; }
+    ToString() : String
+    ToolName : String { get; init; }
+sealed class Lyntai.Agents.RecoverableFunctionTool
+    .ctor(String name, Func<RecordedToolCall,CancellationToken,Task<String>> invoke, Func<RecordedToolCall,CancellationToken,Task<ToolCallFate>> findOut, String description = null, String parametersJsonSchema = null)
+    Description : String { get; }
+    FindOutAsync(RecordedToolCall call, CancellationToken ct = default) : Task<ToolCallFate>
+    InvokeAsync(RecordedToolCall call, CancellationToken ct = default) : Task<ToolObservation>
+    Name : String { get; }
+    ParametersJsonSchema : String { get; }
 enum Lyntai.Agents.RecoveryKind
     OwnerAction : RecoveryKind const
     ResetAt : RecoveryKind const
@@ -1276,12 +1162,17 @@ sealed class Lyntai.Agents.SeededConversation
     GetHashCode() : Int32
     SessionId : String { get; init; }
     ToString() : String
+sealed class Lyntai.Agents.ServedTools
+    .ctor(IReadOnlyList<AgentMcpServer> servers, Func<ValueTask> stop = null)
+    DisposeAsync() : ValueTask
+    Servers : IReadOnlyList<AgentMcpServer> { get; }
 sealed class Lyntai.Agents.SessionContext
     Append(SessionContextNote note, SessionContextAuthor author) : SessionContext
     Count : Int32 { get; }
     Entries : IReadOnlyList<SessionContextEntry> { get; }
     Find(String id) : SessionContextEntry
     IsSuperseded(String id) : Boolean
+    LeftOff : IReadOnlyList<SessionContextEntry> { get; }
     Live : IReadOnlyList<SessionContextEntry> { get; }
     Replaced : IReadOnlyList<SessionContextEntry> { get; }
     Since(Int32 seen) : IReadOnlyList<SessionContextEntry>
@@ -1294,34 +1185,133 @@ enum Lyntai.Agents.SessionContextAuthor
     value__ : Int32
 sealed class Lyntai.Agents.SessionContextEntry
     .ctor()
+    At : Nullable<DateTimeOffset> { get; init; }
     Author : SessionContextAuthor { get; init; } required
+    By : String { get; init; }
+    Conversation : AgentConversationSource { get; init; }
     Equals(Object obj) : Boolean
     Equals(SessionContextEntry other) : Boolean
     GetHashCode() : Int32
     Id : String { get; init; } required
     Kind : SessionContextKind { get; init; } required
+    Reference : String { get; init; }
+    Request : String { get; }
     Subject : String { get; init; }
     Supersedes : String { get; init; }
     Text : String { get; init; } required
     ToString() : String
+    Tool : String { get; }
+    Unfinished : Boolean { get; init; }
 enum Lyntai.Agents.SessionContextKind
     Decided : SessionContextKind const
     Found : SessionContextKind const
+    Plan : SessionContextKind const
     Standing : SessionContextKind const
+    Step : SessionContextKind const
     Tree : SessionContextKind const
     Work : SessionContextKind const
     value__ : Int32
+sealed class Lyntai.Agents.SessionContextLeftOff
+    .ctor(String ContextId, SessionContext Context, SessionContextTurn Holder)
+    Context : SessionContext { get; init; }
+    ContextId : String { get; init; }
+    Deconstruct(String& ContextId, SessionContext& Context, SessionContextTurn& Holder) : Void
+    Equals(Object obj) : Boolean
+    Equals(SessionContextLeftOff other) : Boolean
+    GetHashCode() : Int32
+    Holder : SessionContextTurn { get; init; }
+    Requests : IReadOnlyList<SessionContextRequest> { get; init; }
+    ToString() : String
+sealed class Lyntai.Agents.SessionContextLog
+    .ctor(IConversationStore store, SessionContextOptions options = null)
+    AddRequestAsync(String contextId, String words, String by = null, String reference = null, CancellationToken ct = default) : Task<SessionContextRequest>
+    AppendAsync(String contextId, SessionContextNote note, SessionContextAuthor author = SessionContextAuthor.Host, CancellationToken ct = default) : Task<SessionContextEntry>
+    AskToHandOverAsync(String contextId, String by = null, CancellationToken ct = default) : Task
+    CloseRequestAsync(String contextId, String requestId, String by = null, CancellationToken ct = default) : Task<SessionContextRequest>
+    EntryKind : String const
+    HandedOverSubtype : String const
+    HeldSubtype : String const
+    HolderAsync(String contextId, CancellationToken ct = default) : Task<SessionContextTurn>
+    LeftOffAsync(CancellationToken ct = default) : IAsyncEnumerable<SessionContextLeftOff>
+    NothingLeftSubtype : String const
+    Open(String contextId, IAgentProvider agent, String doorId = null, String by = null, String folder = null, IContextRendering rendering = null, String toolsFor = null, Boolean takeOver = false) : IAgentSession
+    ReadAsync(String contextId, CancellationToken ct = default) : Task<SessionContext>
+    RecordAsync(String contextId, AgentConversationSource conversation, IAsyncEnumerable<AgentStreamEvent> events, Nullable<DateTimeOffset> at = null, CancellationToken ct = default) : IAsyncEnumerable<AgentStreamEvent>
+    RequestKind : String const
+    RequestsAsync(String contextId, CancellationToken ct = default) : Task<IReadOnlyList<SessionContextRequest>>
+    SettleAsync(String contextId, CancellationToken ct = default) : Task<SessionContext>
+    TheApplication : String const
+    TurnKind : String const
 sealed class Lyntai.Agents.SessionContextNote
     .ctor(SessionContextKind Kind, String Text)
+    At : Nullable<DateTimeOffset> { get; init; }
+    By : String { get; init; }
+    Conversation : AgentConversationSource { get; init; }
     Deconstruct(SessionContextKind& Kind, String& Text) : Void
     Equals(Object obj) : Boolean
     Equals(SessionContextNote other) : Boolean
     GetHashCode() : Int32
     Id : String { get; init; }
     Kind : SessionContextKind { get; init; }
+    Reference : String { get; init; }
     Subject : String { get; init; }
     Supersedes : String { get; init; }
     Text : String { get; init; }
+    ToString() : String
+    Unfinished : Boolean { get; init; }
+sealed class Lyntai.Agents.SessionContextOptions
+    .ctor()
+    PromptBudget : Int32 { get; set; }
+    StepCharacters : Int32 { get; set; }
+sealed class Lyntai.Agents.SessionContextRequest
+    .ctor(String Id, String Text, String By, String Reference, DateTimeOffset At, SessionContextRequestState State, String Answer)
+    Answer : String { get; init; }
+    At : DateTimeOffset { get; init; }
+    By : String { get; init; }
+    Deconstruct(String& Id, String& Text, String& By, String& Reference, DateTimeOffset& At, SessionContextRequestState& State, String& Answer) : Void
+    Equals(Object obj) : Boolean
+    Equals(SessionContextRequest other) : Boolean
+    GetHashCode() : Int32
+    Id : String { get; init; }
+    Reference : String { get; init; }
+    State : SessionContextRequestState { get; init; }
+    Text : String { get; init; }
+    ToString() : String
+enum Lyntai.Agents.SessionContextRequestState
+    Answered : SessionContextRequestState const
+    Begun : SessionContextRequestState const
+    Closed : SessionContextRequestState const
+    Waiting : SessionContextRequestState const
+    value__ : Int32
+sealed class Lyntai.Agents.SessionContextTurn
+    .ctor(String Id, AgentConversationSource Agent, String By, DateTimeOffset Since, String Machine, Int32 ProcessId, SessionContextTurnState State)
+    Agent : AgentConversationSource { get; init; }
+    By : String { get; init; }
+    Deconstruct(String& Id, AgentConversationSource& Agent, String& By, DateTimeOffset& Since, String& Machine, Int32& ProcessId, SessionContextTurnState& State) : Void
+    Equals(Object obj) : Boolean
+    Equals(SessionContextTurn other) : Boolean
+    GetHashCode() : Int32
+    Id : String { get; init; }
+    Machine : String { get; init; }
+    ProcessId : Int32 { get; init; }
+    Since : DateTimeOffset { get; init; }
+    State : SessionContextTurnState { get; init; }
+    ToString() : String
+enum Lyntai.Agents.SessionContextTurnState
+    Running : SessionContextTurnState const
+    Unknown : SessionContextTurnState const
+    value__ : Int32
+sealed class Lyntai.Agents.SessionCost
+    .ctor(Decimal Amount, String Currency)
+    Amount : Decimal { get; init; }
+    Currency : String { get; init; }
+    Deconstruct(Decimal& Amount, String& Currency) : Void
+    EqualityContract : Type { protected get; }
+    Equals(AgentStreamEvent other) : Boolean
+    Equals(Object obj) : Boolean
+    Equals(SessionCost other) : Boolean
+    GetHashCode() : Int32
+    PrintMembers(StringBuilder builder) : Boolean
     ToString() : String
 sealed class Lyntai.Agents.SessionEnded
     .ctor(ProviderVerdict Verdict, Boolean IsError, String Subtype, String SessionId, String FinalText, String Diagnostic)
@@ -1355,10 +1345,9 @@ sealed class Lyntai.Agents.SessionStarted
     SessionId : String { get; init; }
     ToString() : String
 sealed class Lyntai.Agents.StandardContextRendering
-    .ctor(AgentProviderDescriptor provider, ContextRenderingOptions options = null, IConversationSeedWriter seedWriter = null)
+    .ctor(AgentProviderDescriptor provider, SessionContextOptions options = null, IConversationSeedWriter seedWriter = null)
     PromptBudget : Int32 { get; }
     Provider : AgentProviderDescriptor { get; }
-    ReadBack(SessionContext context, TranscriptTurn turn) : SessionContext
     Render(SessionContext context, ContextRenderRequest request) : ContextRenderResult
     SupportFor(ContextForm form, String doorId) : AgentSupport
 sealed class Lyntai.Agents.StatedRecoveryParts
@@ -1442,6 +1431,16 @@ sealed class Lyntai.Agents.ToolCall
     ParentCallId : String { get; init; }
     PrintMembers(StringBuilder builder) : Boolean
     ToString() : String
+sealed class Lyntai.Agents.ToolCallFate
+    Answer : String { get; }
+    Equals(Object obj) : Boolean
+    Equals(ToolCallFate other) : Boolean
+    GetHashCode() : Int32
+    ToString() : String
+    WasDone : Nullable<Boolean> { get; }
+    static Done(String answer) : ToolCallFate
+    static NotDone : ToolCallFate { get; }
+    static Unknown : ToolCallFate { get; }
 static class Lyntai.Agents.ToolInvocation
     static InvokeGatedAsync(ITool tool, String argumentsJson, IGuardRail guards, IEnumerable<IToolApprover> approvers, String consumer, String callId = null, ILogger logger = null, CancellationToken ct = default) : Task<GatedToolResult>
     static InvokeGatedAsync(ITool tool, String argumentsJson, IGuardRail guards, ILogger logger = null, CancellationToken ct = default) : Task<GatedToolResult>
@@ -1514,31 +1513,17 @@ enum Lyntai.Agents.ToolTransport
     None : ToolTransport const
     Prompt : ToolTransport const
     value__ : Int32
-sealed class Lyntai.Agents.ToolUseSummary
-    .ctor(String Name, Int32 Calls, Int32 Failed)
-    Calls : Int32 { get; init; }
-    Deconstruct(String& Name, Int32& Calls, Int32& Failed) : Void
+sealed class Lyntai.Agents.UnreadLine
+    .ctor(String Text)
+    Deconstruct(String& Text) : Void
+    EqualityContract : Type { protected get; }
+    Equals(AgentStreamEvent other) : Boolean
     Equals(Object obj) : Boolean
-    Equals(ToolUseSummary other) : Boolean
-    Failed : Int32 { get; init; }
+    Equals(UnreadLine other) : Boolean
     GetHashCode() : Int32
-    Name : String { get; init; }
+    PrintMembers(StringBuilder builder) : Boolean
+    Text : String { get; init; }
     ToString() : String
-sealed class Lyntai.Agents.TranscriptTurn
-    .ctor()
-    Equals(Object obj) : Boolean
-    Equals(TranscriptTurn other) : Boolean
-    FailureKind : Nullable<AgentFailureKind> { get; init; }
-    GetHashCode() : Int32
-    LastMessage : String { get; init; }
-    Plan : IReadOnlyList<PlanEntry> { get; init; }
-    Prompt : String { get; init; } required
-    SessionId : String { get; init; }
-    Source : AgentConversationSource { get; init; } required
-    SystemPrompt : String { get; init; }
-    ToString() : String
-    Tools : IReadOnlyList<ToolUseSummary> { get; init; }
-    Verdict : Nullable<ProviderVerdict> { get; init; }
 sealed class Lyntai.Agents.UsageFinal
     .ctor(Int64 InputTokens, Int64 OutputTokens, Int64 CacheReadTokens, Int64 CacheCreateTokens, String Model)
     CacheCreateTokens : Int64 { get; init; }
@@ -1815,115 +1800,7 @@ static class Lyntai.Diagnostics.LyntaiDiagnostics
     ActivitySourceName : String const
     AgentActivitySourceName : String const
     AgentMeterName : String const
-    GenerationActivitySourceName : String const
-    GenerationMeterName : String const
     MeterName : String const
-static class Lyntai.Generation.GenerationPipeline
-    static RunPipelineAsync(IMediaRouter router, IReadOnlyList<GenerationStage> stages, CancellationToken ct = default) : Task<GenerationPipelineResult>
-sealed class Lyntai.Generation.GenerationPipelineResult
-    .ctor(IReadOnlyList<MediaResponse> Stages, Nullable<Int32> FailedAt, MediaUsage Usage)
-    Artifacts : IReadOnlyList<MediaArtifact> { get; }
-    Deconstruct(IReadOnlyList`1& Stages, Nullable`1& FailedAt, MediaUsage& Usage) : Void
-    Detail : String { get; }
-    Equals(GenerationPipelineResult other) : Boolean
-    Equals(Object obj) : Boolean
-    FailedAt : Nullable<Int32> { get; init; }
-    GetHashCode() : Int32
-    IsOk : Boolean { get; }
-    Stages : IReadOnlyList<MediaResponse> { get; init; }
-    ToString() : String
-    Usage : MediaUsage { get; init; }
-    Verdict : ProviderVerdict { get; }
-sealed class Lyntai.Generation.GenerationStage
-    .ctor(MediaRequest Request, IReadOnlyList<ProviderCandidate> Candidates)
-    Candidates : IReadOnlyList<ProviderCandidate> { get; init; }
-    Deconstruct(MediaRequest& Request, IReadOnlyList`1& Candidates) : Void
-    Equals(GenerationStage other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    InputRole : String { get; init; }
-    Request : MediaRequest { get; init; }
-    SelectInput : Func<MediaResponse,IEnumerable<MediaArtifact>> { get; init; }
-    ToString() : String
-sealed class Lyntai.Generation.Jobs.GenerationArtifactDelivery
-    .ctor(Guid JobId, String ProviderId, String OperationId, IReadOnlyList<MediaArtifact> Artifacts, MediaUsage Usage = null)
-    Artifacts : IReadOnlyList<MediaArtifact> { get; init; }
-    Deconstruct(Guid& JobId, String& ProviderId, String& OperationId, IReadOnlyList`1& Artifacts, MediaUsage& Usage) : Void
-    Equals(GenerationArtifactDelivery other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    IsFinal : Boolean { get; init; }
-    JobId : Guid { get; init; }
-    OperationId : String { get; init; }
-    ProviderId : String { get; init; }
-    StageIndex : Nullable<Int32> { get; init; }
-    ToString() : String
-    Usage : MediaUsage { get; init; }
-static class Lyntai.Generation.Jobs.GenerationJobCancellation
-    static CancelAsync(IJobQueue queue, IEnumerable<IModelProvider> providers, Guid jobId, CancellationToken ct = default) : Task<QueuedOperation>
-static class Lyntai.Generation.Jobs.GenerationJobMessages
-    Delivered : String const
-    Running : String const
-    Submitted : String const
-sealed class Lyntai.Generation.Jobs.GenerationPipelineJob
-    .ctor(IReadOnlyList<GenerationPipelineJobStage> stages)
-    Equals(GenerationPipelineJob other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Stages : IReadOnlyList<GenerationPipelineJobStage> { get; }
-    ToJson() : String
-    ToString() : String
-    static Parse(String payload) : GenerationPipelineJob
-sealed class Lyntai.Generation.Jobs.GenerationPipelineJobHandler
-    .ctor(IMediaRouter router, IEnumerable<IModelProvider> providers, IGenerationArtifactSink sink, GenerationPipelineJobOptions options = null, IUsageTracker usage = null, MediaRoutingPolicy policy = null)
-    HandleAsync(JobContext ctx, CancellationToken ct = default) : Task<JobOutcome>
-    JobType : String const
-    Type : String { get; }
-sealed class Lyntai.Generation.Jobs.GenerationPipelineJobOptions
-    .ctor()
-    Equals(GenerationPipelineJobOptions other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    MaxCheckpointBytes : Int64 { get; init; }
-    MaxPollDuration : Nullable<TimeSpan> { get; init; }
-    PollDelay : TimeSpan { get; init; }
-    ToString() : String
-sealed class Lyntai.Generation.Jobs.GenerationPipelineJobStage
-    .ctor(IReadOnlyList<String> Candidates, MediaRequest Request)
-    Candidates : IReadOnlyList<String> { get; init; }
-    Deconstruct(IReadOnlyList`1& Candidates, MediaRequest& Request) : Void
-    Equals(GenerationPipelineJobStage other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    InputMediaType : String { get; init; }
-    InputRole : String { get; init; }
-    Request : MediaRequest { get; init; }
-    ToString() : String
-sealed class Lyntai.Generation.Jobs.GenerationRenderJob
-    .ctor(IReadOnlyList<String> Candidates, MediaRequest Request)
-    Candidates : IReadOnlyList<String> { get; init; }
-    Deconstruct(IReadOnlyList`1& Candidates, MediaRequest& Request) : Void
-    Equals(GenerationRenderJob other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Request : MediaRequest { get; init; }
-    ToJson() : String
-    ToString() : String
-    static Parse(String payload) : GenerationRenderJob
-sealed class Lyntai.Generation.Jobs.GenerationRenderJobHandler
-    .ctor(IMediaRouter router, IEnumerable<IModelProvider> providers, IGenerationArtifactSink sink, GenerationPipelineJobOptions options = null, IUsageTracker usage = null)
-    HandleAsync(JobContext ctx, CancellationToken ct = default) : Task<JobOutcome>
-    JobType : String const
-    Type : String { get; }
-interface Lyntai.Generation.Jobs.IGenerationArtifactSink
-    ReceiveAsync(GenerationArtifactDelivery delivery, CancellationToken ct = default) : Task
-static class Lyntai.GenerationBuilderExtensions
-    static AddGenerationTools(LyntaiBuilder builder, String consumer = "agent") : LyntaiBuilder
-    static AddMediaRateLimit(LyntaiBuilder builder, Action<RateLimitOptions> configure = null, Func<IServiceProvider,IRateLimiter> limiter = null) : LyntaiBuilder
-    static AddMediaRouting(LyntaiBuilder builder) : LyntaiBuilder
-    static AddMediaUsageBudget(LyntaiBuilder builder, Action<BudgetOptions> configure = null) : LyntaiBuilder
-    static ConfigureMediaRouting(LyntaiBuilder builder, Action<MediaRoutingPolicy> configure) : LyntaiBuilder
-    static UseDefaultMediaCandidates(LyntaiBuilder builder, String[] providerIds) : LyntaiBuilder
 sealed class Lyntai.Guards.DenylistGuard
     .ctor(IReadOnlyList<String> terms, String name = null)
     InspectRequestAsync(TextRequest req, CancellationToken ct = default) : Task<GuardOutcome>
@@ -1970,11 +1847,6 @@ sealed class Lyntai.Inference.BoundedProviderPool`1
     RetireSlot(String slot) : Int32
     Statistics : ProviderPoolStatistics { get; }
     TryGetKey(TProvider instance, ProviderKey& key) : Boolean
-sealed class Lyntai.Inference.BudgetedMediaRouter
-    .ctor(IMediaRouter inner, IUsageTracker tracker, LyntaiOptions options, ILogger<BudgetedMediaRouter> logger = null)
-    GenerateAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaResponse>
-    StreamAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : IAsyncEnumerable<MediaChunk>
-    SubmitAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaSubmission>
 sealed class Lyntai.Inference.Budgeting.BudgetedTextClient
     .ctor(ITextClient inner, IUsageTracker tracker, LyntaiOptions options, ILogger<BudgetedTextClient> logger = null)
     CompleteAsync(TextRequest req, CancellationToken ct = default) : Task<TextResponse>
@@ -2192,26 +2064,12 @@ enum Lyntai.Inference.FallbackAction
     value__ : Int32
 interface Lyntai.Inference.IConsumerTagged
     Consumer : String { get; }
-interface Lyntai.Inference.IMediaJobProvider
-    CancelAsync(String operationId, CancellationToken ct = default) : Task<QueuedOperation>
-    FetchAsync(String operationId, CancellationToken ct = default) : Task<MediaResponse>
-    PollAsync(String operationId, CancellationToken ct = default) : Task<QueuedOperation>
-    SubmitAsync(MediaRequest request, CancellationToken ct = default) : Task<QueuedOperation>
-interface Lyntai.Inference.IMediaRouter
-    GenerateAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaResponse>
-    StreamAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : IAsyncEnumerable<MediaChunk>
-    SubmitAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaSubmission>
-interface Lyntai.Inference.IMediaRouterFactory
-    For(IReadOnlyList<IModelProvider> providers) : IMediaRouter
-    For(IReadOnlyList<ProviderRegistration<IModelProvider>> providers) : IMediaRouter
 interface Lyntai.Inference.IModelProvider
     Capabilities : ProviderCapabilities { get; }
     CompleteAsync(TextRequest req, CancellationToken ct = default) : Task<TextResponse>
-    GenerateAsync(MediaRequest request, CancellationToken ct = default) : Task<MediaResponse>
     Id : String { get; }
     IsAvailable : Boolean { get; }
     ProbeAsync(CancellationToken ct = default) : Task<ProviderProbeResult>
-    StreamAsync(MediaRequest request, CancellationToken ct = default) : IAsyncEnumerable<MediaChunk>
     StreamAsync(TextRequest req, CancellationToken ct = default) : IAsyncEnumerable<TextChunk>
 interface Lyntai.Inference.IModelRoutingStore
     GetRouteAsync(String consumer, CancellationToken ct = default) : Task<IReadOnlyList<ProviderCandidate>>
@@ -2287,152 +2145,6 @@ sealed class Lyntai.Inference.KeyValueModelRoutingStore
     GetRouteAsync(String consumer, CancellationToken ct = default) : Task<IReadOnlyList<ProviderCandidate>>
     KeyPrefix : String { get; }
     ModelOnlyKeyPrefixes : IReadOnlyList<String> { get; init; }
-sealed class Lyntai.Inference.MediaArtifact
-    .ctor(String MediaType, Byte[] Data = null, String Uri = null, IReadOnlyDictionary<String,String> Metadata = null)
-    Data : Byte[] { get; init; }
-    Deconstruct(String& MediaType, Byte[]& Data, String& Uri, IReadOnlyDictionary`2& Metadata) : Void
-    Equals(MediaArtifact other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    MediaType : String { get; init; }
-    Metadata : IReadOnlyDictionary<String,String> { get; init; }
-    ToInput(String role = null) : MediaInput
-    ToString() : String
-    Uri : String { get; init; }
-sealed class Lyntai.Inference.MediaChunk
-    .ctor(Byte[] Data = null, String MediaType = null, Nullable<ProviderVerdict> Error = null, String Detail = null, Boolean Final = false, MediaUsage Usage = null)
-    Data : Byte[] { get; init; }
-    Deconstruct(Byte[]& Data, String& MediaType, Nullable`1& Error, String& Detail, Boolean& Final, MediaUsage& Usage) : Void
-    Detail : String { get; init; }
-    Equals(MediaChunk other) : Boolean
-    Equals(Object obj) : Boolean
-    Error : Nullable<ProviderVerdict> { get; init; }
-    Final : Boolean { get; init; }
-    GetHashCode() : Int32
-    MediaType : String { get; init; }
-    ToString() : String
-    Usage : MediaUsage { get; init; }
-    static Completed(MediaUsage usage = null) : MediaChunk
-    static Content(Byte[] data, String mediaType = null) : MediaChunk
-    static Failure(ProviderVerdict verdict, String detail = null) : MediaChunk
-sealed class Lyntai.Inference.MediaInput
-    .ctor(String MediaType, Byte[] Data = null, String Uri = null, String Role = null)
-    Data : Byte[] { get; init; }
-    Deconstruct(String& MediaType, Byte[]& Data, String& Uri, String& Role) : Void
-    Equals(MediaInput other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    MediaType : String { get; init; }
-    Role : String { get; init; }
-    ToString() : String
-    Uri : String { get; init; }
-    static FirstFrame(Byte[] data, String mediaType) : MediaInput
-    static FirstFrame(Uri uri, String mediaType) : MediaInput
-    static From(String role, Byte[] data, String mediaType) : MediaInput
-    static From(String role, Uri uri, String mediaType) : MediaInput
-    static Init(Byte[] data, String mediaType) : MediaInput
-    static Init(Uri uri, String mediaType) : MediaInput
-    static Reference(Byte[] data, String mediaType) : MediaInput
-    static Reference(Uri uri, String mediaType) : MediaInput
-    static Voice(Byte[] data, String mediaType) : MediaInput
-    static Voice(Uri uri, String mediaType) : MediaInput
-static class Lyntai.Inference.MediaInputRoles
-    FirstFrame : String const
-    Init : String const
-    Reference : String const
-    Voice : String const
-sealed class Lyntai.Inference.MediaLora
-    .ctor(String Name, Double Weight = 1)
-    Deconstruct(String& Name, Double& Weight) : Void
-    Equals(MediaLora other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Name : String { get; init; }
-    ToString() : String
-    Weight : Double { get; init; }
-static class Lyntai.Inference.MediaParameters
-    CfgScale : String const
-    Checkpoint : String const
-    Loras : String const
-    NegativePrompt : String const
-    Sampler : String const
-    Scheduler : String const
-    Seed : String const
-    Steps : String const
-    static All : IReadOnlyList<String> { get; }
-    static Needed(MediaRequest request) : IReadOnlyList<String>
-sealed class Lyntai.Inference.MediaRequest
-    .ctor()
-    CfgScale : Nullable<Double> { get; init; }
-    Checkpoint : String { get; init; }
-    Consumer : String { get; init; }
-    Equals(MediaRequest other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Inputs : IReadOnlyList<MediaInput> { get; init; }
-    Kind : String { get; init; } required
-    Loras : IReadOnlyList<MediaLora> { get; init; }
-    Model : String { get; init; }
-    NegativePrompt : String { get; init; }
-    Option(String name) : String
-    Options : IReadOnlyDictionary<String,String> { get; init; }
-    Prompt : String { get; init; }
-    Sampler : String { get; init; }
-    Scheduler : String { get; init; }
-    Seed : Nullable<Int64> { get; init; }
-    Steps : Nullable<Int32> { get; init; }
-    TimeoutSeconds : Nullable<Int32> { get; init; }
-    ToString() : String
-sealed class Lyntai.Inference.MediaResponse
-    .ctor(ProviderVerdict Verdict, IReadOnlyList<MediaArtifact> Artifacts, MediaUsage Usage = null, String Detail = null)
-    Artifacts : IReadOnlyList<MediaArtifact> { get; init; }
-    Deconstruct(ProviderVerdict& Verdict, IReadOnlyList`1& Artifacts, MediaUsage& Usage, String& Detail) : Void
-    Detail : String { get; init; }
-    Equals(MediaResponse other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    IsOk : Boolean { get; }
-    ProviderId : String { get; init; }
-    ToString() : String
-    Usage : MediaUsage { get; init; }
-    Verdict : ProviderVerdict { get; init; }
-    static Failure(ProviderVerdict verdict, String detail = null) : MediaResponse
-    static Success(IReadOnlyList<MediaArtifact> artifacts, MediaUsage usage = null, String detail = null) : MediaResponse
-sealed class Lyntai.Inference.MediaRouter
-    .ctor(IEnumerable<IModelProvider> providers, MediaRoutingPolicy policy = null, DeadHostTracker deadHosts = null, Func<IModelProvider,Nullable<ProviderKey>> configuration = null, IProviderAdmission admission = null)
-    GenerateAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaResponse>
-    StreamAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : IAsyncEnumerable<MediaChunk>
-    SubmitAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaSubmission>
-sealed class Lyntai.Inference.MediaRouterFactory
-    .ctor(IProviderPool<IModelProvider> pool, DeadHostTracker deadHosts, MediaRoutingPolicy policy = null, IRateLimiter rateLimiter = null, IUsageTracker usage = null, LyntaiOptions options = null, ILoggerFactory loggers = null, IProviderAdmission admission = null)
-    For(IReadOnlyList<IModelProvider> providers) : IMediaRouter
-    For(IReadOnlyList<ProviderRegistration<IModelProvider>> providers) : IMediaRouter
-sealed class Lyntai.Inference.MediaRoutingPolicy
-    .ctor()
-    ActionFor(ProviderVerdict verdict) : FallbackAction
-    ExemptSoleCandidate : Boolean { get; set; }
-    On(ProviderVerdict verdict, FallbackAction action) : MediaRoutingPolicy
-sealed class Lyntai.Inference.MediaSubmission
-    .ctor(String ProviderId, QueuedOperation Operation)
-    Deconstruct(String& ProviderId, QueuedOperation& Operation) : Void
-    Equals(MediaSubmission other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Operation : QueuedOperation { get; init; }
-    ProviderId : String { get; init; }
-    ToString() : String
-    static Failure(ProviderVerdict verdict, String detail) : MediaSubmission
-sealed class Lyntai.Inference.MediaUsage
-    .ctor(Nullable<Int32> Count = null, Nullable<Double> Seconds = null, Nullable<Double> CostUsd = null)
-    CostUsd : Nullable<Double> { get; init; }
-    Count : Nullable<Int32> { get; init; }
-    Deconstruct(Nullable`1& Count, Nullable`1& Seconds, Nullable`1& CostUsd) : Void
-    Equals(MediaUsage other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    Seconds : Nullable<Double> { get; init; }
-    ToProviderUsage() : ProviderUsage
-    ToString() : String
 sealed class Lyntai.Inference.ProviderAdmission
     .ctor(ProviderAdmissionOptions options = null)
     EnterAsync(ProviderKey key, CancellationToken ct = default) : ValueTask<IDisposable>
@@ -2479,15 +2191,12 @@ sealed class Lyntai.Inference.ProviderCapabilities
     Limits : IReadOnlyDictionary<String,String> { get; init; }
     Models : IReadOnlyList<String> { get; init; }
     Operations : IReadOnlyList<ProviderOperation> { get; init; }
-    Parameters : IReadOnlyList<String> { get; init; }
     Produces : IReadOnlyList<String> { get; init; }
-    Supports(String produces, ProviderOperation operation, String accepts = null, String model = null, Boolean hasInputs = false) : Boolean
-    SupportsInputs : Boolean { get; init; }
+    Supports(String produces, ProviderOperation operation, String accepts = null, String model = null) : Boolean
     SupportsStreamingToolCalls : Boolean { get; init; }
     SupportsStructuredOutput : Boolean { get; init; }
     SupportsToolCalls : Boolean { get; init; }
     ToString() : String
-    Unhonourable(MediaRequest request) : IReadOnlyList<String>
 static class Lyntai.Inference.ProviderConsumers
     Agent : String const
     Chat : String const
@@ -2523,7 +2232,6 @@ sealed class Lyntai.Inference.ProviderKeyBuilder
 static class Lyntai.Inference.ProviderKinds
     Audio : String const
     Image : String const
-    Model3d : String const
     Score : String const
     Text : String const
     Vector : String const
@@ -2541,7 +2249,6 @@ sealed class Lyntai.Inference.ProviderLoginRequest
     ToString() : String
 enum Lyntai.Inference.ProviderOperation
     Complete : ProviderOperation const
-    Queued : ProviderOperation const
     Stream : ProviderOperation const
     value__ : Int32
 sealed class Lyntai.Inference.ProviderPoolOptions
@@ -2635,34 +2342,6 @@ static class Lyntai.Inference.ProviderVerdictExtensions
     static IsBlameless(ProviderVerdict verdict) : Boolean
     static IsOk(ProviderVerdict verdict) : Boolean
     static IsTransient(ProviderVerdict verdict) : Boolean
-sealed class Lyntai.Inference.QueuedOperation
-    .ctor(String Id, QueuedOperationStatus Status, Nullable<Double> Progress = null, String Detail = null)
-    Deconstruct(String& Id, QueuedOperationStatus& Status, Nullable`1& Progress, String& Detail) : Void
-    Detail : String { get; init; }
-    Equals(Object obj) : Boolean
-    Equals(QueuedOperation other) : Boolean
-    GetHashCode() : Int32
-    Id : String { get; init; }
-    Inconclusive : Boolean { get; init; }
-    IsTerminal : Boolean { get; }
-    Progress : Nullable<Double> { get; init; }
-    Status : QueuedOperationStatus { get; init; }
-    ToString() : String
-    Verdict : Nullable<ProviderVerdict> { get; init; }
-    static Failure(String detail, Nullable<ProviderVerdict> verdict = null) : QueuedOperation
-    static FromThrownSubmit(Exception error, Boolean sent = true, String detail = null) : QueuedOperation
-enum Lyntai.Inference.QueuedOperationStatus
-    Cancelled : QueuedOperationStatus const
-    Failed : QueuedOperationStatus const
-    Queued : QueuedOperationStatus const
-    Running : QueuedOperationStatus const
-    Succeeded : QueuedOperationStatus const
-    value__ : Int32
-sealed class Lyntai.Inference.RateLimitedMediaRouter
-    .ctor(IMediaRouter inner, IRateLimiter limiter, ILogger<RateLimitedMediaRouter> logger = null)
-    GenerateAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaResponse>
-    StreamAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : IAsyncEnumerable<MediaChunk>
-    SubmitAsync(IReadOnlyList<ProviderCandidate> candidates, MediaRequest request, CancellationToken ct = default) : Task<MediaSubmission>
 interface Lyntai.Inference.RateLimiting.IRateLimiter
     AcquireAsync(String consumer, CancellationToken ct = default) : Task<Boolean>
 sealed class Lyntai.Inference.RateLimiting.RateLimitedTextClient
@@ -3109,7 +2788,6 @@ sealed class Lyntai.Jobs.KeyValueJobScheduleStore
     SetAsync(JobSchedule schedule, CancellationToken ct = default) : Task
 sealed class Lyntai.LyntaiBuilder
     AddAgentAccountPool(Action<AgentPoolOptions> configure) : LyntaiBuilder
-    AddAgentBrief(Action<AgentBriefOptions> configure = null) : LyntaiBuilder
     AddAgentProvider(AgentProviderDescriptor descriptor, Func<IServiceProvider,IAgentProvider> factory) : LyntaiBuilder
     AddAgentProvider(Func<IServiceProvider,IAgentProvider> factory) : LyntaiBuilder
     AddAgentRetry(Action<AgentRetryOptions> configure = null) : LyntaiBuilder
@@ -3152,6 +2830,7 @@ sealed class Lyntai.LyntaiBuilder
     Configure(Action<LyntaiOptions> configure) : LyntaiBuilder
     ConfigureMemoryEviction(Action<MemoryEvictionPolicy> configure) : LyntaiBuilder
     ConfigureRouting(Action<RoutingPolicy> configure) : LyntaiBuilder
+    ConfigureSessionContext(Action<SessionContextOptions> configure) : LyntaiBuilder
     Options : LyntaiOptions { get; }
     RateLimitDecoratorOrder : Int32 const
     Services : IServiceCollection { get; }
@@ -3189,11 +2868,6 @@ sealed class Lyntai.LyntaiOptions
     ToolLoopMaxCallsPerTurn : Int32 { get; set; }
     ToolLoopMaxIterations : Int32 { get; set; }
     ToolProtocolPreamble : String { get; set; }
-sealed class Lyntai.MediaOptions
-    .ctor()
-    DefaultCandidates : List<ProviderCandidate> { get; }
-    ProbeDeadline : TimeSpan { get; set; }
-    RateLimit : RateLimitOptions { get; }
 interface Lyntai.Memory.Annotation.IMemoryAnnotationPolicy
     AnnotateAsync(MemoryAnnotationRequest request, CancellationToken ct = default) : Task<MemoryAnnotation>
 sealed class Lyntai.Memory.Annotation.LlmAnnotationOptions
@@ -3238,8 +2912,10 @@ sealed class Lyntai.Memory.CompositeMemoryEngine
     ExpandAsync(MemoryRef reference, Int32 hops = 1, Nullable<Int32> charBudget = null, MemoryDetail detail = MemoryDetail.Headline, CancellationToken ct = default) : Task<MemoryRecall>
     ExpandAsync(MemoryRef reference, Int32 hops, Nullable<Int32> charBudget, MemoryDetail detail, MemoryValidityReading validity, CancellationToken ct = default) : Task<MemoryRecall>
     ExportAsync(String taskKey, String scope, TextWriter destination, CancellationToken ct = default) : Task<MemoryExportResult>
+    FindAsync(String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<MemoryItem>
     FindUpdatesAsync(MemoryWrite write, Int32 limit = 10, CancellationToken ct = default) : Task<IReadOnlyList<MemoryUpdateCandidate>>
     ForgetAsync(String taskKey, String scope = null, CancellationToken ct = default) : Task
+    HoldsOccurrences : Boolean { get; }
     HoldsReceipts : Boolean { get; }
     HoldsSupersession : Boolean { get; }
     HoldsValidity : Boolean { get; }
@@ -3288,8 +2964,10 @@ sealed class Lyntai.Memory.Engines.GraphMemoryEngine
     ExpandAsync(MemoryRef reference, Int32 hops = 1, Nullable<Int32> charBudget = null, MemoryDetail detail = MemoryDetail.Headline, CancellationToken ct = default) : Task<MemoryRecall>
     ExpandAsync(MemoryRef reference, Int32 hops, Nullable<Int32> charBudget, MemoryDetail detail, MemoryValidityReading validity, CancellationToken ct = default) : Task<MemoryRecall>
     ExportAsync(String taskKey, String scope, TextWriter destination, CancellationToken ct = default) : Task<MemoryExportResult>
+    FindAsync(String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<MemoryItem>
     FindUpdatesAsync(MemoryWrite write, Int32 limit = 10, CancellationToken ct = default) : Task<IReadOnlyList<MemoryUpdateCandidate>>
     ForgetAsync(String taskKey, String scope = null, CancellationToken ct = default) : Task
+    HoldsOccurrences : Boolean { get; }
     HoldsReceipts : Boolean { get; }
     HoldsSupersession : Boolean { get; }
     HoldsValidity : Boolean { get; }
@@ -3532,7 +3210,6 @@ sealed class Lyntai.Memory.GraphNeighbour
     From : Int64 { get; init; }
     GetHashCode() : Int32
     Kind : String { get; init; }
-    KindDegree : Int32 { get; init; }
     Node : GraphNode { get; init; }
     ToString() : String
 sealed class Lyntai.Memory.GraphNeighbourRequest
@@ -3569,6 +3246,7 @@ sealed class Lyntai.Memory.GraphNode
     Id : Int64 { get; init; }
     Matched : Nullable<Boolean> { get; init; }
     Metadata : IReadOnlyDictionary<String,String> { get; init; }
+    Occurrence : String { get; init; }
     OrdinalAge : Double { get; init; }
     ProvenanceRetrievability : Int64 { get; init; }
     ProvenanceSalience : Int64 { get; init; }
@@ -3609,6 +3287,7 @@ sealed class Lyntai.Memory.GraphNodeImport
     Grade : MemoryGrade { get; init; }
     Headline : String { get; init; }
     Metadata : IReadOnlyDictionary<String,String> { get; init; }
+    Occurrence : String { get; init; }
     OrdinalAge : Double { get; init; }
     ProvenanceRetrievability : Int64 { get; init; }
     ProvenanceSalience : Int64 { get; init; }
@@ -3648,6 +3327,7 @@ sealed class Lyntai.Memory.GraphNodeWrite
     InitialStability : Double { get; init; }
     KeepStoredMetadata : Boolean { get; init; }
     Metadata : IReadOnlyDictionary<String,String> { get; init; }
+    Occurrence : String { get; init; }
     ProvenanceRetrievability : Int64 { get; init; }
     ProvenanceSalience : Int64 { get; init; }
     Recheck : String { get; init; }
@@ -3859,6 +3539,11 @@ interface Lyntai.Memory.IMemoryView
     TaskKey : String { get; }
 interface Lyntai.Memory.IMemoryViewCheck
     PermitsAsync(MemoryRef reference, CancellationToken ct = default) : Task<Boolean>
+interface Lyntai.Memory.IOccurrenceMemory
+    FindAsync(String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<MemoryItem>
+    HoldsOccurrences : Boolean { get; }
+interface Lyntai.Memory.IOccurrenceMemoryGraphStore
+    FindAsync(String engine, String taskKey, String scope, String content, String occurrence, CancellationToken ct = default) : Task<GraphNode>
 interface Lyntai.Memory.IPortableMemory
     ExportAsync(String taskKey, String scope, TextWriter destination, CancellationToken ct = default) : Task<MemoryExportResult>
     ImportAsync(String taskKey, String scope, TextReader source, CancellationToken ct = default) : Task<MemoryImportResult>
@@ -3974,15 +3659,6 @@ interface Lyntai.Memory.Linking.IMemoryLinkingReader
     NearestAsync(Int64 id, Int32 k, CancellationToken ct) : Task<IReadOnlyList<VectorMatch>>
     NeighboursAsync(GraphNeighbourRequest request, CancellationToken ct) : Task<IReadOnlyList<GraphNeighbour>>
     PrecedingAsync(GraphPrecedingRequest request, CancellationToken ct) : Task<GraphNode>
-sealed class Lyntai.Memory.Linking.MemoryHubLimit
-    Equals(MemoryHubLimit other) : Boolean
-    Equals(Object obj) : Boolean
-    GetHashCode() : Int32
-    MaxIncomingEdges : Nullable<Int32> { get; }
-    MutualK : Nullable<Int32> { get; }
-    ToString() : String
-    static MaxIncoming(Int32 edges) : MemoryHubLimit
-    static MutualNearest(Int32 k) : MemoryHubLimit
 struct Lyntai.Memory.Linking.MemoryLink
     .ctor(Int64 To, String Kind, Boolean Symmetric = false)
     Connects : Boolean { get; init; }
@@ -4026,7 +3702,6 @@ sealed class Lyntai.Memory.Linking.SimilarityLinkingOptions
     Equals(Object obj) : Boolean
     Equals(SimilarityLinkingOptions other) : Boolean
     GetHashCode() : Int32
-    HubLimit : MemoryHubLimit { get; init; }
     MaxLinks : Nullable<Int32> { get; init; }
     MinSimilarity : Double { get; init; }
     ToString() : String
@@ -4192,6 +3867,7 @@ struct Lyntai.Memory.MemoryConfirmResult
     ToString() : String
 static class Lyntai.Memory.MemoryContentKey
     static Of(String content) : String
+    static Of(String content, String occurrence) : String
 struct Lyntai.Memory.MemoryDecayState
     .ctor(Double Age, Int32 RecallCount, Double Stability, Double Strength = 0, Double StrengthAge = 0, MemorySignals Signals = default, Double Difficulty = 5)
     Age : Double { get; init; }
@@ -4290,6 +3966,7 @@ sealed class Lyntai.Memory.MemoryExpansion
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
     Hops : Int32 { get; init; }
+    IncludedKinds : IReadOnlyCollection<String> { get; init; }
     Lens : String { get; init; }
     Reference : MemoryRef { get; init; }
     TaskKey : String { get; init; }
@@ -4365,6 +4042,7 @@ sealed class Lyntai.Memory.MemoryItem
     Grade : MemoryGrade { get; init; }
     Headline : String { get; init; }
     Metadata : IReadOnlyDictionary<String,String> { get; init; }
+    Occurrence : String { get; init; }
     Reach : MemoryReach { get; init; }
     Recheck : String { get; init; }
     Reference : MemoryRef { get; init; }
@@ -4418,6 +4096,7 @@ static class Lyntai.Memory.MemoryLenses
     Wander : String const
 static class Lyntai.Memory.MemoryLimits
     DefaultSpanChars : Int32 const
+    MaxOccurrenceChars : Int32 const
     MaxOperationKeyChars : Int32 const
     MaxRecheckChars : Int32 const
 enum Lyntai.Memory.MemoryOperationKind
@@ -4776,7 +4455,6 @@ sealed class Lyntai.Memory.MemoryWalkOptions
     Equals(Object obj) : Boolean
     GetHashCode() : Int32
     Hops : Int32 { get; init; }
-    KindShares : IReadOnlyDictionary<String,Double> { get; init; }
     Lens : String { get; init; }
     MaxItems : Nullable<Int32> { get; init; }
     SeedSelector : Func<MemoryWalkStep,IEnumerable<MemoryItem>> { get; init; }
@@ -4830,6 +4508,7 @@ sealed class Lyntai.Memory.MemoryWrite
     KeepStoredMetadata : Boolean { get; init; }
     Links : IReadOnlyList<MemoryDeclaredLink> { get; init; }
     Metadata : IReadOnlyDictionary<String,String> { get; init; }
+    Occurrence : String { get; init; }
     OperationKey : String { get; init; }
     Recheck : String { get; init; }
     Scope : String { get; init; }
@@ -5120,7 +4799,6 @@ struct Lyntai.Memory.Traversal.MemoryTraversalEdge
     Kind : String { get; init; }
     RawWeight : Double { get; init; }
     To : Int64 { get; init; }
-    ToKindDegree : Int32 { get; init; }
     ToString() : String
 sealed class Lyntai.Memory.VectorEntry
     .ctor(String Id, Single[] Vector, String Payload)
@@ -5215,7 +4893,7 @@ static class Lyntai.MemoryEngineBuilderExtensions
     static AddMemoryChangeApprover(LyntaiBuilder builder, Func<IServiceProvider,IMemoryChangeApprover> factory) : LyntaiBuilder
     static AddMemoryChangeApprover<T>(LyntaiBuilder builder) : LyntaiBuilder
     static AddMemoryEngine(LyntaiBuilder builder, String name, Action<MemoryEngineBuilder> configure = null) : LyntaiBuilder
-    static AddMemoryTools(LyntaiBuilder builder, String name, String taskKey, String scope = null, String prefix = null, String recallLens = null, String expandLens = null, Boolean lookupTool = false) : LyntaiBuilder
+    static AddMemoryTools(LyntaiBuilder builder, String name, String taskKey, String scope = null, String prefix = null, String recallLens = null, String expandLens = null, Boolean lookupTool = false, IReadOnlyList<String> showMetadata = null) : LyntaiBuilder
     static AddMemoryWriteTools(LyntaiBuilder builder, String name, String taskKey, String scope, String prefix = null, MemoryWriteToolOptions options = null) : LyntaiBuilder
     static UseMemoryComposer(LyntaiBuilder builder, String name, String lens = null) : LyntaiBuilder
 static class Lyntai.MemoryLinkingBuilderExtensions
@@ -5235,6 +4913,7 @@ interface Lyntai.Processes.IProcessRunner
     CommandExists(String command) : Boolean
     ExchangeLinesAsync(String command, IReadOnlyList<String> args, IAsyncEnumerable<String> stdinLines, InactivityPause pause, Nullable<TimeSpan> inactivityTimeout = null, Nullable<TimeSpan> maxDuration = null, String workingDirectory = null, IReadOnlyDictionary<String,String> environment = null, CancellationToken ct = default) : IAsyncEnumerable<String>
     ExchangeLinesAsync(String command, IReadOnlyList<String> args, IAsyncEnumerable<String> stdinLines, Nullable<TimeSpan> inactivityTimeout = null, Nullable<TimeSpan> maxDuration = null, String workingDirectory = null, IReadOnlyDictionary<String,String> environment = null, CancellationToken ct = default) : IAsyncEnumerable<String>
+    ResolveWorkingDirectory(String requested) : String
     RunAsync(String command, IReadOnlyList<String> args, String stdin = null, Nullable<TimeSpan> inactivityTimeout = null, Nullable<TimeSpan> maxDuration = null, String workingDirectory = null, IReadOnlyDictionary<String,String> environment = null, CancellationToken ct = default) : Task<ProcessResult>
     StreamBytesAsync(String command, IReadOnlyList<String> args, String stdin = null, Nullable<TimeSpan> inactivityTimeout = null, Nullable<TimeSpan> maxDuration = null, String workingDirectory = null, IReadOnlyDictionary<String,String> environment = null, CancellationToken ct = default) : IAsyncEnumerable<Byte[]>
     StreamLinesAsync(String command, IReadOnlyList<String> args, String stdin = null, Nullable<TimeSpan> inactivityTimeout = null, Nullable<TimeSpan> maxDuration = null, String workingDirectory = null, IReadOnlyDictionary<String,String> environment = null, CancellationToken ct = default) : IAsyncEnumerable<String>
@@ -5634,7 +5313,6 @@ sealed class Lyntai.Storage.MemoryEdgeRow
     EdgeAge : Double { get; set; }
     EdgeFrom : Int64 { get; set; }
     EdgeKind : String { get; set; }
-    EdgeKindDegree : Int64 { get; set; }
     EdgeOrdinalAge : Double { get; set; }
     EdgeStrengthenedAt : Nullable<DateTimeOffset> { get; set; }
     EdgeVolumeAge : Double { get; set; }
@@ -5652,12 +5330,9 @@ sealed class Lyntai.Storage.MemoryEntry
     TaskKey : String { get; init; }
     ToString() : String
 static class Lyntai.Storage.MemoryEviction
-    static ApplyAsync(MemoryEvictionPolicy policy, DateTimeOffset now, Func<CancellationToken,Task<IReadOnlyList<Row>>> fetchScoped, Func<IReadOnlyList<Int64>,CancellationToken,Task> deleteByIds, CancellationToken ct = default) : Task
-    static ApplyAsync(MemoryEvictionPolicy policy, DateTimeOffset now, Func<CancellationToken,Task<IReadOnlyList<Row>>> fetchScoped, Func<IReadOnlyList<Int64>,CancellationToken,Task> deleteByIds, Nullable<Int64> writtenId, CancellationToken ct = default) : Task
-    static CapEvictSql(MemoryEvictionMode mode) : String
-    static CapEvictSql(MemoryEvictionMode mode, Boolean excludeWritten) : String
-    static Survivors(MemoryEvictionPolicy policy, IEnumerable<Row> rows, DateTimeOffset now) : HashSet<Int64>
-    static Survivors(MemoryEvictionPolicy policy, IEnumerable<Row> rows, DateTimeOffset now, Nullable<Int64> writtenId) : HashSet<Int64>
+    static ApplyAsync(MemoryEvictionPolicy policy, DateTimeOffset now, Func<CancellationToken,Task<IReadOnlyList<Row>>> fetchScoped, Func<IReadOnlyList<Int64>,CancellationToken,Task> deleteByIds, CancellationToken ct = default, Nullable<Int64> writtenId = null) : Task
+    static CapEvictSql(MemoryEvictionMode mode, Boolean excludeWritten = false) : String
+    static Survivors(MemoryEvictionPolicy policy, IEnumerable<Row> rows, DateTimeOffset now, Nullable<Int64> writtenId = null) : HashSet<Int64>
 struct Lyntai.Storage.MemoryEviction+Row
     .ctor(Int64 Id, DateTimeOffset CreatedAt, DateTimeOffset LastAccessedAt, Nullable<DateTimeOffset> ExpiresAt, Int32 Length)
     CreatedAt : DateTimeOffset { get; init; }
@@ -5714,6 +5389,7 @@ static class Lyntai.Storage.MemoryGraphSql
     InsertSubject : String const
     MinimumStability : String const
     NodeById : String const
+    NodeByIdentity : String const
     NodeColumns : String const
     NodeIdByIdentity : String const
     Reviews : String const
@@ -5757,6 +5433,7 @@ sealed class Lyntai.Storage.MemoryNodeRow
     Id : Int64 { get; set; }
     Matched : Nullable<Boolean> { get; set; }
     Metadata : String { get; set; }
+    Occurrence : String { get; set; }
     OrdinalAge : Double { get; set; }
     ProvenanceRetrievability : Int64 { get; set; }
     ProvenanceSalience : Int64 { get; set; }

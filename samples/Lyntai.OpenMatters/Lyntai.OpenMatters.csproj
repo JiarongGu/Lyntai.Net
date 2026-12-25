@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- samples/ is outside src/, so src/Directory.Build.props does not apply — set the shared bits here. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CodePage>65001</CodePage>
+    <IsPackable>false</IsPackable>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- the recipe needs Core alone; Storage.Basic is the demo's store of readable files -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lyntai.Core\Lyntai.Core.csproj" />
+    <ProjectReference Include="..\..\src\Lyntai.Storage.Basic\Lyntai.Storage.Basic.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

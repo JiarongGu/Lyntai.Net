@@ -127,7 +127,7 @@ internal sealed class HttpVectorTransport(
             // a server's answer, so a mismatch is a malformed reply rather than the caller error the pooling refuses
             if (pieces.Any(v => v.Length != pieces[0].Length))
                 return VectorResponse.Failure(ProviderVerdict.Failed,
-                    $"{id}: the pieces of input {i} came back in different dimensions");
+                    $"{id}: the pieces of input {i} came back in different dimensions") with { Usage = response.Usage };
             vectors[i] = VectorMath.WeightedMeanDirection(
                 pieces, [.. plan.Pieces.Skip(first).Take(end - first).Select(p => (double)p.Length)]);
         }
@@ -156,14 +156,20 @@ internal sealed class HttpVectorTransport(
         for (var i = 0; i < texts.Count; i += batchSize)
         {
             var slice = texts.Skip(i).Take(batchSize).ToList();
-            var batch = await EmbedBatchAsync(slice, http, timeout, ct).ConfigureAwait(false);
-            if (!batch.IsOk) return batch;
+            VectorResponse batch;
+            try
+            {
+                batch = await EmbedBatchAsync(slice, http, timeout, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                UsageOnThrow.State(ex, usage); // a cancelled batch does not unspend the ones before it
+                throw;
+            }
+            usage = UsageMath.Sum(usage, batch.Usage);
+            // the batches before a failed one were billed, so the failure carries their spend
+            if (!batch.IsOk) return batch with { Usage = usage };
             result.AddRange(batch.Vectors);
-            if (batch.Usage is { } u)
-                usage = new ProviderUsage(
-                    (usage?.InputTokens ?? 0) + u.InputTokens,
-                    (usage?.OutputTokens ?? 0) + u.OutputTokens,
-                    usage?.CostUsd is { } c ? c + (u.CostUsd ?? 0) : u.CostUsd);
         }
         return VectorResponse.Success(result, usage: usage);
     }
@@ -176,35 +182,15 @@ internal sealed class HttpVectorTransport(
         if (reply.Body is not { } body) return VectorResponse.Failure(reply.Verdict, reply.Detail);
 
         var vectors = TryExtractVectors(body);
+        var usage = HttpBody.PromptUsage(body);   // an answer this cannot use was billed all the same
         if (vectors is null)
-            return VectorResponse.Failure(ProviderVerdict.Failed, $"{id}: malformed or empty embeddings response");
+            return VectorResponse.Failure(ProviderVerdict.Failed, $"{id}: malformed or empty embeddings response")
+                with { Usage = usage };
         if (vectors.Count != batch.Count)
             return VectorResponse.Failure(
-                ProviderVerdict.Failed, $"{id}: expected {batch.Count} embeddings, got {vectors.Count}");
+                ProviderVerdict.Failed, $"{id}: expected {batch.Count} embeddings, got {vectors.Count}") with { Usage = usage };
         _logger.LogDebug("{Id}: embedded {Count} texts ({Dim}-dim)", id, vectors.Count, vectors[0].Length);
-        return VectorResponse.Success(vectors, usage: TryExtractUsage(body));
-    }
-
-    /// <summary>What the wire said this batch spent — OpenAI's <c>usage.prompt_tokens</c>, or Ollama's
-    /// <c>prompt_eval_count</c> on <c>/api/embed</c>. Null where the endpoint reported nothing, which is a
-    /// fact worth preserving rather than a zero (D162).</summary>
-    private static ProviderUsage? TryExtractUsage(string body)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return null;
-            if (root.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object)
-                return new ProviderUsage(WireJson.Long(u, "prompt_tokens"));
-            if (root.TryGetProperty("prompt_eval_count", out _))
-                return new ProviderUsage(WireJson.Long(root, "prompt_eval_count"));
-            return null;
-        }
-        catch (Exception ex) when (WireJson.IsShapeFault(ex))
-        {
-            return null;
-        }
+        return VectorResponse.Success(vectors, usage: usage);
     }
 
     private HttpRequestMessage BuildRequest(IReadOnlyList<string> texts)

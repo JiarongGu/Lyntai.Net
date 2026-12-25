@@ -9,43 +9,27 @@ namespace Lyntai.Providers.ClaudeCli;
 /// — agent-session events) can't drift on how a usage number or a text-block array is read.</summary>
 internal static class StreamJsonFields
 {
-    /// <summary>Every usage field a terminal <c>result</c> line can carry. Each reader PROJECTS what its
-    /// event type holds (the provider's <c>TextUsage</c> has cost but no cache-create; the agent session's
-    /// <c>UsageFinal</c> has cache-create but deliberately no cost) — the wire-format knowledge lives here
-    /// once so the two can't drift on field names.</summary>
-    public readonly record struct WireUsage(long Input, long Output, long CacheRead, long CacheCreate, double? CostUsd);
+    /// <summary>Read the <c>usage</c> object of a terminal <c>result</c> line, or of an assistant line's
+    /// <c>message</c>, and the <c>total_cost_usd</c> beside it (a result line's alone); null when there is no usage
+    /// object.</summary>
+    /// <param name="parent">The object holding <c>usage</c>.</param>
+    public static WireUsage? ReadUsage(JsonElement parent) =>
+        WireJson.Object(parent, "usage") is { } usage
+            ? new WireUsage(
+                WireJson.Int64(usage, "input_tokens"),
+                WireJson.Int64(usage, "output_tokens"),
+                WireJson.Int64(usage, "cache_read_input_tokens"),
+                WireJson.Int64(usage, "cache_creation_input_tokens"),
+                WireJson.Finite(parent, "total_cost_usd"))
+            : null;
 
-    /// <summary>Read the <c>usage</c> object (+ root <c>total_cost_usd</c>) off a terminal result line;
-    /// null when no usage object is present.</summary>
-    public static WireUsage? ReadUsage(JsonElement root)
-    {
-        if (WireJson.Object(root, "usage") is not { } u) return null;
-        var cost = WireJson.Finite(root, "total_cost_usd");
-        return new WireUsage(
-            WireJson.Long(u, "input_tokens"),
-            WireJson.Long(u, "output_tokens"),
-            WireJson.Long(u, "cache_read_input_tokens"),
-            WireJson.Long(u, "cache_creation_input_tokens"),
-            cost);
-    }
-
-    /// <summary>The four counts of a <c>usage</c> object with an ABSENT field kept null, for the reading whose
-    /// whole point is that a count the wire never sent is unknown. <see cref="WireUsage"/> reads the same
-    /// fields as 0.</summary>
-    public readonly record struct WireUsageCounts(long? Input, long? Output, long? CacheRead, long? CacheCreate);
-
-    /// <summary>Read the <c>usage</c> object's counts as the wire gave them; null when there is no usage
-    /// object or it carries none of the four.</summary>
-    public static WireUsageCounts? ReadUsageCounts(JsonElement root)
-    {
-        if (WireJson.Object(root, "usage") is not { } u) return null;
-        var counts = new WireUsageCounts(
-            WireJson.Int64(u, "input_tokens"),
-            WireJson.Int64(u, "output_tokens"),
-            WireJson.Int64(u, "cache_read_input_tokens"),
-            WireJson.Int64(u, "cache_creation_input_tokens"));
-        return counts is { Input: null, Output: null, CacheRead: null, CacheCreate: null } ? null : counts;
-    }
+    /// <summary>The <c>total_cost_usd</c> of a <c>result</c> line, to the digit the CLI wrote; null when it states none that can be
+    /// read. It is stated beside the usage and not inside it, so it is read whether or not there is any.</summary>
+    /// <param name="result">The <c>result</c> line.</param>
+    public static decimal? ReadCost(JsonElement result) =>
+        result.TryGetProperty("total_cost_usd", out var cost) && cost.ValueKind == JsonValueKind.Number && cost.TryGetDecimal(out var amount) && amount >= 0
+            ? amount
+            : null;
 
     /// <summary>Whether a terminal <c>result</c> line reports a failed turn: <c>is_error: true</c>, or a <c>subtype</c>
     /// beginning with <c>error</c> (<c>error_max_turns</c>, <c>error_during_execution</c>) whatever <c>is_error</c>

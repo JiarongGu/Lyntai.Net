@@ -19,6 +19,8 @@ public class ProviderVerdictClassifierTests
     // remedy is another account or provider, never a retry, so the host is benched
     [InlineData("Internal error: Your workspace is out of credits. Ask your workspace owner to refill in order to continue.", ProviderVerdict.RateLimited)]
     [InlineData("Your workspace is out of credits. Ask your workspace owner to refill in order to continue.", ProviderVerdict.RateLimited)]
+    [InlineData("Internal error: Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)", ProviderVerdict.RateLimited)]
+    [InlineData("the page explains how to use your Claude subscription", ProviderVerdict.Failed)]
     // …whereas a MODEL at capacity is not the account's problem: it stays Failed (advance, counted toward the
     // threshold, no immediate bench), so another model on the same provider is still asked
     [InlineData("Selected model is at capacity. Please try a different model.", ProviderVerdict.Failed)]
@@ -85,7 +87,7 @@ public class ProviderVerdictClassifierTests
         Assert.Equal(ProviderVerdict.AuthFailed, ProviderVerdictClassifier.FromHttpFailure(HttpStatusCode.Forbidden, "denied"));
     }
 
-    // Parity with the generation domain (ProviderVerdictClassifier): an auth failure with nothing to
+    // An auth failure with nothing to
     // authenticate WITH is a configuration gap, not a rejected credential — and the difference is not
     // cosmetic, because AuthFailed BENCHES the host for the cooldown window while NotConfigured advances
     // blamelessly. A backend nobody has configured would otherwise be penalised on every first attempt.

@@ -24,11 +24,4 @@ public class ProviderIdentityTests
         Assert.Equal(typeof(string), declared.PropertyType);
         Assert.NotNull(declared.GetMethod);   // the get_Id slot old IL binds to
     }
-
-    [Fact]
-    public void Every_provider_seam_is_a_provider_identity()
-    {
-        Assert.True(typeof(IProviderIdentity).IsAssignableFrom(typeof(IModelProvider)));
-    }
-
 }

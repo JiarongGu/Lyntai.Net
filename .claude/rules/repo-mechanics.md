@@ -129,8 +129,8 @@ cold-start measurement).
 `dotnet-package-layout.md` states the boundaries; here they resolve to concrete names.
 
 - **Contract in `Lyntai.Core`, implementation in an adapter** (`Lyntai.Storage.Sqlite`,
-  `Lyntai.Providers.Basic`, `Lyntai.Providers.LlamaSharp`, …) that project-references Core only — or one
-  domain package such as `Lyntai.Generation` — and **never adapter→adapter**. "Most consumers want X"
+  `Lyntai.Providers.Basic`, `Lyntai.Providers.LlamaSharp`, …) that project-references Core only, and
+  **never adapter→adapter**. "Most consumers want X"
   makes it a member of the `Lyntai` metapackage, never a Core dependency (**D25**/**D26**/**D27**).
 - **Every `src/*/*.csproj` is packable** (`src/Shared` is linked source, **D186**); `samples/` and `tests/`
   are not. `node devtools/dev.mjs new-package` scaffolds eight of the nine registries `check-packages` gates

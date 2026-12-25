@@ -250,6 +250,47 @@ public class ReciprocalRankFusionPolicyTests : MemoryRankingPolicyContractFacts
         Assert.Equal(0, options.RelativeFloor);
     }
 
+    /// <summary>A signal at weight 0 is not ranked, rather than ranked and multiplied by zero. Allocation is the
+    /// observable: ranking one signal over <c>n</c> candidates takes a value, an order and a rank array, at least
+    /// <c>16n</c> bytes, and each signal left off must save them.</summary>
+    [Theory]
+    [InlineData(nameof(ReciprocalRankFusionOptions.RelevanceWeight))]
+    [InlineData(nameof(ReciprocalRankFusionOptions.RetrievabilityWeight))]
+    [InlineData(nameof(ReciprocalRankFusionOptions.SalienceWeight))]
+    [InlineData(nameof(ReciprocalRankFusionOptions.HopWeight))]
+    [InlineData(nameof(ReciprocalRankFusionOptions.DiagnosticityWeight))]
+    public void A_signal_at_weight_zero_is_not_ranked(string off)
+    {
+        const int n = 100;
+        var candidates = Enumerable.Range(1, n)
+            .Select(i => Candidate(i, relevance: i, retrievability: i, hop: i, signals: Salience(i), degree: i))
+            .ToArray();
+        var allOn = new ReciprocalRankFusionOptions { SalienceWeight = 1, DiagnosticityWeight = 1 };
+        var oneOff = off switch
+        {
+            nameof(ReciprocalRankFusionOptions.RelevanceWeight) => allOn with { RelevanceWeight = 0 },
+            nameof(ReciprocalRankFusionOptions.RetrievabilityWeight) => allOn with { RetrievabilityWeight = 0 },
+            nameof(ReciprocalRankFusionOptions.SalienceWeight) => allOn with { SalienceWeight = 0 },
+            nameof(ReciprocalRankFusionOptions.HopWeight) => allOn with { HopWeight = 0 },
+            _ => allOn with { DiagnosticityWeight = 0 },
+        };
+
+        Assert.True(Allocated(allOn) - Allocated(oneOff) >= 16 * n, $"{off} = 0 still ranked its signal");
+
+        long Allocated(ReciprocalRankFusionOptions options)
+        {
+            var policy = new ReciprocalRankFusionPolicy(options);
+            var least = long.MaxValue;
+            for (var run = 0; run < 5; run++)   // the first run also pays for the JIT and the static delegates
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                policy.Rank(candidates, in Context);
+                least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+            return least;
+        }
+    }
+
     // ---- construction guards ----
 
     [Theory]

@@ -11,7 +11,9 @@ namespace Lyntai.Agents;
 /// <see cref="IToolApprover"/>s approve the call in between, a throw becomes an error observation the model
 /// can recover from, and the call is recorded as an <c>execute_tool</c> span and on
 /// <c>lyntai.tool.invocations</c>. <see cref="ToolLoop"/> and the hosted MCP endpoint both call it, so a guard
-/// or an approver enforced on one is enforced on the other.</summary>
+/// or an approver enforced on one is enforced on the other. In a turn a <see cref="SessionContextLog"/> keeps, the call is
+/// written down before the tool runs and its answer after the guards have seen it; one that cannot be written down does
+/// not run.</summary>
 public static class ToolInvocation
 {
     /// <summary>Gate, run and gate one call of <paramref name="tool"/>, with no approvers.
@@ -86,9 +88,42 @@ public static class ToolInvocation
                     ToolObservations.Error($"tool call refused by approval: {refusal}"), argumentsJson) { Denied = true };
         }
 
-        var answered = tool is null
-            ? new ToolObservation(unknown?.Invoke() ?? ToolObservations.Error($"unknown tool \"{name}\""))
-            : await RunAsync(tool, argumentsJson, logger, ct).ConfigureAwait(false);
+        if (tool is null)
+            return await GuardAnswerAsync(name, argumentsJson,
+                new ToolObservation(unknown?.Invoke() ?? ToolObservations.Error($"unknown tool \"{name}\"")), guards, logger, ct).ConfigureAwait(false);
+
+        var journal = ToolCallScope.Current;
+        RecordedToolCall call;
+        try
+        {
+            call = journal is null ? RecordedToolCall.Unrecorded(name, argumentsJson)
+                : await journal.BeginAsync(name, argumentsJson, callId).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "the call of tool {Tool} could not be written down, so it is not run", name);
+            return new GatedToolResult(false, null, ToolObservations.Error("not run: the call could not be written down first"), argumentsJson);
+        }
+
+        GatedToolResult? result = null;
+        try
+        {
+            var answered = await RunAsync(tool, call, argumentsJson, logger, ct).ConfigureAwait(false);
+            return result = await GuardAnswerAsync(name, argumentsJson, answered, guards, logger, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (journal is not null)
+            {
+                try { await journal.EndAsync(call, result?.Observation).ConfigureAwait(false); }
+                catch (Exception ex) { logger.LogError(ex, "the answer of tool {Tool} could not be written down; the record holds a call nobody knows the end of", name); }
+            }
+        }
+    }
+
+    private static async Task<GatedToolResult> GuardAnswerAsync(
+        string name, string argumentsJson, ToolObservation answered, IGuardRail? guards, ILogger logger, CancellationToken ct)
+    {
         var observation = answered.Text;
         var attachments = answered.Attachments is { Count: > 0 } images ? images : null;
 
@@ -142,16 +177,20 @@ public static class ToolInvocation
         return null;
     }
 
-    private static async Task<ToolObservation> RunAsync(ITool tool, string argumentsJson, ILogger logger, CancellationToken ct)
+    private static async Task<ToolObservation> RunAsync(ITool tool, RecordedToolCall call, string argumentsJson, ILogger logger, CancellationToken ct)
     {
+        ToolCallScope.Current = null;   // what a tool sets going itself is its own, not a step of the turn
         using var activity = LyntaiDiagnostics.StartToolCall(tool.Name);
         var error = false;
         try
         {
             logger.LogDebug("invoking tool {Tool} with {Args}", tool.Name, argumentsJson);
-            var answered = tool is IAttachmentTool attaching
-                ? await attaching.InvokeWithAttachmentsAsync(argumentsJson, ct).ConfigureAwait(false)
-                : new ToolObservation(await tool.InvokeAsync(argumentsJson, ct).ConfigureAwait(false));
+            var answered = tool switch
+            {
+                IRecoverableTool recoverable => await recoverable.InvokeAsync(call, ct).ConfigureAwait(false),
+                IAttachmentTool attaching => await attaching.InvokeWithAttachmentsAsync(argumentsJson, ct).ConfigureAwait(false),
+                _ => new ToolObservation(await tool.InvokeAsync(argumentsJson, ct).ConfigureAwait(false)),
+            };
             return answered is { Text: not null } ? answered : new ToolObservation(ToolObservations.Error("tool returned no result"));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

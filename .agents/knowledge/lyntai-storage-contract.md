@@ -58,6 +58,9 @@ database someone else edited has no shape it expects.
 
 - **Promised**: the interfaces, and that an upgrade within a major migrates existing data forward without
   loss — a storage or migration break is major-only (`docs/DECISIONS.md` D18).
+- **Across the break after 3.5.3**, an application makes a new SQLite database and imports the old one once
+  (`SqliteDatabaseImport.Run`, `docs/guide.md` §Coming from an earlier version, **D430**). The old file is refused where a new one is
+  expected, and never changed.
 - **Not promised**: reading or writing a `lyntai_*` table, or a record file, from outside the library. No
   document grants it, and the column set changes with migrations. **Not confirmed** whether any consumer
   does so; the one confirmed consumer, a first-party desktop application, would say.

@@ -253,7 +253,7 @@ describe('check-api-vocabulary — the shipped registry against the REAL baselin
   it('and actually READ them — a passing scan over zero lines would prove nothing', () => {
     const { files, lines } = scanApiVocabulary(repoRoot, projectConfig);
     assert.ok(files.includes('Lyntai.Core.txt'), `expected the Core baseline among ${files.join(', ')}`);
-    assert.ok(files.length >= 10, `expected every packable assembly's baseline, got ${files.length}`);
+    assert.ok(files.length >= 9, `expected every packable assembly's baseline, got ${files.length}`);
     assert.ok(lines > 1000, `expected the real surface, got ${lines} line(s)`);
   });
 });

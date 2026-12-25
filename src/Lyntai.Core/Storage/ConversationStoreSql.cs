@@ -2,7 +2,7 @@ namespace Lyntai.Storage;
 
 /// <summary>The relational <see cref="IConversationStore"/> statements, shared by both backends because
 /// every one runs unchanged on each (<c>docs/DECISIONS.md</c> D81) — the same shape as
-/// <see cref="JobStoreSql"/>. The Postgres append's bounded retry is a concurrency strategy, not a spelling,
+/// <see cref="JobStoreSql"/>. The Postgres append's advisory lock is a concurrency strategy, not a spelling,
 /// and stays in that backend.</summary>
 public static class ConversationStoreSql
 {

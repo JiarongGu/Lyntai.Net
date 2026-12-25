@@ -21,8 +21,8 @@ public static class ProviderConsumers
     /// watch on its own, separate from the application's spend.</para></summary>
     public const string Memory = "memory";
 
-    /// <summary>A tool the model drives itself — what <see cref="Lyntai.Generation.Tools"/>' tools bill to
-    /// by default, so one <c>Budget.PerConsumer["agent"]</c> entry caps model-driven renders.
+    /// <summary>Model calls made on an agent's behalf: a <c>HttpAgentSession</c> turn and the tool selector's
+    /// embeddings, so one <c>Budget.PerConsumer["agent"]</c> entry caps them.
     /// <para><b>The TOOL LOOP is not tagged with this, and a host budgeting should know why.</b>
     /// <c>IToolLoop</c> forwards the CALLER's request unchanged, so its iterations — up to
     /// <see cref="LyntaiOptions.ToolLoopMaxIterations"/> model calls — bill to whatever the caller tagged,

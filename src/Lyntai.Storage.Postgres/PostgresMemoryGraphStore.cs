@@ -31,7 +31,7 @@ public sealed class PostgresMemoryGraphStore(
     ILogger<PostgresMemoryGraphStore>? logger = null,
     Func<DateTimeOffset>? clock = null) : ICountableMemoryGraphStore, IPortableMemoryGraphStore, IConfirmableMemoryGraphStore,
     ITypedLinkMemoryGraphStore, ISupersedingMemoryGraphStore, IConditionalDeleteMemoryGraphStore,
-    IUnsetPruningMemoryGraphStore
+    IUnsetPruningMemoryGraphStore, IOccurrenceMemoryGraphStore
 {
     private readonly ILogger _logger = logger ?? NullLogger<PostgresMemoryGraphStore>.Instance;
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -46,6 +46,12 @@ public sealed class PostgresMemoryGraphStore(
     private const string AgeOverStability =
         "(@position - n.last_recalled_position) / (CASE WHEN n.stability > 0 AND n.stability <> 'NaN'::float8 THEN GREATEST(n.stability, "
         + MemoryGraphSql.MinimumStability + ") ELSE CAST(@unset AS DOUBLE PRECISION) END)";
+
+    // Whether the entry an id names is this engine's and task's. A scalar subquery and not a join, because the planner may start a
+    // join from the task: without statistics, or with ones taken before the task was written, it expects one entry there and reads
+    // them all. This one it can only answer by the entry's own key, once per row it is asked about (docs/DECISIONS.md D416).
+    private static string InTask(string id, string andScope = "") =>
+        $"(SELECT o.engine = @engine AND o.task_key = @taskKey{andScope} FROM lyntai_memory_node o WHERE o.id = {id})";
 
     // Bound as a parameter, never a literal: MemoryGrade is Inherit=0, Associative=1, Authoritative=2, so
     // a hand-written "grade = 1" silently means the OPPOSITE of what it reads like.
@@ -69,7 +75,7 @@ public sealed class PostgresMemoryGraphStore(
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(write.Engine); // the same refusal on every backend: SQLite would store a NULL engine
-        var hash = MemoryContentKey.Of(write.Content);
+        var hash = MemoryContentKey.Of(write.Content, write.Occurrence);
         var metadata = CuratedMetadataJson.Serialize(write.Metadata);
         // NULL, not "{}", for an empty bag — the DO UPDATE SET below reads NULL as "no opinion" and keeps
         // the stored signals. See GraphNodeWrite.Signals.
@@ -98,11 +104,11 @@ public sealed class PostgresMemoryGraphStore(
                 (engine, task_key, scope, headline, content, content_hash, grade, metadata, signals, salience,
                  created_at, last_recalled_position, recall_count, stability, difficulty,
                  encoding_ordinal, encoding_chars, encoding_at,
-                 provenance_retrievability, provenance_salience, valid_from, valid_to, recheck)
+                 provenance_retrievability, provenance_salience, valid_from, valid_to, recheck, occurrence)
             VALUES (@engine, @taskKey, @scope, @headline, @content, @hash, @grade, @metadata, @signals::jsonb, @salience,
                     @now, @position, 0, @stability, @difficulty, @ordinal, @chars, @now,
                     @provenanceRetrievability, @provenanceSalience,
-                    COALESCE(@validFrom::timestamptz, @validFromIfUnset::timestamptz), @validTo::timestamptz, @recheck)
+                    COALESCE(@validFrom::timestamptz, @validFromIfUnset::timestamptz), @validTo::timestamptz, @recheck, @occurrence)
             ON CONFLICT (engine, task_key, scope, content_hash)
                 DO UPDATE SET last_recalled_position = @position,
                               headline = CASE WHEN @headlineStated THEN @headline ELSE lyntai_memory_node.headline END,
@@ -144,7 +150,7 @@ public sealed class PostgresMemoryGraphStore(
             metadata, signals, salience, difficulty, hasDifficultySignal, now, position = totals.Position,
             gradeStated = write.GradeStated, headlineStated = write.HeadlineStated, keepMetadata = write.KeepStoredMetadata,
             validFrom = write.ValidFrom?.ToUniversalTime(), validTo = write.ValidTo?.ToUniversalTime(),
-            validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck,
+            validFromIfUnset = write.ValidFromIfUnset?.ToUniversalTime(), recheck = write.Recheck, occurrence = write.Occurrence,
             stability = GraphFinite.Stability(write.InitialStability), ordinal = totals.Ordinal, chars = totals.Chars,
             provenanceRetrievability = write.ProvenanceRetrievability, provenanceSalience = write.ProvenanceSalience,
         }, transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
@@ -228,7 +234,7 @@ public sealed class PostgresMemoryGraphStore(
             var written = await StrengthenWithinEngineAsync(conn, engine, from, to, kind, weight, totals, ct, tx).ConfigureAwait(false) > 0;
             if (!written) return (false, null);
             var revision = await conn.ExecuteScalarAsync<long>(new CommandDefinition(
-                "SELECT revision FROM lyntai_memory_node WHERE id = @from AND engine = @engine", new { from, engine },
+                "SELECT revision FROM lyntai_memory_node WHERE id = @from AND (engine = @engine) IS TRUE", new { from, engine },
                 transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
             return (true, new GraphReceiptSql.Effect(from, revision, MemoryOperationOutcome.Applied));
         }, ct);
@@ -337,24 +343,30 @@ public sealed class PostgresMemoryGraphStore(
         var kindFilter = (kinds is null ? "" : " AND e.kind = ANY(@kinds)") + (excluded is null ? "" : " AND e.kind <> ALL(@excluded)");
         // = ANY / <> ALL over a bound array rather than Dapper's IN expansion: Npgsql binds an array natively. The task
         // filter sits INSIDE the per-kind ranking, so an entry across the boundary costs the cut nothing.
+        // The frontier's edges are read first, then which entries they reach are the task's, by id and nothing else: every
+        // IS TRUE keeps the planner from turning a check into a join or an index scan that starts from the task (D416).
         var rows = await conn.QueryAsync<MemoryNodeRow, MemoryEdgeRow, GraphNeighbour>(
             new CommandDefinition($"""
+                WITH reached AS MATERIALIZED (
+                    SELECT e.from_id, e.to_id, e.kind, e.weight, e.strengthened_position, e.strengthened_ordinal,
+                           e.strengthened_chars, e.strengthened_at
+                    FROM lyntai_memory_edge e
+                    WHERE e.from_id = ANY(@idArray) AND e.to_id <> ALL(@idArray){kindFilter}),
+                ours AS (
+                    SELECT o.id FROM lyntai_memory_node o
+                    WHERE o.id = ANY(ARRAY(SELECT to_id FROM reached))
+                      AND (o.engine = @engine) IS TRUE AND (o.task_key = @taskKey) IS TRUE)
                 SELECT {MemoryGraphSql.NodeColumns},
                        x.from_id AS EdgeFrom, x.kind AS EdgeKind, x.weight AS EdgeWeight,
                        (@position - x.strengthened_position) AS EdgeAge,
                        (@ordinal - x.strengthened_ordinal) AS EdgeOrdinalAge,
                        (@chars - x.strengthened_chars) AS EdgeVolumeAge,
-                       x.strengthened_at AS EdgeStrengthenedAt,
-                       (SELECT COUNT(*) FROM lyntai_memory_edge d WHERE d.from_id = x.to_id AND d.kind = x.kind) AS EdgeKindDegree
+                       x.strengthened_at AS EdgeStrengthenedAt
                 FROM (SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.kind ORDER BY p.weight DESC, p.to_id DESC) AS kind_rank
-                      FROM (SELECT e.from_id, e.to_id, e.kind, e.weight, e.strengthened_position, e.strengthened_ordinal,
-                                   e.strengthened_chars, e.strengthened_at,
-                                   ROW_NUMBER() OVER (PARTITION BY e.to_id, e.kind
-                                                      ORDER BY e.weight DESC, e.from_id DESC) AS pair_rank
-                            FROM lyntai_memory_edge e
-                            JOIN lyntai_memory_node t ON t.id = e.to_id
-                            WHERE e.from_id = ANY(@idArray) AND e.to_id <> ALL(@idArray)
-                              AND t.engine = @engine AND t.task_key = @taskKey{kindFilter}) p
+                      FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.to_id, r.kind
+                                                           ORDER BY r.weight DESC, r.from_id DESC) AS pair_rank
+                            FROM reached r
+                            WHERE (r.to_id IN (SELECT id FROM ours)) IS TRUE) p
                       WHERE p.pair_rank = 1) x
                 JOIN lyntai_memory_node n ON n.id = x.to_id
                 WHERE x.kind_rank <= @limitPerKind
@@ -372,7 +384,7 @@ public sealed class PostgresMemoryGraphStore(
                 EdgeOrdinalAge: edge.EdgeOrdinalAge, EdgeVolumeAge: edge.EdgeVolumeAge,
                 EdgeElapsedAge: edge.EdgeStrengthenedAt is { } at
                     ? (totals.EncodedAt - at).TotalDays
-                    : 0) { KindDegree = (int)edge.EdgeKindDegree },
+                    : 0),
             splitOn: "EdgeFrom").ConfigureAwait(false);
         return [.. rows];
     }
@@ -429,13 +441,11 @@ public sealed class PostgresMemoryGraphStore(
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var idArray = ids.ToArray();
         var kindArray = kinds.ToArray();
-        var rows = await conn.QueryAsync<TypedLinkRow>(new CommandDefinition("""
+        var rows = await conn.QueryAsync<TypedLinkRow>(new CommandDefinition($"""
             SELECT e.from_id AS FromId, e.to_id AS ToId, e.kind AS Kind
             FROM lyntai_memory_edge e
-            JOIN lyntai_memory_node a ON a.id = e.from_id
-            JOIN lyntai_memory_node b ON b.id = e.to_id
             WHERE e.from_id = ANY(@idArray) AND e.to_id = ANY(@idArray) AND e.kind = ANY(@kindArray)
-              AND a.engine = @engine AND a.task_key = @taskKey AND b.engine = @engine AND b.task_key = @taskKey
+              AND {InTask("e.from_id")} AND {InTask("e.to_id")}
             ORDER BY e.from_id, e.to_id, e.kind
             """, new { idArray, kindArray, engine, taskKey }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new GraphTypedLink(r.FromId, r.ToId, r.Kind))];
@@ -455,6 +465,20 @@ public sealed class PostgresMemoryGraphStore(
     }
 
     /// <inheritdoc />
+    public async Task<GraphNode?> FindAsync(string engine, string taskKey, string scope, string content, string? occurrence,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var hash = MemoryContentKey.Of(content, occurrence);
+        await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
+        var totals = await TotalsAsync(conn, engine, ct).ConfigureAwait(false);
+        var row = await conn.QuerySingleOrDefaultAsync<MemoryNodeRow>(new CommandDefinition(MemoryGraphSql.NodeByIdentity,
+            new { engine, taskKey, scope, hash, position = totals.Position, ordinal = totals.Ordinal, chars = totals.Chars },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return row?.ToNode(totals.EncodedAt);
+    }
+
+    /// <inheritdoc />
     public async Task<GraphNode?> PrecedingAsync(string engine, string taskKey, GraphPrecedingRequest request,
         CancellationToken ct = default)
     {
@@ -463,16 +487,30 @@ public sealed class PostgresMemoryGraphStore(
         ct.ThrowIfCancellationRequested();
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         var totals = await TotalsAsync(conn, engine, ct).ConfigureAwait(false);
-        // by metadata, driven from the side index's (key, left(value, 256), node_id) order; by scope, from the scope index
-        var pick = request.MetadataKey is null
+        // By scope or by task, ONE seek: the row just below in that index's own order, taken only if it is still theirs. Asked for the
+        // highest id under equalities instead, the planner may walk the primary key back through every newer entry of every task.
+        // By metadata, newest first in the side index, whose rows carry the engine and task: another task's entries of the same value are
+        // never read. A scope is checked on each of the task's own.
+        var andScope = request.Scope is null ? "" : " AND o.scope = @scope";
+        var justBelow = request.Scope is null
             ? """
-              SELECT MAX(x.id) FROM lyntai_memory_node x
-              WHERE x.engine = @engine AND x.task_key = @taskKey AND x.id < @beforeId AND (@scope IS NULL OR x.scope = @scope)
+              (x.engine || '', x.task_key, x.id) < (@engine, @taskKey, @beforeId)
+              ORDER BY x.engine || '' DESC, x.task_key DESC, x.id DESC
               """
             : """
-              SELECT MAX(m.node_id) FROM lyntai_memory_node_meta m JOIN lyntai_memory_node x ON x.id = m.node_id
-              WHERE m.key = @key AND left(m.value, 256) = left(@value, 256) AND m.value = @value AND m.node_id < @beforeId
-                AND x.engine = @engine AND x.task_key = @taskKey AND (@scope IS NULL OR x.scope = @scope)
+              (x.engine, x.task_key, x.scope, x.id) < (@engine, @taskKey, @scope, @beforeId)
+              ORDER BY x.engine DESC, x.task_key DESC, x.scope DESC, x.id DESC
+              """;
+        var pick = request.MetadataKey is null
+            ? $"""
+              SELECT CASE WHEN {InTask("p.id", andScope)} THEN p.id END
+              FROM (SELECT x.id FROM lyntai_memory_node x WHERE {justBelow} LIMIT 1) p
+              """
+            : $"""
+              SELECT m.node_id FROM lyntai_memory_node_meta m
+              WHERE m.engine = @engine AND m.task_key = @taskKey AND m.key = @key AND left(m.value, 256) = left(@value, 256)
+                AND m.value = @value AND m.node_id < @beforeId AND {InTask("m.node_id", andScope)}
+              ORDER BY m.node_id DESC LIMIT 1
               """;
         var row = await conn.QuerySingleOrDefaultAsync<MemoryNodeRow>(new CommandDefinition($"""
             SELECT {MemoryGraphSql.NodeColumns} FROM lyntai_memory_node n WHERE n.id = ({pick})
@@ -637,7 +675,7 @@ public sealed class PostgresMemoryGraphStore(
         if (ids.Count == 0) return 0;
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
         return await conn.ExecuteAsync(new CommandDefinition("""
-            DELETE FROM lyntai_memory_node WHERE engine = @engine AND id = ANY(@ids)
+            DELETE FROM lyntai_memory_node WHERE (engine = @engine) IS TRUE AND id = ANY(@ids)
             """, new { engine, ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
@@ -658,7 +696,7 @@ public sealed class PostgresMemoryGraphStore(
         {
             await conn.ExecuteAsync(new CommandDefinition("""
                 SELECT 1 FROM lyntai_memory_position WHERE engine = @engine FOR SHARE NOWAIT;
-                SELECT 1 FROM lyntai_memory_node WHERE engine = @engine AND id = ANY(@ids) FOR UPDATE NOWAIT;
+                SELECT 1 FROM lyntai_memory_node WHERE (engine = @engine) IS TRUE AND id = ANY(@ids) FOR UPDATE NOWAIT;
                 SELECT 1 FROM lyntai_memory_edge WHERE from_id = ANY(@ids) OR to_id = ANY(@ids) FOR UPDATE NOWAIT;
                 SELECT 1 FROM lyntai_memory_subject WHERE node_id = ANY(@ids) FOR UPDATE NOWAIT;
                 SELECT 1 FROM lyntai_memory_receipt WHERE node_id = ANY(@ids) FOR UPDATE NOWAIT;
@@ -682,7 +720,7 @@ public sealed class PostgresMemoryGraphStore(
         }
         if (ids.Count > 0)
             await conn.ExecuteAsync(new CommandDefinition("""
-                DELETE FROM lyntai_memory_node WHERE engine = @engine AND id = ANY(@ids)
+                DELETE FROM lyntai_memory_node WHERE (engine = @engine) IS TRUE AND id = ANY(@ids)
                 """, new { engine, ids = ids.ToArray() }, transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);
         return ids;
@@ -840,13 +878,14 @@ public sealed class PostgresMemoryGraphStore(
         if (!MemorySubject.IsUsable(subject) || limit <= 0) return [];
 
         await using var conn = await factory.OpenAsync(ct).ConfigureAwait(false);
+        // node_id + 0, so no index offers this order: for a common subject the planner would walk one back through every task's rows
+        // until it had found enough
         var rows = await conn.QueryAsync<long>(new CommandDefinition("""
             SELECT s.node_id
             FROM lyntai_memory_subject s
-            JOIN lyntai_memory_node n ON n.id = s.node_id
             WHERE s.engine = @engine AND s.subject = @subject AND s.task_key = @taskKey
               AND (@scope::text IS NULL OR s.scope = @scope)
-            ORDER BY s.node_id DESC
+            ORDER BY s.node_id + 0 DESC
             LIMIT @limit
             """,
             // the same normalization the write applied, so a lookup can never miss a handle it stored
@@ -902,7 +941,7 @@ public sealed class PostgresMemoryGraphStore(
         foreach (var node in nodes)
         {
             ct.ThrowIfCancellationRequested();
-            var hash = MemoryContentKey.Of(node.Content);
+            var hash = MemoryContentKey.Of(node.Content, node.Occurrence);
             // the SQLite twin's statement; ::jsonb is this dialect's own
             var id = await conn.ExecuteScalarAsync<long?>(new CommandDefinition("""
                 INSERT INTO lyntai_memory_node
@@ -910,12 +949,12 @@ public sealed class PostgresMemoryGraphStore(
                      created_at, last_recalled_position, recall_count, stability, difficulty,
                      encoding_ordinal, encoding_chars, encoding_at,
                      provenance_retrievability, provenance_salience, valid_from, valid_to, superseded_at, ended_reason,
-                     recheck, confirmed_at)
+                     recheck, confirmed_at, occurrence)
                 VALUES (@engine, @taskKey, @scope, @headline, @content, @hash, @grade, @metadata, @signals::jsonb, @salience,
                         @createdAt, @position, @recallCount, @stability, @difficulty, @ordinal, @chars, @at,
                         @provenanceRetrievability, @provenanceSalience, @validFrom::timestamptz, @validTo::timestamptz,
                         @supersededAt::timestamptz, @endedReason,
-                        @recheck, @confirmedAt::timestamptz)
+                        @recheck, @confirmedAt::timestamptz, @occurrence)
                 ON CONFLICT (engine, task_key, scope, content_hash) DO NOTHING
                 RETURNING id
                 """, ImportArgs(engine, taskKey, node, hash, head), transaction: tx, cancellationToken: ct)).ConfigureAwait(false);
@@ -950,7 +989,7 @@ public sealed class PostgresMemoryGraphStore(
         provenanceRetrievability = node.ProvenanceRetrievability, provenanceSalience = node.ProvenanceSalience,
         validFrom = node.ValidFrom?.ToUniversalTime(), validTo = node.ValidTo?.ToUniversalTime(),
         supersededAt = node.SupersededAt?.ToUniversalTime(), endedReason = node.EndedReason,
-        recheck = node.Recheck, confirmedAt = node.ConfirmedAt?.ToUniversalTime(),
+        recheck = node.Recheck, confirmedAt = node.ConfirmedAt?.ToUniversalTime(), occurrence = node.Occurrence,
     };
 
     /// <inheritdoc />

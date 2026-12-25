@@ -42,9 +42,11 @@ public sealed class PgMemoryNodeMetaBackfillTests(PostgresFixture pg)
             RunTo(cs, null);
 
             await using var check = new NpgsqlConnection(cs);
-            var indexed = (await check.QueryAsync<string>(
-                "SELECT n.content FROM lyntai_memory_node_meta m JOIN lyntai_memory_node n ON n.id = m.node_id ORDER BY n.content")).ToList();
-            Assert.Equal(["plain"], indexed); // the NUL row is kept and simply not indexed by its metadata
+            var indexed = (await check.QueryAsync<string>("""
+                SELECT m.engine || '/' || m.task_key || '/' || n.content
+                FROM lyntai_memory_node_meta m JOIN lyntai_memory_node n ON n.id = m.node_id ORDER BY n.content
+                """)).ToList();
+            Assert.Equal(["e/t/plain"], indexed); // the NUL row is kept and simply not indexed by its metadata
             Assert.Equal(2, await check.ExecuteScalarAsync<int>("SELECT count(*) FROM lyntai_memory_node"));
         }
         finally

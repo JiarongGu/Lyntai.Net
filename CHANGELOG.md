@@ -21,6 +21,36 @@ every addition.
 
 ### Breaking
 
+**Which of these reach you.** Every host rebuilds, and moves all the Lyntai packages it references together. Beyond that:
+
+- **It generates images, video or audio with `Lyntai.Generation`**: it stays on 3.5.3; the first entry says why.
+- **It has a SQLite database**: the import into a new one, the second entry.
+- **It only calls models**: the traced step's `model=`, the refused base URL, LlamaSharp's `ContextSize`, and the vector tool selector.
+- **It remembers through `AddMemory`**: a `Limit` of zero, the composer's new exceptions, an entry linked to itself, the renamed
+  `CoActivationCap`, `AnnotationLinkK` and `MinSimilarity`; and stored `model2vec` vectors, which want embedding again.
+- **It drives the `claude` or `codex` CLI**: the arguments a `.cmd` launcher refuses, and three MCP server variables Codex refuses.
+- **It queues jobs**: a cron that never occurs, and a retrying job that now holds its partition.
+- **It wrote its own store, engine, linking or ranking policy, or migrates its own schema**: read every entry.
+
+- **Media generation has left the library** (**D422**). The `Lyntai.Generation` package is gone, and from `Lyntai.Core` the media call
+  shapes and router (`MediaRequest`, `IMediaRouter`), the submit-and-poll protocol (`IMediaJobProvider`, `QueuedOperation`,
+  `ProviderOperation.Queued`), the pipeline and its durable jobs, `AddGenerationTools`, the `*Media*` and `*Generation*` registrations, <!-- link-ok: what was removed -->
+  the `Lyntai.Generation` activity source and meter, `ProviderKinds.Model3d`, and `SupportsInputs` and the `hasInputs` argument of <!-- link-ok: what was removed -->
+  `ProviderCapabilities.Supports`. Text generation, pictures given to a model as input, MCP, tools, budgets, rate limits and durable jobs
+  are unchanged. There is no compatibility package and no migrator. **An application that uses it keeps every Lyntai package at
+  3.5.3, since `Lyntai.Generation` 3.5.3 does not run against a newer `Lyntai.Core`. One that moves on removes the package
+  reference and those calls, and first lets stored `lyntai.generation.*` jobs finish or cancels them, because a job with no handler is
+  failed. A new project gives its agent media generation through an MCP server's tools or an `ITool` of its own**
+  (`docs/guide.md` §Image, video, audio and 3D).
+- **A SQLite database from an earlier version is imported into a new one, and no longer upgraded where it stands** (**D430**). `UseSqliteStorage` and
+  `MigrateUp` throw `InvalidOperationException` for a file that an earlier version made and that holds data, and leave it as it was.
+  `SqliteDatabaseImport.Run(oldPath, newPath)` makes a new database from it: every entry under its own id, with its sources, links, corrections and
+  decay, and it says what stayed behind and why (unfinished jobs, the response cache, the application's own tables). The old file is only read. **A host calls it once
+  before `AddLyntai` and uses the new path** (`docs/guide.md` §Coming from an earlier version). PostgreSQL still upgrades in place, best on a restored copy.
+- **A traced call's step names the requested model as `requested-model`, and says when a figure was not reported.** Through 3.5.3 the
+  step `AddTextCallTracing` records wrote the request's model as `model=` in its `Detail`, which read as the model that answered, though a
+  candidate's or a live route's model outranks it. The detail also says `usage=unreported` or `cost=unreported` where the step's 0 is no
+  figure anyone gave. **A host that parses `model=` out of `Detail` reads `requested-model=`.**
 - **The Dreaming sample uses one ranked index** (**D398**). A page's `Original` now contains the
   ranked search, including any refinements. **Use `graph.Index` for the selected graph and
   `snapshot.BuildAsync(DreamReading.Originals)` for the original-only reading in place of `graph.Originals`.**
@@ -69,8 +99,8 @@ every addition.
   `MemoryEdgeKinds` names them: `resembles` (was `similar`), `shares-subject` (was `subject`), `recalled-with` (the edges a recall
   writes between what it returned, untyped until now), with `disputes` and `amends`. `GraphMemoryEngine.LinkAsync` refuses a
   reserved kind with `ArgumentException`, and the option `CoActivationCap` is renamed `GraphMemoryOptions.CoRecallCap`. **A host that
-  linked with one of those kinds names its own; a host that set `CoActivationCap` sets `CoRecallCap`; a store's existing edges
-  keep their old kind until its data is re-entered.**
+  linked with one of those kinds names its own; a host that set `CoActivationCap` sets `CoRecallCap`.** Links already stored under `similar` and
+  `subject` take the new names (`M202612250725_MemoryEdgeKindNames`), an application's own under those two included; a link with no kind keeps none.
 - **Model2Vec leaves the unknown token out of the mean, as the reference `model2vec` does** (**D367**). Through 3.5.3 `Model2VecProvider`
   averaged the `[UNK]` row in for every word its vocabulary could not piece, so such a text embedded differently from the reference, and a
   text of only such words was that row rather than the zero vector. `Model2VecProviderOptions.IncludeUnknownToken` keeps the old mean, and
@@ -127,8 +157,24 @@ every addition.
   accepted it while `Pack` masked it away, so the policy always read as `None`; it now throws `ArgumentException`. **A BYO policy on
   bit 63 must move to a bit from 32 to 62.**
 
+- **`MemoryEviction` has one method for each operation** (**D421**). `Survivors`, `CapEvictSql` and `ApplyAsync` each take, as a new optional
+  last argument, the row just written (`writtenId`, `excludeWritten`), which is then never evicted. A call written against 3.5.3 compiles
+  unchanged and does what it did. One that was compiled against it throws `MissingMethodException` on the first eviction, and so does a 3.5.3
+  storage package beside a newer `Lyntai.Core`. **Rebuild a store of your own and move every Lyntai package together; where one of the three
+  is passed as a method group or used in an expression tree, write the call out with all its arguments.**
+
 ### Changed
 
+- **The ACP session can continue after a stop** on `claude-agent-acp` 0.109.1. Its `keeping-stop` claim now records
+  a signed-in run. Wait for the cancelled turn to end before sending new words. Other ACP agents remain unmeasured.
+
+- **One text backend needs no candidate list** (**D420**). With no `UseDefaultCandidates` and no `LYNTAI_DEFAULT_CANDIDATES`, the default
+  `ITextClient` uses the only registered backend that serves text, where every call was `Failed`. With several and no list it still is, and
+  the detail now names both places to state one.
+- **A ranking signal at weight `0` is no longer ranked** (**D62**). `ReciprocalRankFusionPolicy`, the default, sorted salience and
+  diagnosticity on every recall and multiplied the result by zero; it now skips any signal whose weight is `0`, and the
+  `lookup` lens skips retrievability and hop with them. No order, score or explanation changes. Over 40 candidates one
+  `Rank` call allocates 4,640 bytes where it allocated 8,136.
 - **A shipped graph store's `IMemoryGraphStore.PruneAsync` no longer removes an entry whose stability is zero or less on the ratio**
   (**D412**). Through 3.5.3 it read such a stability as the divide-by-zero floor, so the first prune with a floor removed the entry
   the curve still recalled as fresh; that stability is now unset, and the member is handed no policy to read it as. The graph
@@ -141,8 +187,6 @@ every addition.
 - **A long CJK query reaches the text index to its end** (**D383**). Through 3.5.3 `SearchTerms` kept at most 32 grams of a spaceless
   run, and a Chinese or Japanese sentence is one run, so a query past about 34 characters matched by its opening words alone.
   `SearchTerms.MaxTermsPerToken` is now the query's own cap of 256; a query whose runs stayed under the old cap yields the same terms.
-- **`generate_fetch` delivers under a job id derived from the backend and the operation** (**D371**), where it used a fresh `Guid`,
-  so a sink keyed on the job id replaces a redelivery instead of accumulating it.
 - **A NUL in stored text is U+FFFD on every backend, and Postgres now stores a lone surrogate** (**D359**). Through 3.5.3 SQLite kept
   U+0000, the in-process stores returned it, and Postgres refused it, as its driver also refused a lone surrogate the other backends
   stored as U+FFFD. The key-value, conversation, prompt, curated and memory stores now replace both at the write and the lookup on every
@@ -165,7 +209,7 @@ every addition.
 - **A Claude `result` whose `subtype` begins with `error` is a failed turn whatever `is_error` says** (**D353**), on the one-shot
   provider and the agent door alike. Any other subtype stays an answer, and `is_error: true` beside `success` stays a failure. claude
   2.1.325 was recorded pairing `error_max_turns` with `is_error: true`, so this guards a CLI that drops the flag.
-- **SQLite, Postgres and the HTTP, generation and agent layers: sixteen edges ruled** (**D324**–**D339**). SQLite's substring fallback (a query under three characters) folds case beyond ASCII, so `Да` finds `да`; a NUL in a query splits it as whitespace does. A Postgres conversation append takes a per-thread advisory lock, so eight concurrent appenders to one thread all succeed. An OpenAI `refusal` ends `Refused` on both wires with one request, a stream that errors after content and never reaches its terminator ends `Error`, a NaN or infinite `Temperature` answers `Unsupported` before sending, a server that ignores `stream:true` is read as its buffered answer, and a base ending in any version segment (`/v4`, `/v1beta`) gets no `/v1`. A `Timeout` or `RateLimited` fetch retries a generation job (bounded by its attempts) where it failed for good; `generate_backends` lists only providers that produce an image, video, audio or 3d asset; ComfyUI's `temp` previews are dropped when the run saved an output. A streamed Claude answer and Codex's `FinalText` separate assistant messages with a blank line; a CLI prompt starting with `-` under argument delivery answers `Unsupported`, and the flattened prompt keeps tool calls and results with their ids; a hand-over resumes only over its own newest turn and the recorder keeps only the host's request from a prompt a hand-over built. `TextRequest.MaxTokens` and `Temperature` say to leave both unset for an OpenAI reasoning model.
+- **SQLite, Postgres and the HTTP and agent layers: thirteen edges ruled** (**D324**–**D332**, **D336**–**D339**). SQLite's substring fallback (a query under three characters) folds case beyond ASCII, so `Да` finds `да`; a NUL in a query splits it as whitespace does. A Postgres conversation append takes a per-thread advisory lock, so eight concurrent appenders to one thread all succeed. An OpenAI `refusal` ends `Refused` on both wires with one request, a stream that errors after content and never reaches its terminator ends `Error`, a NaN or infinite `Temperature` answers `Unsupported` before sending, a server that ignores `stream:true` is read as its buffered answer, and a base ending in any version segment (`/v4`, `/v1beta`) gets no `/v1`. A streamed Claude answer and Codex's `FinalText` separate assistant messages with a blank line; a CLI prompt starting with `-` under argument delivery answers `Unsupported`, and the flattened prompt keeps tool calls and results with their ids; a hand-over resumes only over its own newest turn and the recorder keeps only the host's request from a prompt a hand-over built. `TextRequest.MaxTokens` and `Temperature` say to leave both unset for an OpenAI reasoning model.
 - **Five places where the file, in-memory and SQL stores disagreed now agree** (**D261**–**D265**). The file backend keeps a `next-id` file beside
   its curated and memory records, so a removed id is never handed out again after a restart (through 3.5.3 removing the highest freed it, and a stale
   `UpdateAsync(id, expectedRevision)` could land on another entry). The in-memory and file stores replace a lone surrogate with U+FFFD in the key-value,
@@ -182,8 +226,8 @@ every addition.
 - **Storage: eight places where the stores raced, disagreed or took a wrong input now do not** (**D293**–**D300**). Both migration runners take a per-database lock
   (a Postgres advisory lock, a SQLite named mutex), as does `PostgresVectorStore`'s `CREATE EXTENSION`, so two processes starting against an empty database take turns
   where the second used to fail. The in-memory and file `IMemoryStore`s recall in two passes as the SQL stores do, so a query with a longer term and a short spaceless one finds
-  the same entries everywhere. A write never evicts the row it just stored (new `MemoryEviction.Survivors`, `ApplyAsync` and `CapEvictSql` overloads). A new SQLite migration indexes
-  `lyntai_memory_subject(node_id)`, where a node delete scanned the table; Postgres has none yet. **`UseSqliteStorage`, `SqliteConnectionFactory` and the SQLite migration runner throw
+  the same entries everywhere. A write never evicts the row it just stored (`MemoryEviction`, under Breaking). A new SQLite migration indexes
+  `lyntai_memory_subject(node_id)`, where a node delete scanned the table; Postgres gets it in a migration of its own (under Fixed). **`UseSqliteStorage`, `SqliteConnectionFactory` and the SQLite migration runner throw
   `ArgumentException` for `:memory:`** (each connection saw its own empty database), `IResponseCache.SetAsync` and a graph write refuse a null key or engine with
   `ArgumentNullException`, the file backend's prompt-save window is documented, and `SqliteConnectionFactory.DbPath` no longer offers copying the `.db` alone as a backup.
 - **Recall, stored stability, burst state, an abandoned stream and two options maps** (**D306**–**D311**). A spaced word loses the punctuation at its ends before it becomes a search term,
@@ -207,20 +251,14 @@ every addition.
   2 s of silence, kills the tree and returns what it read; a producer's exception closes stdin, kills the child and is rethrown. The kill
   ends that grandchild on Windows; off Windows it was reparented to init when the child exited, and nothing reaches it (**D376**).
 - **Local inference: a RoBERTa-family export reads 512 where it declared 514, a forward pass is at most 128 rows, and a Model2Vec vocabulary longer than its table no longer dilutes the mean** (**D269**, **D270**).
-- **The media router advances past a submit that never reached its backend, and its stream door is traced, struck and billed like the others** (**D271**–**D275**).
-  A `SubmitAsync` throw that provably never left the process (a refused connection, a failed name lookup) used to escape the router and skip the remaining candidates; it now strikes the host,
-  advances, and is rethrown only when no candidate accepted, so a durable job still retries. `MediaRouter.StreamAsync` opens a `stream` span per attempt, and a failure after data strikes the
-  host as one before it does. `BudgetedMediaRouter` settles a stream's cost on the terminal chunk only, not on every progress chunk that carries one. `MediaInput.From(role, Uri, …)` stores the
-  URI's wire form (`a%20b.png` stays escaped) where it stored the unescaped one; a relative URI keeps the string it was written as.
 - **Provider pool and admission edges** (**D276**–**D280**). `BoundedProviderPool` reads a monotonic clock by default, so a system clock step no longer keeps entries past `IdleTimeout` or retires them all;
   an `IdleTimeout` of 0 or less is documented as no reuse, and the pool's docs say it keeps no single instance per key past that timeout (bound use with admission). `ConfigureProviderAdmission` composes onto a
   `ProviderAdmissionOptions` the host registered by type or factory before `AddLyntai`, where each call used to add an instance the container never read. An `InactivityPause` subscriber that throws no longer
-  fails the `Hold` or leaves it paused for good. `QueuedOperation.FromThrownSubmit` documents that a caller rethrows its own cancellation first.
+  fails the `Hold` or leaves it paused for good.
 
-- **A pool's never-idle timeout, an empty media stream, a cancel after a render and four smaller edges no longer misbehave.**
+- **A pool's never-idle timeout and four smaller edges no longer misbehave.**
   `ProviderPoolOptions.IdleTimeout` of `TimeSpan.MaxValue` or `Timeout.InfiniteTimeSpan` now means never; the first threw on every access and the second retired every entry on every access.
-  A media stream whose only chunk is a terminal one falls over to the next candidate instead of completing empty, and a null or `Ok`-with-no-artifacts response from a backend of your own is a failure
-  to fall over. A caller's cancel arriving after a render returned no longer drops what it spent from the usage ledger. A stated recovery date at the calendar's edge reads as an unknown recovery
+  A stated recovery date at the calendar's edge reads as an unknown recovery
   rather than throwing out of the classifier. `EmbeddingRouting.EmbedAsync` throws when a backend returns a different number of vectors than texts, an empty `TextAttachment.Uri` is read as none,
   and a pool disposes an instance it refused for its id.
 - **A memory walk rethrows a caller's mistake at every step, a blend's view recall fails open per view, and a graph import refuses an optional field of the wrong type.**
@@ -261,7 +299,7 @@ every addition.
   a read is a miss and on a write returns the reply it was handed, where the exception used to replace a reply already billed. An empty model keys like an absent one, a TTL or a
   reservation lifetime of `TimeSpan.MaxValue` means never rather than an overflow, a rate-limit permit is not taken for a caller already cancelled, and a cooldown that lapsed
   unseen no longer swallows the next failure of its host.
-- **The embed, rerank and media routers no longer fall over for a caller who cancelled, an out-of-range duration in the environment is ignored, and a ledger is not a budget.** A torn-down transport's throw is the caller leaving on every router now (a render or a submit is not repeated on the next candidate). A `LYNTAI_*_SECONDS` too large for a `TimeSpan`, or `Infinity`, is ignored like a malformed one, where it threw out of `AddLyntai`. Embeds and reranks are governed by the tracker `AddUsageBudget` registers, not by any `IUsageTracker` that a storage package's usage tracking also registers.
+- **The embed and rerank routers no longer fall over for a caller who cancelled, an out-of-range duration in the environment is ignored, and a ledger is not a budget.** A torn-down transport's throw is the caller leaving on every router now. A `LYNTAI_*_SECONDS` too large for a `TimeSpan`, or `Infinity`, is ignored like a malformed one, where it threw out of `AddLyntai`. Embeds and reranks are governed by the tracker `AddUsageBudget` registers, not by any `IUsageTracker` that a storage package's usage tracking also registers.
 - **An MCP tool's text resource and resource links reach the model, and a malformed argument string no longer calls the tool.** `McpToolset` read only text blocks of a result, so a file-read tool's embedded resource became `[resource content]`; it now reads it and names a link beside the text (a blob or an image is still described). An argument string that is not a JSON object answers an `error:` observation instead of calling the tool with its defaults.
 - **Concurrent trace and score saves of one session succeed on Postgres, a trace read is one snapshot, and a very long recall query runs on SQLite.** Through 3.5.3 four savers of one trace failed `23505`, two score batches in opposite order could deadlock, a trace read racing a re-save could return the old header with the new steps, and the Postgres score aggregate named a scorer by the database collation where the other stores take the byte-greatest. On SQLite a size-budget eviction or an access touch over about 32,000 entries failed, and a query of about a thousand words fell open to nothing; a query now yields at most 256 terms, the leading ones, on every backend.
 - **A hosted MCP tool that failed or was refused answers `isError`, and a bearer token is not printed.** Through 3.5.3 the endpoint a CLI's agent calls answered a failed,
@@ -276,9 +314,6 @@ every addition.
 - **An ONNX export with no token axis is refused when it is loaded, and a truncated model2vec file says so.** A pooling head over a graph whose output has no per-token axis threw
   `IndexOutOfRangeException` on every call; `OnnxProvider.FromDirectory` now throws `InvalidOperationException` naming the output, and disposes the session it opened. A cut-short `model.safetensors` is an
   `InvalidDataException`, not an `EndOfStreamException`.
-- **Generation backends no longer throw for a very long budget, hand sd-cli a relative path, or call an empty piper run a success.** A request `TimeoutSeconds` past about 49.7 days (or a `TimeSpan.MaxValue`
-  option) threw out of every HTTP backend's fail-safe call and now means no deadline. sd-cli's binary, model, work and LoRA paths are made absolute; a size side near `int.MaxValue` keeps its ceiling; a piper run that
-  streams no audio is `Failed`; an init image whose media type does not parse is `Unsupported`; and a ComfyUI or fal operation id that is not one path segment sends nothing.
 - **A running job stays cancellable, and a finished one is recorded through a shutdown.** One failed store read no longer ends the cancel poll, a store timeout
   no longer ends the poll or the slot heartbeat, and a handler's outcome is written even when the pass is already stopping. A cron that never occurs is said once
   per schedule, a cron of Feb 29 is found across 2100, and the in-memory job store keeps its own copy of a stage's arguments.
@@ -319,6 +354,20 @@ every addition.
   a dispose, a kill or a crash cancels each approver's token; a line nested past 64 levels is answered; a task event seen before a
   prompt no longer makes a failed turn read `Taken`; an unread kind is cut to 128 characters; and the auth code is spelled the same
   in every culture. `AgentRunOptions.WokenTurnQuiet` is refused above 49 days, which a timer cannot count.
+- **An ACP permission answer covers one call of one turn** (**D423**). `Deny` no longer falls back to `reject_always`, which the agent then kept as a
+  rule: with no `reject_once` the answer is `cancelled`, as `AcpPermissionAnswer.Cancel` now says outright. A request that names another session, comes
+  while the session is being opened, or comes after a stop is `cancelled` and never shown to the approver; one still held when a kept run's turn ends
+  is answered instead of left waiting. An agent of another protocol version ends the open `protocol-version`, not `option-unsupported`.
+- **The ACP door's `ToolCall` carries the call's arguments.** `claude-agent-acp` opens a call with `rawInput: {}` and writes the arguments in
+  later updates, which the door dropped, so a host saw which tool ran and never on what. Such a call is now yielded once, when its arguments are
+  whole and before its result; one whose agent states them at once, or states none, is yielded at once as before.
+- **An ACP agent's sign-in notice is no unread frame.** `auth/status_update` holds the account's address, organisation and plan, and its text
+  rode `SessionEnded.Unread` on every turn.
+- **Disposing a kept run always returns, and only once the run is over.** A second `DisposeAsync` returned while the first still waited for the
+  process, and one whose process its kill did not end never returned; it now ends after a second grace and says so.
+- **A Claude plan that has ended is a limit an owner must clear** (`RestrictionCause.Credit`), where Claude Code's sentence for it read as a fatal
+  failure that held no account; and an ACP error whose words are the model's own long answer is read by its fields alone, so an answer that
+  writes about a limit or a sign-in no longer reads as one.
 - **The agent account pool reads a hold a newer build wrote as still holding,** where an unknown `cause`, `subject` or `recovery`
   word dropped the hold and freed its seat. It also stores a restriction's `Window` and `Scope`, skips a blank or repeated id
   instead of failing every load, and refuses an `AttemptLease` or `UnknownProbeAfter` above 3650 days, which threw from every pick.
@@ -341,17 +390,6 @@ every addition.
   managed half 1.31.1, and 10.0.14 for the `Microsoft.Extensions.*` band and `System.Security.Cryptography.ProtectedData`.
   A consumer that pins a lower patch of one of these meets NU1605 until it raises its own `PackageReference`, and an application
   that adds an `LLamaSharp.Backend.*` or an ONNX Runtime backend takes the matching version. No Lyntai member changed.
-- **fal's documented behaviour is confirmed by a run on a funded account, with no API change.** `FalProvider` read
-  `request_id`, `status`, `url` and `content_type`, `IN_QUEUE` and `COMPLETED`, and owner-and-app addressing for a sub-path
-  model correctly; fal reports no cost on its own queue. A request whose input cannot be downloaded is accepted, polls
-  `COMPLETED` with no `error` field and fails at the result fetch with `422`, so the render reports `Failed` there and
-  `FalOptions.ErrorField` does not see it. The docs now say what was measured and what was not (`docs/generation.md` §3).
-  A third run confirmed the rest with no default corrected: `IN_PROGRESS`, `queue_position` on a status read, a cancel
-  (`202`, a request; one that lands polls `Failed` with `client_cancelled` through `ErrorField`), a video model, and an
-  object-valued field through `JsonFields`. A fourth run read fal's per-request billing events: a request that fails at the
-  model and a cancel that lands bill nothing, and a cancel that does not land bills the render, so `FalProvider` reports no
-  cost on either and nothing changes; a second cancel form (`200`, then `Succeeded` at the poll and `499` at the fetch) is
-  documented. Only the Hugging Face route is still unmeasured.
 - **"You've hit your usage limit" and a spend cap classify as `RateLimited`**, so the router benches that account
   instead of reading the turn as an ordinary failure and asking it again. Both CLI agent doors read the failure
   from their own failure fields before any sentence, and the same sentences now decide a provider call and an
@@ -366,7 +404,7 @@ every addition.
   maps and the package table, and its links are absolute — nuget.org resolves a relative link against itself.
   Every feature, its semantics and its sample are in the guide, unchanged.
 - **Every package carries an icon, this changelog as its release notes, and tags for what it serves** —
-  pgvector, ONNX, GGUF, MCP, ComfyUI and the rest beside the shared set.
+  pgvector, ONNX, GGUF, MCP and the rest beside the shared set.
 
 - **Vector searches are faster, and a few memory writes cost less.** `SqliteVectorStore` searches in one pass
   and reads a payload for the winners only (about 3 times faster at 11,000 vectors), `InMemoryVectorStore` keeps a
@@ -408,6 +446,33 @@ every addition.
 
 ### Added
 
+- **The Claude CLI door carries the cost the CLI states.** A turn's result yields a `SessionCost` with its `total_cost_usd`, as written, before the
+  turn's one end, on a failed turn too. Until now only the protocol door had one, so a host on the CLI read a stated cost as unknown. A turn that was cut
+  off has none. It is the CLI's own figure, which may include earlier turns: keep each, and add none up.
+- **A guide program that goes on where another agent or process left off** (`docs/agent-sessions.md`): one database file, two makers' agents, and a stop and a
+  crash in the middle of a step. The release check runs it from the packages.
+- **`RunAsync` says what a failure was.** `AgentSessionResult.Failure` is the terminal's own `AgentFailure`: its kind, and whether the prompt had
+  been delivered. Until now only a reader of the events had it.
+- **An ACP session runs under what the turn asked for, and says what moves** (**D423**). The door sets the permission mode, then the model, then the
+  effort, each judged by the agent's newest answer; it set the model first, and a mode that brings its own then ran the prompt on another. A mode is
+  also set where the agent states it as a config option. New events: `AgentSettingsChanged`, `SessionCost` (the agent's own figure),
+  `PermissionRequested` (a held request's place in the stream) and `UnreadLine`. `IAgentRun.Offers` holds the settings as last stated.
+- **A kept run takes images, and opens without a container** (**D423**). `SendAsync(new AgentPrompt(text) { Images = […] })` where `run.TakesImages`;
+  the `claude` CLI's run refuses them. `AcpAgentSession.OpenRunAsync` opens a run from a session built for it. On the session and on
+  `AddAcpAgentSession`: `cancelGrace` (infinite leaves a stop to the host), `listedModelsOnly` and `sessionMeta` (the open's `_meta`).
+- **An ACP agent's own notifications and methods reach the host** (**D426**). `IAcpExtensionReader.ReadNotification` reads any notification but
+  `session/update`, in its place (`AcpExtensionNotification` passes one on whole). A kept run is an `IAcpAgentRun`: `RequestAsync` sends a method that
+  begins with `_` and answers an `AcpExtensionReply`, which is also an event in the turn; `BetweenTurns` tells what came while no turn ran; and
+  `InitializeResult` and `OpenResult` are the agent's own answers. The library interprets none of it.
+- **An MCP server of a session has its own headers, and may be reached by SSE** (**D423**). `AgentMcpServer.Headers` and `AgentMcpServer.Sse`, on the ACP
+  and Claude doors; the Codex door refuses both.
+- **`IProcessRunner.ResolveWorkingDirectory` says where a child of that runner starts** (**D423**), with this machine's own rules as its default body. A
+  runner whose children live elsewhere overrides it, and a decorator forwards it. The ACP door hands the answer to the agent and to the spawn.
+- **A kept run on the `claude` CLI takes a word while a turn runs** (**D414**). `SendAsync` on a busy run writes the line, and the
+  earlier turn's end says where it landed: `folded` when the CLI took it into the running turn, or the turn's own end when the CLI
+  finished first and the word is the next turn. The run reads it from the CLI's echo (`--replay-user-messages`, now in a kept run's
+  launch), holds a later word until the line before it is taken up, and sends no interrupt while one is on its way. The door states
+  `queued-words` supported for claude 2.1.325.
 - **A graph store can delete an entry only while it reads as judged** (**D410**). `IConditionalDeleteMemoryGraphStore`
   (`DeleteIfUnchangedAsync`, and the `Unchanged` rule it applies) is held by all four shipped stores, and the graph engine's prune
   under a derivable age policy deletes through it, so a write landing after the prune judged an entry that changes what it judged
@@ -417,6 +482,40 @@ every addition.
   (`PruneAsync` with the policy's `InitialStability`) is held by all four shipped stores, and the graph engine's in-store prune calls
   it. A host's own store without it keeps its plain `PruneAsync`, which judges an unset entry by however that store reads a stored
   zero.
+- **The same words can be more than one entry, where the caller says they are** (**D417**). `MemoryWrite.Occurrence` names which happening a
+  write is: a message id, a diary line, a visit. Such an entry has its own metadata, valid time, re-check, links and end beside
+  every other in those words, and repeating the words and the key refreshes it alone. A write that states none behaves as before, on
+  every engine and store. `IOccurrenceMemory.FindAsync` asks whether one is already held, and `MemoryItem.Occurrence` reads the key back.
+  The graph engine holds it over all four shipped stores (`IOccurrenceMemoryGraphStore`; SQLite and Postgres add one nullable column); a
+  lexical, semantic or curated engine throws `NotSupportedException`, and so does a graph engine over a host's own store without
+  the interface. An exported entry that states one is a `v: 3` line, which an earlier version refuses to import.
+- **An expansion can name the kinds of link to follow** (`MemoryExpansion.IncludedKinds`), in place of its lens's choice, so a declared source is
+  read back whatever stronger link joins the same two entries.
+- **An assistant for an application you already have, as a sample whose `Recipe` project you copy and reference** (`samples/Lyntai.EmbeddedAssistant`).
+  It is source, not a package, and builds against the packages you install (`LyntaiVersion`, or your central versions, **D435**). Its page has a whole program to start from. It reads what people brought, acts through the application's own
+  methods after asking, and keeps up when a person, a paper or the model changes. A message is kept the moment it comes (`PostAsync`), also while another is
+  being answered, and every one gets its reply (`AnswerAsync`), after a restart too (**D433**). A step cut off half way, by a stop or by the process
+  dying, is told on the next turn as one nobody knows the end of, and everything done for a message is told to whoever goes on with it. `DeskTools.AskAsync` puts one question at a time to the person, and
+  says when the tool was started before, already ran for this message, or had a yes for the same call a moment ago (**D435**). **Another maker's agent can answer in the model's place and give the matter back** (`HandOverAsync`, **D434**): it is told what holds now with who said it, what was done, what is in
+  doubt and what is left, never what was taken back, and acts through the application's own tools and approver. The sample runs offline, and its checks use stand-ins, not a real model. `docs/agent-sessions.md` opens with who holds what.
+- **A session can open with what is still unsettled, through a host recipe** in `samples/Lyntai.OpenMatters` (**D415**). `MatterBook` keeps
+  what someone said is not settled as an entry of its own, brings it back once its day has come and it was not raised lately, and
+  replaces it with its outcome in one change. It stays apart from any other entry in the same words, and one that returns is opened again
+  in those words. A model can note one through `OpenMatterTool`. How strongly something was felt decides
+  none of it, and no benefit to people has been measured.
+- **A topic can lead back to how something felt and how that changed, through a second host recipe** in `samples/Lyntai.OpenMatters`
+  (`WANDER.md`). `FeelingWander` keeps the exact words, with their time, source and thread beside them, and walks the engine's own thread
+  and declared links through a lens of its own, so one match brings the whole thread, oldest first. The same words said at another time,
+  in another source or about another thread stay apart (`MemoryWrite.Occurrence`). `FromAsync` opens the same from one entry's reference,
+  such as a moment an open `wander` came upon. A lens the host registers under the same name decides which links both follow. A model can
+  look back through `FeelingWanderTool`. No benefit to people has been measured.
+- **Several companions can read the same words their own way, through a library** in `samples/Lyntai.Companions` (**D425**, **D427**).
+  `SharedWords` keeps what was said once, and a correction beside it with its reason. Each `Companion` has a memory of its own: what it
+  made of one line or several together, what each line did, why it weighed them so, and what it thought before. A correction marks the
+  understandings that rest on those words and changes none; each companion then changes its mind or keeps it, and says why. In a new session
+  a topic leads it back to the words, as they were and as they are. Every act carries the application's own id, so an application may
+  tell its events again at every start and nothing is written twice. A project's experience is a memory of its own too, which none of
+  this reaches. `Recipe` is a class library over Core alone, to reference from a checkout.
 - **Dreaming is available as a host recipe** in `samples/Lyntai.Dreaming` (**D398**). Approve individual
   refinements and two-way associations, revise earlier summaries and select short rules for context.
   Call `DreamAsync` to group without embeddings and check claims before review, and a fold's reasons whenever it
@@ -426,9 +525,13 @@ every addition.
   date. Review an intuition after new evidence, a wrong answer or direct feedback. Read the
   dated outcomes with `snapshot.Score()` and rebuild dependent summaries on the next dream.
   Direct links need no explanation and keep their separate allowance on `wander`.
+  A link's use reads as `Suggested by the dream:`, apart from what its sources say, and a check already being made also
+  refuses a link that takes two events for one. A request made for one occasion is not offered as a general rule (**D419**).
   A dream runs over what was added since the last one: the default `DreamRecipe.Incremental` brings each new
   entry beside its three nearest read neighbours, so a dream's cost follows what was added rather than the size of
-  the memory. `DreamOptions.Check` defaults to `Soft`, which rejects only a contradiction or a misattribution and
+  the memory. Windows start at the oldest unread entry; add `DreamRecipe.BothEnds` to take turns between the newest
+  and the oldest, so one book reads today's entries while a backlog is still being read (**D418**).
+  `DreamJournal.KeepProgressAsync` records what a dream read when none of its proposals is approved. `DreamOptions.Check` defaults to `Soft`, which rejects only a contradiction or a misattribution and
   lets a summary leave details out; `Hard` and `Off` remain settings, and `Off` refuses a fold that deletes
   originals. `DreamArrangement.Blend` lets a page give a place to the other lens's ranking, for example a `wander`
   page opening with lookup's top hit. `DreamGraph.AssociationsOf` lists a hit's dreamed links with their text, and
@@ -450,13 +553,8 @@ every addition.
 - **A chosen expansion can strengthen the edge it came by** (**D392**). With `MemoryLearning.StrengthenWalkedEdge` on a lens (off
   by default), an expansion a caller chose of an entry reached along an edge (`MemoryExpansion.Via`, the item's `Reach`) adds
   weight to that edge, where it exists; a walk passes each seed's reach, and its default selector strengthens nothing.
-- **A walk can share its items among edge kinds** (**D391**). `MemoryWalkOptions.KindShares` (off by default) caps the share of a
-  walk's bound each kind may fill, by the kind an item was reached along, so one kind every entry has cannot crowd out the rest;
-  direct hits are never capped.
-- **Similarity linking can limit hubs** (**D393**). `SimilarityLinkingOptions.HubLimit` (off by default) links a pair only when each
-  is among the other's k nearest (`MemoryHubLimit.MutualNearest(k)`), or stops linking an entry that already has n similarity
-  edges (`MemoryHubLimit.MaxIncoming(n)`). `IMemoryLinkingReader` gains the two reads they make: an entry's edges and its nearest
-  neighbours by stored vector.
+- **A linking policy can read the store it writes to** (**D393**). `IMemoryLinkingReader` gives it an entry's edges and its nearest
+  neighbours by stored vector, which is what a rule of your own against hubs needs (`HubLimit.cs` in the bench is one).
 - **The vector channel can correct for hubs** (**D396**). `SemanticSeedOptions.HubCorrection` (off by default) ranks a candidate by
   `2·cos(q,x) − r(x) − r(q)`, so an entry close to everything stops outranking one close to the query alone; on, its relevance is
   that score rescaled into [0, 1], and it needs a vector store that reads stored vectors back.
@@ -474,10 +572,6 @@ every addition.
   of another task, and holds or fails the write as a relation does. `MemoryLink.Inbound` lets a linking policy write an edge into the written entry. `ThreadLinkingPolicy`, also
   registered and inert until `AddMemoryThreadLinking(new ThreadLinkingOptions { Key = "thread" })` names a metadata key, links a
   write to the previous one carrying the same value under it, so a conversation runs through interleaved writes.
-- **A traversal policy sees how connected the entry it reaches is, in the edge's own kind** (**D397**).
-  `GraphNeighbour.KindDegree` and `MemoryTraversalEdge.ToKindDegree` count the edges of that kind leaving the reached entry, so
-  a policy can let a hub arrive later without counting other kinds against it. The shipped traversal does not use it. **A host's
-  own `IMemoryGraphStore` fills `KindDegree`.**
 - **An item reached by traversal says how far, from where and along what** (**D389**). `MemoryItem.Reach` (`MemoryReach`) is null
   on a direct hit; on a recall's hop candidate, an expansion's neighbour and a walk's arrival it gives the steps from the nearest
   hit, that hit, and the last edge's source entry, kind and stored weight, so a caller tells an answer from an association.
@@ -499,14 +593,9 @@ every addition.
 - **A run kept across turns on the `claude` CLI door** (**D375**). `AddClaudeCliAgentSession`'s provider is also an `IAgentRunProvider`:
   one `claude -p --input-format stream-json` process with stdin held open, a user line per turn, each turn ended by its own `result`, and
   `SessionId` known from the first turn. `StopAsync` sends the CLI's interrupt; the turn ends failed with the new
-  `AgentRunSubtypes.Cancelled`, and the next turn runs on the same process. A word on a busy run is refused `run-busy`, and the door offers
-  no steer and no woken turn; it states `kept-run` and `keeping-stop` supported for claude 2.1.281 and `queued-words` unknown. On the
+  `AgentRunSubtypes.Cancelled`, and the next turn runs on the same process. A word on a busy run is taken (**D414**, above), and the door
+  offers no steer and no woken turn; it states `kept-run` and `keeping-stop` supported for claude 2.1.281. On the
   one-turn session too, a result an interrupt cut now reads `cancelled`, and an aborted partial message yields no event.
-- **A durable generation job's backend render can be cancelled, and a queued stage can bound its polling** (**D369**, **D370**).
-  `GenerationJobCancellation.CancelAsync(queue, providers, jobId)` cancels the job, then asks the backend holding its submitted operation
-  to cancel it (cancelling the job alone still leaves the render running). `GenerationPipelineJobOptions.MaxPollDuration` (null,
-  unbounded, by default) fails a stage polled that long since its submission, naming the operation; a stage checkpointed by an earlier
-  build stays unbounded.
 - **`IIdempotentUsageTracker` records a spend once per key** (**D371**), with `PruneRecordKeysAsync` for the host; the in-memory,
   SQLite and Postgres trackers implement it (new table `lyntai_usage_record_key`, migration `M202611151020_UsageRecordKey`).
 - **An MCP tool's image can reach the model** (**D354**). `McpToolset.FromClientAsync(client, new McpToolsetOptions { MaxImageBytes = … })`
@@ -514,6 +603,10 @@ every addition.
   results (on the prompt protocol, on the observation's own turn). The line naming each block stays in the text, an image over the cap is
   that line alone, and audio and blobs stay lines; the default, `0`, is today's text-only behaviour. A host's own tool does the same by
   implementing `IAttachmentTool`, returning a `ToolObservation`; `GatedToolResult.Attachments` is empty when a guard rewrote the text.
+- **An app can show a person what an MCP tool returned, from the call the model made.** `McpToolset.FromTools(listed, options)` adapts
+  tools the app listed itself, with their titles and annotations, and asks the server nothing. `McpToolsetOptions.OnResult` hands the app an
+  `McpToolResult` per answered call: the tool, its arguments and the server's own `CallToolResult`, with the real `IsError` and every image,
+  audio clip and file. What the model reads and `MaxImageBytes` are unchanged, and nothing is stored (`docs/guide.md` §Tool-calling).
 - **`IConditionalKeyValueStore`: insert-if-absent beside `IKeyValueStore`** (**D356**). Every shipped key-value store implements
   `SetIfAbsentAsync`, and `EnvelopeSecretVault.GenerateMasterKeyAsync` uses it, so two processes generating a master key over one store
   agree on one and the other throws `InvalidOperationException`, where through 3.5.3 the second stranded the first's secrets. A host's own
@@ -536,17 +629,33 @@ every addition.
   address are printed for a person to open on another device: the Codex provider and its agent door run `codex login --device-auth`, read
   from codex 0.169.0's own usage text and not run here, and the Claude ones refuse it before a spawn, since `claude auth login` (2.1.325)
   has no such flag. Through `IAgentAuthSource.LoginAsync` the code reaches the host's `onOutput` while the login still waits.
-- **A provider-neutral session context, a rendering port and a bounded head** (**D344**). `SessionContext` is an immutable, append-only log of
-  typed entries (`Work`, `Decided`, `Found`, `Standing`, `Tree`), each with an id a later entry may supersede; nothing is deleted and no model
-  writes it. `IContextRendering` states what a provider's door can be handed and renders the context in a `ContextForm`: `Resume` (the
-  conversation's own token plus the host's entries since a position, as words, only where `AgentHandover.Decide` allows it), `Prompt`
-  (`ContextHeadComposer`, a bounded head that generalises `AgentBriefComposer`, plus the files that hold the rest, the floor for an agent
-  that takes no conversation in) and `Seed`, the main path: a provider's `IConversationSeedWriter` writes the host's recorded turns, tool
-  calls and results (`SeedConversation`) and every live entry, as the host's words, in its agent's own resumable format, and the host places
-  the files and resumes under the id. A writer states `Unknown` until its provider's test resumes one on the real agent, and
-  `SeedWriterConformance.Check` is the test every writer calls: pure, files relative to the agent's home, read back equal.
-  `StandardContextRendering` is the implementation a door without its own needs; its `ReadBack` maps a turn to one
-  agent-claimed where-it-stands entry. A prompt a rendering composed is never recorded as the host's words. **No vendor's writer ships yet.**
+- **Work can change hands: one record of it, and any agent goes on from there** (**D344**, **D429**). `SessionContextLog.Open(contextId, agent)` is an
+  `IAgentSession` over a record kept in the registered conversation store. The same agent goes on in its own conversation and hears only what is
+  new; another maker's starts one and is told what was asked, corrected and decided, what is left to do, what tools did, and **which step was begun and
+  never answered**. Each entry says who, when, and where its original is, and a replaced one is history. The first words are bounded
+  (`ConfigureSessionContext`: `PromptBudget`, and `StepCharacters` for what is kept of a call), and a `folder` holds the rest. The parts stand
+  alone: `SessionContext`, `AgentHandover.Decide`, `SessionContextLog.RecordAsync` for a kept run, an `IToolLoop` or an old log of your own, and `IContextRendering`
+  with its forms `Resume`, `Prompt` and `Seed`. Seed writes the record as the agent's own resumable conversation through a provider's
+  `IConversationSeedWriter`, held by `SeedWriterConformance.Check`; **no vendor's writer ships yet.**
+- **One turn at a time holds the work, and another process can ask for it** (**D431**). A second `Open` on a context in use is refused as `work-held`, with nothing kept
+  or sent, and `HolderAsync` says which agent is at work, for whom and in which process. `AskToHandOverAsync` asks it to let go: it finishes the step it is in, and its
+  own host sees it end as `work-handed-over`. A turn whose process died holds nothing, which is looked up and never timed; one of another machine, or of a container that was
+  started again, is the host's to decide (`takeOver`, **D436**). A database that goes away and comes back leaves a turn that can still be asked, and frees the work of one that ended meanwhile.
+- **What people ask while an agent is at work is kept, done once, and answered until it was handed back** (**D432**). `SessionContextLog.AddRequestAsync` keeps a request at
+  any moment and from any process; the same `reference` again is the same request. A turn with a blank `Prompt` takes one: what was cut off first, with its finished steps told, then the oldest that
+  waits, and with nothing left it asks no agent (`nothing-left`, said once the work is free again, so nobody it refused is left waiting). An application's own loop takes requests up too, opened as an agent, and
+  `SessionContextEntry.Request` says which one an entry was for (**D433**), and `Tool` which registered tool a step was that the application ran itself (**D434**). `RequestsAsync` says how far each has got and holds its `Answer`, `LeftOffAsync` finds the open ones after a restart, and
+  `CloseRequestAsync` ends one that was handed back or is no longer wanted.
+- **What became of a tool call that was cut off can be looked up** (**D431**). `IRecoverableTool` (`RecoverableFunctionTool` for two delegates) gets a key for each call and
+  answers `Done`, `NotDone` or `Unknown` for one nobody has the answer of; the next turn asks it before an agent is told, and `SettleAsync` does so for a turn of your own. Calls of the
+  application's tools are written down before they run, in the loop and over MCP alike.
+- **Work left off is found and gone on with** (**D431**). `LeftOffAsync` lists what a restart cut off; a blank `Prompt` goes on with it without a request in anybody's name; `toolsFor` serves the
+  application's tools for the turn; and a newcomer's to-do list keeps what the last agent's still had open.
+- **An agent that runs its own loop can call the application's tools** (**D429**). `AddMcpToolHost()` with no connector registers `IAgentToolServer`:
+  `ServeAsync` serves the registered tools for one turn or run, behind the same guards and approvers and a token of its own, and its `Servers`
+  go into `AgentSessionOptions.McpServers`. Until now only a CLI completion got them.
+- **A memory tool can say where an entry comes from.** `AddMemoryTools(…, showMetadata: ["source"])` tells the metadata keys you name beside each item.
+  Nothing else of an entry's metadata is told, and by default none is.
 - **A graph memory recall can find an entry by its identifier, say how strong the hit is, return the matching passage, and refuse an
   entry too long to read** (**D377** to **D380**). `AddMemoryIdentifierSeeds()` registers `IdentifierSeedSource`: an identifier-shaped
   word of the query (`D123`, `ABC1d`, `ISSUE-42`) is looked up alone, and an entry that holds it whole and in the same case leads the
@@ -723,15 +832,6 @@ every addition.
   `Retry-After` carries its wait or its moment the same way. `ClaudeAgentSession` and `CodexAgentSession` take an optional
   `TimeProvider` in a new constructor, which the DI registration fills from the container, so the clock a sentence's time of day is
   read against is the host's; the earlier constructors are unchanged.
-- **The restriction rules are public over a snapshot the host stores** (**D247**). `AgentPoolReducer` is now a public static class
-  whose operations map an immutable `AgentPoolSnapshot` (the holds and each removed id's highest revision, as plain
-  `AgentHoldEntry` rows a host serialises itself and restores through `AgentPoolSnapshot.Create`) and an event to the next
-  snapshot and an outcome (`AgentPoolStep<T>`): `Observe` a failure as a hold, `Admit` a seat over its covering scopes (`Covering`,
-  with a door's allowance among them), `TakeSeat` against the whole applicable state with a lease token, `Succeed` and `Abandon` by
-  that token, `Clear` by id and revision, and `Discharge` on an `AgentPoolEvidence` that names the hold's id, revision and subject
-  key and the recovery kinds it answers. A lease is resolved only by the token that owns it, and a stale, foreign or unanswering
-  observation discharges nothing. `AgentAccountPool` is rebuilt on the same operations and behaves as it did; the stored hold format
-  is unchanged. The host keeps its own store and serialises its own writes.
 - **A host's own CLI agent program runs under the library's turn rules** (**D249**). `CliAgentTurn.RunAsync` runs a program through
   the `IProcessRunner` as the library starts its own and ends the turn as the built-in CLI doors do, over an `ICliAgentLineReader` the
   host supplies: `Read` turns a line into events, and `ReadEnd` is told once when the output ends, with the exit code (0 on a clean
@@ -901,29 +1001,6 @@ every addition.
   `MemoryEndOutcome.Changed` and writing nothing. A re-remember moves the revision only when it changes the headline, grade,
   metadata, valid time or re-check, on every store (**D409**), so a review read before an identical one still applies. Two nullable columns in one migration on SQLite and Postgres (`ended_reason`,
   `revision`), and `endedReason` on the portable line, where an import refuses one that comes without the end it explains.
-- **An example image pipeline: `samples/Lyntai.ImagePipeline`** (**D230**). It drives `ComfyUiProvider` through five
-  API-format workflow templates (setup image, variation, compose from style, subject and pose references, inpaint, upscale),
-  each mapped by a manifest to the provider's option keys. Every step writes a recipe (template and its hash, fields, seed,
-  models, inputs and the output's pixel hash), and a replay compares decoded pixels. No library type or option changed;
-  `docs/generation.md` §12 has the model layout, the node packs, the role mapping and the recipe format.
-- **A generation request names a checkpoint, LoRAs and sampling parameters, and each backend declares which it honours**
-  (**D231**). `MediaRequest` gains `Checkpoint`, `Loras` (`MediaLora`: a name and a weight), `NegativePrompt`, `Seed`,
-  `Steps`, `CfgScale`, `Sampler` and `Scheduler`, and a durable job carries them. `ProviderCapabilities` gains
-  `Parameters` (names in `MediaParameters`; empty honours none) and `Unhonourable(request)`. The router skips a backend
-  that does not declare a parameter a request names, and every backend refuses one it does not declare before any
-  call (`Unsupported`, through `ParameterRefusal`): the three local ones, and `OpenAiImageProvider`, `FalProvider` and
-  `PiperProvider`, which declare none. A checkpoint is never silently ignored. Size stays the advisory
-  `Options["size"]`. New options: `LocalDiffusionOptions.CheckpointDirectory` and `LoraDirectory` (each declared only when
-  set), `Automatic1111Options.HonouredParameters` (defaulting to what stable-diffusion.cpp's `sd-server` honours) and
-  `LoraRequestField` (its `lora` payload field, listed from the server before a render), and ComfyUI's `*-path`
-  option keys, which name the graph field for each parameter, each LoRA and the size hint.
-- **`FalOptions.RequestPaths` sets the path a sub-path fal model is polled, fetched and cancelled under** (**D232**).
-  Keyed by the model id as submitted; a model not listed keeps the owner-and-app default, and the submit goes to the
-  model's own path either way. A host whose model fal addresses differently corrects it in configuration.
-- **`FalOptions.JsonFields` names the `Options` keys fal receives as raw JSON** (**D232**), for a field that is an object
-  or an array, such as a custom `image_size`. Every other option is still a string, and the type of
-  `MediaRequest.Options` is unchanged. A listed key whose value is not valid JSON is refused as `Unsupported` before
-  any call, naming the key.
 - **A failed agent turn says what failed** (**D219**). `SessionEnded.Failure` is an `AgentFailure` on every failed
   turn of both CLI agent sessions, null on a good one: a `Kind` (`Limit`, `Access`, `Transient` or `Fatal`), an
   optional `Restriction` (what ran out, what it holds back and how it ends: a reset moment, a retry-not-before, an
@@ -978,12 +1055,6 @@ every addition.
   at the call. `AgentAccountPool`'s constructor takes the providers' descriptors last, and an account whose key is neither
   its choice's provider nor that provider's agent now throws when the pool is built rather than at `AddAgentAccountPool`.
   A hold already stored for an account filed under a provider id keeps its key.
-- **A transcript, a bounded brief and a hand-over decision** (**D228**). `RecordingAgentSession` folds any
-  `IAgentSession`'s events into an `AgentTranscript` (`AgentTranscriptRecorder`); `AgentBriefComposer.Brief` makes a
-  brief from it with no model: the host's words verbatim and first, the agents' output quoted as their claim, each
-  turn's last message, the last plan, host facts and a count of what was left out, within `MaxCharacters` (6000, set
-  by `AddAgentBrief`) counted in characters and cut in a stated order. `AgentHandover.Decide` resumes only for the
-  same provider, door and account with `resume` stated supported, and otherwise says why it starts fresh.
 - **An agent that speaks the Agent Client Protocol** (**D225**, **D226**). `AddAcpAgentSession(id, command, …)`
   registers it as its own keyed `IAgentSession` and `IAgentProvider`, one door `acp`: `initialize`, `session/new`,
   `session/prompt`, `session/resume` or `session/load` by what the agent states, and `session/cancel` on a cancel. Its
@@ -1064,8 +1135,7 @@ every addition.
   check let every call already in flight overshoot a cap. With a hold set, each call reserves that amount before
   it runs, admitted only if spend plus every in-flight hold still fits, and settles to what it reported
   afterwards, whether it succeeded, failed or was cancelled; a hold whose caller died stops counting after
-  `ReservationLifetime` (15 minutes). The text door, the generic router's governance and the inline and
-  streaming media doors use it; a media submission keeps the soft check. The optional `IReservingUsageTracker`
+  `ReservationLifetime` (15 minutes). The text door and the generic router's governance use it. The optional `IReservingUsageTracker`
   is the capability, implemented by the in-memory, SQLite and Postgres trackers — atomically on both databases,
   so the cap holds across processes. Migration `M202610241822_UsageReservation` adds the
   `lyntai_usage_reservation` table. Unset, nothing changes, and a custom tracker keeps the soft check.
@@ -1115,6 +1185,61 @@ every addition.
 
 ### Fixed
 
+- **Off Windows, an MCP tool host that was let go of could throw `HttpListenerException : Address already in use`**, and fail the call or the agent's turn it had served. Its listener was closed twice, and
+  the second time took the port again.
+- **A long tool step's heartbeats are no longer counted as frames the Claude door could not read.** `tool_progress`, which the CLI repeats while a call
+  runs, filled `SessionEnded.Unread`, where a host looks for a CLI that has changed. It is no event: a call is still one `ToolCall` and one `ToolResult`.
+- **A forgotten text is gone from the SQLite file too** (**D428**). Through 3.5.3 `ForgetAsync` left it where no recall looks and any reader of the
+  file finds it. Deleted rows are now overwritten, and a forget merges the full-text index, which takes longer the larger the index is. What an
+  earlier version deleted stays until you run `VACUUM` once. A connection factory of your own sets `PRAGMA secure_delete=ON` to have it.
+- **On Windows a cancelled, timed-out or abandoned run ends everything its child started** (**D424**). A process whose own parent had already
+  exited was out of reach and kept running. `ProcessRunner` now holds each child in a job object, so it ends with the run, and all of them end
+  if your application dies during one. A child that ends by itself still leaves running what it started. Cancelling a sign-in can
+  close a browser it had to open. A custom `IProcessRunner` and the other platforms are unchanged.
+- **The response cache stores a reply only under what served it** (**D176**). Through 3.5.3 the cache and the router each read the
+  consumer's live route, so a route changed between the two reads stored one backend's reply under another's key, and it was served
+  after the route changed back. A client that could not use the route, a default order edited while a call ran, and a layer inside the
+  cache that changed `Consumer` could each do the same. A cacheable call now reads the route once, a change takes effect from the next
+  call, and a reply from anything its key does not name is returned and not stored. Existing entries still hit; one stored wrongly
+  before lasts until its TTL.
+- **Two tracing scopes on one recorder keep both calls' scores** (**D193**). Through 3.5.3 each `TextCallTracing.Into` counted from 0, so
+  the second scope's `{SessionId}#0` replaced the first's. The count is now the recorder's.
+- **What a failed attempt spent is counted wherever the backend stated it** (**D163**, **D350**). Through 3.5.3 a CLI stream that faulted
+  after its result line, an embed whose later batch failed, and an embed or a rerank answered with something unusable each dropped the
+  usage they had read, and the ledger recorded an embed's or a rerank's last attempt alone,
+  or nothing when the call was cancelled or threw after one. **A budget that caps embeds or reranks can
+  be reached sooner**, because it now counts retries and fallbacks. An embed whose `usage` states no prompt count reports null, not 0.
+- **A text call that ends with no answer is billed for what its backends had reported** (**D350**). Through 3.5.3 a completion or a stream that
+  was cancelled, or left early by its reader, recorded nothing: not the attempts before it, not the answer an HTTP resend was replacing,
+  not a CLI's printed result. It is now recorded once, as one call, with `ReserveCostUsd` set or not, and **a budget can be reached sooner**. A
+  split embed's finished batches count the same way. What a backend had not reported is not estimated. A provider's stream may state its total
+  so far in `TextChunk.Usage` before the terminal, as the HTTP provider does when the server repeats its count; the router uses it and hands on
+  only the terminal's. A stream cancelled between two backends no longer asks the second.
+- **A usage ledger that fails no longer replaces a cancel**: when the call has no answer the failure is logged as an error, naming what was
+  not recorded, and you get your `OperationCanceledException`. On an answered call it still throws.
+- **A graph-memory read or delete on Postgres no longer grows with entries it does not return** (**D416**). Through 3.5.3 deleting one
+  entry scanned every stored subject, listing a small task's subjects read every task's, and reading or reinforcing an entry by its id could
+  read the whole of an engine that Postgres had no statistics for yet. The same rows come back. **`M202612240226_MemoryReadIndexes`
+  adds five indexes and drops three that they replace**, on Postgres alone: it stops writes to the memory node, subject and metadata tables
+  while it builds them, about two seconds at 80,000 entries. Linking a write to the last one of its thread costs the same whatever other tasks
+  call theirs.
+- **A CLI completion that times out after printing its result carries that result's usage** on the `Timeout` reply.
+- **`UsageFinal.Model` is never the CLI's own placeholder.** Through 3.5.3 a message the `claude` CLI makes itself, such as an API error,
+  replaced the session's model with `<synthetic>`.
+- **A job, a trace, a score or a vector whose text no database can spell is stored on Postgres too** (**D359**). Through 3.5.3 Postgres
+  refused a lone surrogate or a NUL in one, and a job whose error held one stayed Running and ran again. Every backend now stores
+  U+FFFD in its place, at the write and the lookup. A SQLite lane, session id or vector collection already stored with a NUL is no longer
+  found by that name.
+- **The in-memory score store orders by UTF-8 bytes**, as the SQL stores do and its contract says.
+- **A hand-made copy in a file store is one record.** Through 3.5.3 a copied thread directory brought a deleted thread back after a restart, and
+  a copied message or prompt revision was read twice. The later file by name is read, and deleting a thread removes its copies.
+- **`LlamaSharpProvider` warns when it drops an attachment or a tool declaration**, as the CLI providers do; it sends the model text only,
+  and said nothing.
+- **`OnnxProvider` names the setting to change when a model cannot rerank** (`OnnxProviderOptions.Produces`). It told a caller to use
+  the class they were already using.
+- **An installed CLI is found while the host's thread pool is full.** Through 3.5.3 `ProcessRunner`'s PATH lookup read its answer on
+  a pool thread under a 2 s bound, so in a host with none free a CLI provider's `IsAvailable` was false for that call and the
+  router skipped it.
 - **`ScoringVerificationPolicy` gives no opinion on a recall with a blank query.** Through 3.5.3 it scored the candidates against an
   empty query and its best `EndorseCount` were promoted; the LLM judge already abstained there.
 - **A walk expands only entries of its query's task.** Through 3.5.3 a `MemoryWalkOptions.SeedSelector` returning an entry of
@@ -1167,12 +1292,6 @@ every addition.
   database (and its `-wal` and `-shm` files) open after the service provider was disposed, and a migration left its connections pooled
   too, so the file could not be deleted or moved until the process cleared every pool. The pool for that one file is now cleared when
   the container is disposed and after every `MigrationRunnerService.MigrateUp`; a factory the app supplies is left to the app.
-- **A ComfyUI render lost to a server restart no longer polls for ever** (**D369**). An empty history is read against `/queue`
-  (`ComfyUiOptions.QueuePath`), and a run in neither is `Failed`, naming the operation; an unanswered queue read still polls.
-- **ComfyUI's cancel no longer interrupts another caller's run** (**D370**). It deletes its own pending id from the queue, interrupts
-  only when its own id is running (sending `prompt_id`), and otherwise sends nothing.
-- **A queued render is billed once** (**D371**) when `generate_fetch` is called twice or a reclaimed job fetches it again, on a tracker
-  that records once per key; any other tracker still records every fetch.
 - **Postgres stores and matches a curated metadata value past about 2.7 KB** (**D360**), which the other backends always took.
   `M202611151010_CuratedMetaPrefixIndex` indexes `(key, left(value, 256))`, and a metadata match still compares the whole value. A key
   that long is still refused.
@@ -1183,23 +1302,13 @@ every addition.
   store is never handed a lone surrogate. `MaximalSalienceCompositionPolicy` skips a non-finite value another policy reported. A
   per-consumer or global rate that is NaN or too small to make a wait refuses the call (`MaxWait` is the bound) where it threw
   after taking a permit. `AddTextCallTracing` resolves its sinks again on the next call after a failed first resolution.
-- **A one-shot `claude` call no longer takes a subagent's words as its answer, and a hand-over brief no longer throws on a lone surrogate.**
-  A line naming a parent tool call is read as that subagent's, not the turn's. A tool name or message holding an unpaired high
-  surrogate threw `IndexOutOfRangeException` out of `AgentBriefComposer.Brief`. Two smaller ones: a `codex login status` text that
+- **A one-shot `claude` call no longer takes a subagent's words as its answer.**
+  A line naming a parent tool call is read as that subagent's, not the turn's. Two smaller ones: a `codex login status` text that
   negates "logged in" in a sentence reads as unknown (not authenticated) rather than signed in, and a Claude reset stamp with no
   offset is read as UTC where it was read in the host's zone. A usage reading is stamped by the clock the container registers.
 - **`LlamaSharpProvider` frees its weights when the executor fails to build, and `Dispose` waits for a generation in flight.** A throw
   building the executor left the weights on the field for the next call to load a second copy over; `Dispose` freed the model under a
   running generation. A call made after `Dispose` now answers `Failed` where it threw `ObjectDisposedException`.
-- **A refused fal submit is classified by its status.** `FalProvider` left the verdict of a refused submit to the
-  words of the answer; a `403` or `401` is now an auth failure and a `429` is rate-limited, so the router benches the
-  account instead of asking it again. fal's first answer to a submit on an account with no balance was
-  `403 {"detail":"User is locked. Reason: Exhausted balance. …"}`.
-- **A fal model with a sub-path is polled under its owner and app.** `FalProvider` polled, fetched and cancelled a
-  model such as `fal-ai/flux/schnell` under its full path, which fal's documentation says answers `405`, and a `405`
-  polls as still running, so such a render would never have been seen to finish. It now submits to the full path and
-  polls, fetches and cancels under `fal-ai/flux`, as fal documents; a finished render of `fal-ai/flux/schnell` has since
-  confirmed it, and the full path answered `405` (`docs/generation.md` §3).
 - **A bridged provider enforces its provider timeout.** `AddBridgeProvider` bounds a completion as a whole
   and a stream by inactivity, returning `Timeout` so routing can advance. Previously a hung delegate could
   hold the call until the caller cancelled.

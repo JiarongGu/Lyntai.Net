@@ -113,6 +113,17 @@ public class AgentSessionExtensionsTests
         Assert.Equal("", result.FinalText); // stayed empty despite the streamed deltas
     }
 
+    [Fact] // what a retry has to know is not lost to a caller of the result door
+    public async Task The_result_carries_what_the_terminal_said_of_the_failure()
+    {
+        var failure = new AgentFailure(AgentFailureKind.Limit, "test") { Delivery = AgentDelivery.Taken };
+        var session = new FakeSession([new SessionEnded(ProviderVerdict.RateLimited, true, null, "sid", null, "limit") { Failure = failure }]);
+
+        var result = await session.RunAsync(new AgentSessionOptions { Prompt = "q" });
+
+        Assert.Equal(failure, result.Failure);
+    }
+
     [Fact]
     public async Task No_terminal_event_yields_failed_result_with_diagnostic()
     {

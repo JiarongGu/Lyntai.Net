@@ -50,8 +50,7 @@ const csFiles = (r, dirs) => repoFiles(r, dirs).filter((f) => f.endsWith('.cs'))
 export function wireJsonSerializerUses(r) {
   // A root renamed out from under this list is REPORTED, never scanned as empty: a slashed path is invisible
   // to a dotted-namespace rewrite, and two such renames (D154) once left this predicate reading nothing.
-  const roots = ['src/Lyntai.Core/Inference', 'src/Lyntai.Core/Generation', 'src/Lyntai.Generation',
-    'src/Lyntai.Providers.Basic', 'src/Lyntai.Providers.LlamaSharp'];
+  const roots = ['src/Lyntai.Core/Inference', 'src/Lyntai.Providers.Basic', 'src/Lyntai.Providers.LlamaSharp'];
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
   const hits = roots.filter((root) => !fs.existsSync(path.join(r, root)))
     .map((root) => `<root missing: ${root}> — broken predicate`);
@@ -163,7 +162,7 @@ export function missingReleasedMigrations(r, released = RELEASED_MIGRATIONS) {
  *
  * COMMENT BODIES ARE BLANKED FIRST, and this predicate's own first run is why — the SECOND time in one
  * session that reading text without stripping comments produced a false positive (the other was D14's).
- * `Lyntai.Generation.csproj` carries a TEMPLATE inside `<!-- -->` showing what to write if the package ever
+ * A csproj may carry a TEMPLATE inside `<!-- -->` showing what to write if the package ever
  * needs to opt out, so a naive scan reports a package that opts out as silent when it does not opt out at
  * all. Blanking preserves line numbers so the report still points at a real line.
  */
@@ -314,7 +313,7 @@ export const DECISION_CLAIMS = [
   },
   {
     id: 'D14',
-    claim: 'wire JSON is hand-walked: no reflection JsonSerializer on a provider or generation reply',
+    claim: 'wire JSON is hand-walked: no reflection JsonSerializer on a provider reply',
     holds: (r) => wireJsonSerializerUses(r).length === 0,
     detail: (r) => {
       const hits = wireJsonSerializerUses(r);

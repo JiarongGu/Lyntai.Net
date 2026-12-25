@@ -15,6 +15,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
 
     public Task<Guid> EnqueueAsync(JobSpec spec, CancellationToken ct = default)
     {
+        spec = Utf8Text.Scrub(spec);
         var now = _clock();
         var id = Guid.NewGuid();
         var rec = new JobRecord(id, spec.Lane, spec.Type, spec.Payload, JobStatus.Pending, Checkpoint: null,
@@ -31,6 +32,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
 
     public Task<JobRecord?> ClaimNextAsync(string lane, string workerId, TimeSpan lease, CancellationToken ct = default)
     {
+        lane = Utf8Text.Scrub(lane);
         var now = _clock();
         var staleBefore = now - lease;
         lock (_lock)
@@ -63,7 +65,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
         lock (_lock)
         {
             if (!Owned(id, workerId, out var j)) return Task.FromResult(false);
-            _jobs[id] = j with { Checkpoint = checkpoint, ClaimedAt = now, UpdatedAt = now }; // renew lease
+            _jobs[id] = j with { Checkpoint = Utf8Text.Scrub(checkpoint), ClaimedAt = now, UpdatedAt = now }; // renew lease
             return Task.FromResult(true);
         }
     }
@@ -73,6 +75,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
 
     public Task<bool> ReportStageAsync(Guid id, string workerId, int done, int total, JobMessage? stage, CancellationToken ct = default)
     {
+        stage = Utf8Text.Scrub(stage);
         var now = _clock();
         lock (_lock)
         {
@@ -94,7 +97,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
         lock (_lock)
         {
             if (!Owned(id, workerId, out var j)) return Task.FromResult(false);
-            _jobs[id] = j with { StepLog = JobStepLog.Append(j.StepLog, message, now, stepLogCap), UpdatedAt = now };
+            _jobs[id] = j with { StepLog = JobStepLog.Append(j.StepLog, Utf8Text.Scrub(message), now, stepLogCap), UpdatedAt = now };
             return Task.FromResult(true);
         }
     }
@@ -112,6 +115,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
 
     public Task<bool> FailAsync(Guid id, string workerId, string error, DateTimeOffset? retryAt = null, CancellationToken ct = default)
     {
+        error = Utf8Text.Scrub(error);
         var now = _clock();
         lock (_lock)
         {
@@ -147,6 +151,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
 
     public Task<bool> DeadLetterAsync(Guid id, string workerId, string error, CancellationToken ct = default)
     {
+        error = Utf8Text.Scrub(error);
         var now = _clock();
         lock (_lock)
         {
@@ -302,6 +307,7 @@ public sealed class InMemoryJobStore(Func<DateTimeOffset>? clock = null, int ste
         // A non-positive limit asks for nothing, on every backend. Left unguarded the three disagreed: `.Take` gave empty, SQLite reads a negative LIMIT as NO
         // limit and returned the whole table, and Postgres threw. Same guard the memory-graph reads carry.
         if (limit <= 0) return Task.FromResult<IReadOnlyList<JobRecord>>([]);
+        lane = Utf8Text.Scrub(lane);
         lock (_lock)
         {
             IReadOnlyList<JobRecord> result =

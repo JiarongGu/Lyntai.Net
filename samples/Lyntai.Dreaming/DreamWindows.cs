@@ -16,7 +16,7 @@ internal static class DreamWindows
     // The shared fields and the wrapper of a compact window.
     private const int CompactHeader = 128;
 
-    internal static async IAsyncEnumerable<(DreamSource[] Sources, string Data, string? Rebuild)> Group(DreamSnapshot snapshot,
+    internal static async IAsyncEnumerable<(DreamSource[] Sources, string Data, string? Rebuild, bool Newest)> Group(DreamSnapshot snapshot,
         Dictionary<string, DreamChange> previous, DreamOptions options, IMemoryGraphStore? index, int overhead,
         [EnumeratorCancellation] CancellationToken ct, Func<DreamSource, IEnumerable<string>>? relations = null)
     {
@@ -70,11 +70,13 @@ internal static class DreamWindows
             var data = Data(sources);
             if (Size(data) + Size(Rebuild) > capacity + 2) continue;
             calls++;
-            yield return (sources, data, job.Key);
+            yield return (sources, data, job.Key, false);
         }
         var deferred = snapshot.Active?.Deferred ?? [];
         var unread = options.Recipe.HasFlag(DreamRecipe.Increment) ? snapshot.Unread.ToHashSet() : null;
         var close = options.Recipe.HasFlag(DreamRecipe.NearestOnly);
+        var bothEnds = options.Recipe.HasFlag(DreamRecipe.BothEnds);
+        var newest = bothEnds && snapshot.Active?.OldestNext != true;
         // Three neighbours per new entry is a share of any window. Reopened dreams are a count per window, so they
         // scale with it: three per 200 rows as measured, and at least one (D399).
         const int Nearest = 3, MeasuredRows = 200;
@@ -103,7 +105,7 @@ internal static class DreamWindows
         {
             ct.ThrowIfCancellationRequested();
             var seed = unread != null
-                ? pending.Values.FirstOrDefault(s => unread.Contains(s.Key))
+                ? newest ? pending.Values.LastOrDefault(s => unread.Contains(s.Key)) : pending.Values.FirstOrDefault(s => unread.Contains(s.Key))
                 : pending.Values.FirstOrDefault(s => !previous.ContainsKey(s.Key) &&
                     snapshot.Active?.Inputs.ContainsKey(s.Key) == false)
                     ?? deferred.Select(k => pending.GetValueOrDefault(k)).FirstOrDefault(s => s != null)
@@ -142,14 +144,16 @@ internal static class DreamWindows
             }
             if (close)
             {
-                // Each new entry brings its nearest read neighbours; the next new entry is the one closest to the seed.
+                // Each new entry brings its nearest read neighbours. The next new entry is the one closest to the seed,
+                // or at the newest end the next newest: by closeness a backlog would crowd out what just happened.
                 for (var (anchor, near) = (seed, related); ; near = await Near(anchor))
                 {
                     foreach (var source in pending.Values.Where(s => !unread!.Contains(s.Key))
                         .Select(s => (Source: s, Score: Close(anchor, near, s))).Where(x => x.Score > 0)
                         .OrderByDescending(x => x.Score).Take(Nearest).Select(x => x.Source).ToArray())
                         if (Add(source)) pending.Remove(source.Key);
-                    var next = pending.Values.Where(s => unread!.Contains(s.Key)).OrderByDescending(Affinity).FirstOrDefault();
+                    var rest = pending.Values.Where(s => unread!.Contains(s.Key));
+                    var next = newest ? rest.LastOrDefault() : rest.OrderByDescending(Affinity).FirstOrDefault();
                     if (next == null || !Add(next)) break;
                     pending.Remove(next.Key);
                     anchor = next;
@@ -165,7 +169,8 @@ internal static class DreamWindows
             var sorted = ordered.Where(window.Contains).Concat(parents).ToArray();
             var data = Data(sorted);
             calls++;
-            yield return (sorted, data, null);
+            yield return (sorted, data, null, newest);
+            newest = bothEnds && !newest;
         }
     }
 

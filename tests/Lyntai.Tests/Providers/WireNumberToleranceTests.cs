@@ -2,6 +2,7 @@ using Lyntai.Inference;
 using System.Net;
 using System.Text.Json;
 using Lyntai.Agents;
+using Lyntai.Providers.Basic;
 using Lyntai.Providers.ClaudeCli;
 using Lyntai.Providers.CodexCli;
 using Lyntai.Providers.Http;
@@ -151,17 +152,15 @@ public class WireNumberToleranceTests
     // ── the codex envelope ───────────────────────────────────────────────────
 
     [Fact]
-    public void The_codex_envelope_still_reads_an_unreadable_count_as_zero()
+    public void An_unreadable_codex_count_is_unknown_and_reads_as_zero_only_where_the_type_has_no_null()
     {
         using var doc = JsonDocument.Parse(
             """{"type":"turn.completed","usage":{"input_tokens":2.5,"output_tokens":7,"cached_input_tokens":1}}""");
 
         var usage = CodexEnvelope.ReadUsage(doc.RootElement);
 
-        Assert.True(usage.HasValue, "turn.completed carries a usage object");
-        Assert.Equal(0, usage!.Value.Input);
-        Assert.Equal(7, usage.Value.Output);
-        Assert.Equal(1, usage.Value.CacheRead);
+        Assert.Equal(new WireUsage(null, 7, 1, null), usage);
+        Assert.Equal(new TextUsage(0, 7, 1), usage!.Value.ToTextUsage());
     }
 
     // ── a negative count is no count (D258) ──────────────────────────────────
@@ -210,15 +209,15 @@ public class WireNumberToleranceTests
     }
 
     [Fact]
-    public void The_codex_envelope_reads_a_negative_count_as_zero()
+    public void A_negative_codex_count_is_unreported()
     {
         using var doc = JsonDocument.Parse(
             """{"type":"turn.completed","usage":{"input_tokens":-2,"output_tokens":7,"cached_input_tokens":1}}""");
 
         var usage = CodexEnvelope.ReadUsage(doc.RootElement);
 
-        Assert.Equal(0, usage!.Value.Input);
-        Assert.Equal(7, usage.Value.Output);
+        Assert.Equal(new WireUsage(null, 7, 1, null), usage);
+        Assert.Equal(new TextUsage(0, 7, 1), usage!.Value.ToTextUsage());
     }
 
     [Fact]

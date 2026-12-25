@@ -230,14 +230,35 @@ public sealed record AgentOfferedMode(string Id, string? Name);
 
 /// <summary>What the protocol door's agent offered in its open answer: yielded after the open and before any set or the
 /// prompt, on a turn that is then refused too, so a host can say what the agent would have taken. It is not the agent's
-/// answer to the prompt and never counts toward a prompt's delivery. Every list is at most 25 long, and nothing is inferred.</summary>
+/// answer to the prompt and never counts toward a prompt's delivery. Every list is at most 25 long, and nothing is inferred.
+/// What the session runs with once the turn's own settings are made is <see cref="AgentSettingsChanged"/>.</summary>
 /// <param name="Options">The config options, at most 25.</param>
 /// <param name="Modes">The modes, at most 25.</param>
-/// <param name="CurrentModeId">The mode the agent is in; null when it stated none.</param>
+/// <param name="CurrentModeId">The mode the agent is in, from its modes or from its option of category <c>mode</c>; null when it
+/// stated neither.</param>
 /// <param name="Truncated">Whether any list was cut to its bound.</param>
 public sealed record AgentOffers(
     IReadOnlyList<AgentOfferedOption> Options, IReadOnlyList<AgentOfferedMode> Modes, string? CurrentModeId, bool Truncated)
     : AgentStreamEvent;
+
+/// <summary>The session's settings are no longer what the stream last said: the agent changed its mode, model or another option by
+/// itself, or the turn's own sets moved what the open offered (then yielded before <see cref="SessionStarted"/>). It holds every
+/// setting as it now stands, never a difference, and comes in its place among the events, so a host that promised a mode sees the
+/// moment it was left. The library acts on none of it. It never counts toward a prompt's delivery.</summary>
+/// <param name="Now">The settings, read as the open's <see cref="AgentOffers"/> are.</param>
+public sealed record AgentSettingsChanged(AgentOffers Now) : AgentStreamEvent;
+
+/// <summary>The agent's request for leave is held for the host's approver: where the request stands among the turn's events, which
+/// the approver's own call, made on another thread, cannot say. A host that must read what came before a request matches the two by
+/// <paramref name="RequestId"/>. A request answered without the approver yields none.</summary>
+/// <param name="RequestId">The id the approver is handed with the request.</param>
+/// <param name="CallId">The <see cref="ToolCall.CallId"/> the request is about; null when it names none.</param>
+public sealed record PermissionRequested(string RequestId, string? CallId) : AgentStreamEvent;
+
+/// <summary>A line the agent wrote where its wire has only messages, and that is none: the protocol door's agent, or something it
+/// loaded, printed to its stdout. Nothing was read from it, and it never counts toward a prompt's delivery.</summary>
+/// <param name="Text">The line as written. It is the agent's own text: a host that logs it decides who may read the log.</param>
+public sealed record UnreadLine(string Text) : AgentStreamEvent;
 
 /// <summary>A tool call the agent's harness denied, as the turn's own report states it (Claude's
 /// <c>permission_denials</c>): the turn went on without the tool's result.</summary>
@@ -265,6 +286,15 @@ public sealed record AgentModelUsageEntry(
 /// <param name="Models">One entry per model the report lists, in its order.</param>
 /// <param name="MeasuredAt">When the library read the report off the wire, on its own clock.</param>
 public sealed record AgentModelUsage(IReadOnlyList<AgentModelUsageEntry> Models, DateTimeOffset MeasuredAt) : AgentStreamEvent;
+
+/// <summary>What the agent says its session has cost so far (the protocol door's <c>usage_update</c> cost; on the Claude CLI door the
+/// <c>total_cost_usd</c> of a turn's result): each one replacing the last, and the agent's own figure. The library prices nothing and
+/// adds nothing up. <b>What "so far" covers after a resume is the agent's to say</b>: a new process may count from zero or go on from
+/// the conversation's earlier turns, so a host that keeps figures across restarts keeps each on its own. A turn that was cut off
+/// before its end has none, which is unknown and not zero.</summary>
+/// <param name="Amount">The amount, in <paramref name="Currency"/>.</param>
+/// <param name="Currency">The currency as the agent spells it (<c>USD</c>); null when it states none.</param>
+public sealed record SessionCost(decimal Amount, string? Currency) : AgentStreamEvent;
 
 /// <summary>How full the agent's context window is, as the agent reported it mid-turn (the protocol door's
 /// <c>usage_update</c>). These are context figures, not the token counts of a <see cref="UsageReading"/>, and each is the

@@ -135,10 +135,9 @@ public sealed class MultiplicativeRankingPolicy(MultiplicativeRankingOptions? op
             // Math.Max(1, …) on the raw bag value is NOT enough: a stored value below 1 would REDUCE the
             // score (nothing in the model means "less findable than neutral"), and a non-finite one makes
             // `boost`, and so the whole product, NaN — Math.Max(1, NaN) is NaN by IEEE 754.
-            var salience = MemorySignals.Salience(c.Node.Signals);
             var boost = _options.SalienceRankWeight <= 0
                 ? 1
-                : 1 + _options.SalienceRankWeight * Math.Log(salience);
+                : 1 + _options.SalienceRankWeight * Math.Log(MemorySignals.Salience(c.Node.Signals));
             // A candidate nobody asked a relevance question of contributes NO relevance factor — 1, the
             // multiplicative identity — rather than its unearned score. Both alternatives are defects this
             // repository measured (D97): the stores used to report a fabricated 1 here, which let an

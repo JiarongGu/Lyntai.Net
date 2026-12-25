@@ -240,7 +240,7 @@ public class ScoringVerificationPolicyTests : MemoryVerificationPolicyContractFa
     [Fact]
     public void A_named_backend_is_matched_case_insensitively_like_every_other_id_lookup_here()
     {
-        // TextRouter, MediaRouter, IToolRegistry and BoundedProviderPool all fold case; an ordinal
+        // TextRouter, IToolRegistry and BoundedProviderPool all fold case; an ordinal
         // table here would make a backend reachable by the router and invisible to this seam.
         _ = Policy([new FakeScorer(_ => [1.0], "Accurate")], "accurate");
     }

@@ -466,7 +466,7 @@ new decision overturns an old one, rewrite the old entry as a stub pointing here
 | [D394](#d394--writes-are-linked-in-sequence-by-default-and-the-engines-own-read-does-not-walk-those-edges-2026-11-28) | 2026-11-28 | writes are linked in sequence by default, and the engine's own read does not walk those edges |
 | [D395](#d395--re-linking-is-a-callers-explicit-act-over-the-edges-linking-policies-own-2026-11-28) | 2026-11-28 | re-linking is a caller's explicit act over the edges linking policies own |
 | [D396](#d396--the-vector-channels-hub-correction-runs-at-recall-from-stored-vectors-and-reports-the-score-it-ranks-by-2026-11-28) | 2026-11-28 | the vector channel's hub correction runs at recall, from stored vectors, and reports the score it… |
-| [D397](#d397--a-traversal-edge-carries-the-reached-entrys-out-degree-in-the-edges-own-kind-2026-11-29) | 2026-11-29 | a traversal edge carries the reached entry's out-degree in the edge's own kind |
+| [D397](#d397--a-traversal-edge-does-not-say-how-connected-the-entry-it-reaches-is-2026-11-29) | 2026-11-29 | a traversal edge does not say how connected the entry it reaches is |
 | [D398](#d398--a-dream-is-a-host-selected-reading-with-evidence-kept-at-the-source-2026-12-17) | 2026-12-17 | a dream is a host-selected reading, with evidence kept at the source |
 | [D399](#d399--a-dream-runs-over-what-was-added-and-is-checked-softly-by-default-2026-12-19) | 2026-12-19 | a dream runs over what was added and is checked softly, by default |
 | [D400](#d400--a-retired-measurement-moves-to-a-tracked-archive-the-gate-still-reads-2026-12-20) | 2026-12-20 | a retired measurement moves to a tracked archive the gate still reads |
@@ -483,8 +483,31 @@ new decision overturns an old one, rewrite the old entry as a stub pointing here
 | [D411](#d411--a-remember-that-supersedes-is-one-change-where-the-store-can-make-it-one-2026-12-20) | 2026-12-20 | a remember that supersedes is one change where the store can make it one |
 | [D412](#d412--a-graph-store-reads-a-non-finite-stability-as-unset-and-unset-reads-as-the-policys-initial-stability-2026-12-20) | 2026-12-20 | a graph store reads a non-finite stability as unset, and unset reads as the policy's initial stab… |
 | [D413](#d413--non-finite-values-a-sql-graph-store-already-holds-are-healed-once-by-a-migration-2026-12-20) | 2026-12-20 | non-finite values a SQL graph store already holds are healed once, by a migration |
+| [D414](#d414--the-claude-clis-kept-run-takes-a-word-into-a-busy-run-and-the-clis-echo-says-where-it-landed-2026-12-22) | 2026-12-22 | the claude CLI's kept run takes a word into a busy run, and the CLI's echo says where it landed |
+| [D415](#d415--an-unsettled-matter-is-stated-and-a-host-recipe-brings-it-back-without-a-question-feeling-never-stands-for-it-2026-12-24) | 2026-12-24 | an unsettled matter is stated, and a host recipe brings it back without a question; feeling never… |
+| [D416](#d416--on-postgres-a-memory-read-checks-the-task-by-the-entrys-own-id-and-its-indexes-end-where-the-read-does-2026-12-24) | 2026-12-24 | on Postgres a memory read checks the task by the entry's own id, and its indexes end where the re… |
+| [D417](#d417--which-happening-an-entry-is-is-the-callers-to-state-identity-is-the-words-and-the-occurrence-where-one-is-stated-2026-12-24) | 2026-12-24 | which happening an entry is, is the caller's to state: identity is the words, and the occurrence… |
+| [D418](#d418--a-dream-can-read-a-backlog-from-both-ends-and-what-it-read-is-kept-even-when-nothing-is-approved-2026-12-24) | 2026-12-24 | a dream can read a backlog from both ends, and what it read is kept even when nothing is approved |
+| [D419](#d419--a-dream-keeps-what-sources-say-what-one-of-them-asked-for-once-and-its-own-advice-apart-2026-12-24) | 2026-12-24 | a dream keeps what sources say, what one of them asked for once, and its own advice apart |
+| [D420](#d420--with-no-candidate-list-stated-the-only-backend-that-serves-text-is-used-2026-12-24) | 2026-12-24 | with no candidate list stated, the only backend that serves text is used |
+| [D421](#d421--what-no-measurement-or-host-supports-is-not-frozen-as-public-surface-2026-12-24) | 2026-12-24 | what no measurement or host supports is not frozen as public surface |
+| [D422](#d422--media-generation-leaves-the-library-an-agent-reaches-it-through-a-tool-or-mcp-2026-12-24) | 2026-12-24 | media generation leaves the library; an agent reaches it through a tool or MCP |
+| [D423](#d423--a-protocol-session-runs-under-what-was-asked-a-leave-covers-one-call-of-one-turn-and-what-the-agent-changes-is-told-2026-12-24) | 2026-12-24 | a protocol session runs under what was asked, a leave covers one call of one turn, and what the a… |
+| [D424](#d424--a-run-holds-its-childs-whole-tree-in-a-windows-job-object-and-lets-go-of-it-when-the-child-ends-by-itself-2026-12-24) | 2026-12-24 | a run holds its child's whole tree in a Windows job object, and lets go of it when the child ends… |
+| [D425](#d425--what-was-said-is-kept-once-and-each-companions-understanding-of-it-is-its-own-a-correction-marks-what-rests-on-it-and-changes-nothing-2026-12-24) | 2026-12-24 | what was said is kept once, and each companion's understanding of it is its own; a correction mar… |
+| [D426](#d426--an-agents-own-methods-cross-the-protocol-door-in-their-place-and-the-door-reads-none-of-them-2026-12-24) | 2026-12-24 | an agent's own methods cross the protocol door in their place, and the door reads none of them |
+| [D427](#d427--an-understanding-rests-on-as-many-sayings-as-shaped-it-every-act-carries-the-applications-own-id-and-the-companions-library-is-no-package-yet-2026-12-24) | 2026-12-24 | an understanding rests on as many sayings as shaped it, every act carries the application's own i… |
+| [D428](#d428--a-forget-takes-the-words-out-of-the-sqlite-file-and-not-only-out-of-reach-2026-12-25) | 2026-12-25 | a forget takes the words out of the SQLite file, and not only out of reach |
+| [D429](#d429--work-that-changes-hands-has-one-record-which-the-library-keeps-and-any-agent-goes-on-from-2026-12-25) | 2026-12-25 | work that changes hands has one record, which the library keeps and any agent goes on from |
+| [D430](#d430--a-sqlite-database-from-an-earlier-version-is-imported-into-a-new-one-once-and-never-upgraded-where-it-stands-2026-12-25) | 2026-12-25 | a SQLite database from an earlier version is imported into a new one, once, and never upgraded wh… |
+| [D431](#d431--one-turn-holds-the-work-at-a-time-gives-it-up-when-asked-and-the-application-says-what-its-own-tools-did-2026-12-25) | 2026-12-25 | one turn holds the work at a time, gives it up when asked, and the application says what its own… |
+| [D432](#d432--what-is-asked-while-the-work-runs-is-kept-as-a-request-asked-one-a-turn-and-open-until-its-answer-was-handed-back-2026-12-25) | 2026-12-25 | what is asked while the work runs is kept as a request, asked one a turn, and open until its answ… |
+| [D433](#d433--an-applications-own-loop-goes-on-from-the-record-as-an-agent-does-and-its-host-has-two-calls-keep-a-message-read-the-replies-2026-12-25) | 2026-12-25 | an application's own loop goes on from the record as an agent does, and its host has two calls: k… |
+| [D434](#d434--a-matter-goes-to-another-makers-agent-in-the-desks-words-and-who-answers-is-kept-with-it-2026-12-25) | 2026-12-25 | a matter goes to another maker's agent in the desk's words, and who answers is kept with it |
+| [D435](#d435--the-embedded-recipe-is-copied-and-built-against-packages-a-question-says-what-was-already-done-and-a-candidate-is-what-the-check-ran-2026-12-25) | 2026-12-25 | the embedded recipe is copied and built against packages, a question says what was already done,… |
+| [D436](#d436--which-system-a-turns-process-is-on-is-part-of-who-holds-the-work-and-a-kept-candidate-is-run-on-linux-and-on-postgresql-2026-12-25) | 2026-12-25 | which system a turn's process is on is part of who holds the work, and a kept candidate is run on… |
 
-**407 live decisions.** The rest are stubs — `D<n>` is a permanent identifier, so a number is never reused or renumbered (6): [D36](#d36--a-translation-between-two-verdict-taxonomies-gets-one-arm-per-member-gated-by-a-test-2026-08-05) → D136 · [D80](#d80--merged-into-d77-2026-08-16-folded-2026-08-17) → D77 · [D131](#d131--a-backends-produces-is-derived-from-its-configuration-so-a-modality-is-a-field-2026-09-14) → D133 · [D134](#d134--a-registration-names-the-backend-the-provider-suffix-is-gone-from-all-seventeen-2026-09-14) → D137 · [D145](#d145--the-microsoftextensionsai-module-is-a-bridge-not-a-provider-2026-09-15) → D146 · [D364](#d364--the-file-store-journals-a-keyed-ends-or-confirmations-receipt-first-and-a-load-drops-one-whose-effect-never-landed-2026-11-15) → D407
+**409 live decisions.** The rest are stubs — `D<n>` is a permanent identifier, so a number is never reused or renumbered (27): [D24](#d24--generation-is-a-platform-in-its-own-domain-coupled-to-the-llm-side-only-through-tools-2026-08-04) → D422 · [D36](#d36--a-translation-between-two-verdict-taxonomies-gets-one-arm-per-member-gated-by-a-test-2026-08-05) → D136 · [D68](#d68--the-diffusion-size-ceiling-is-derived-from-a-declared-accelerator-and-the-gpu-profile-derives-none-2026-08-16) → D422 · [D80](#d80--merged-into-d77-2026-08-16-folded-2026-08-17) → D77 · [D131](#d131--a-backends-produces-is-derived-from-its-configuration-so-a-modality-is-a-field-2026-09-14) → D133 · [D134](#d134--a-registration-names-the-backend-the-provider-suffix-is-gone-from-all-seventeen-2026-09-14) → D137 · [D145](#d145--the-microsoftextensionsai-module-is-a-bridge-not-a-provider-2026-09-15) → D146 · [D180](#d180--comfyui-binds-each-input-at-a-graph-field-the-caller-names-and-produces-model3d-2026-09-25) → D422 · [D181](#d181--a-generation-pipeline-runs-as-a-durable-job-each-stage-through-the-door-its-first-capable-candidate-serves-2026-09-25) → D422 · [D184](#d184--the-media-adapters-keep-the-lyntaigenerationproviders-namespace-2026-09-25) → D422 · [D185](#d185--media-spend-is-gated-by-one-registration-and-every-door-that-spends-reads-it-2026-09-25) → D422 · [D189](#d189--a-second-hosted-queue-vendor-is-its-own-provider-over-a-shared-internal-queue-engine-extracted-when-that-vendor-is-written-2026-09-25) → D422 · [D230](#d230--local-image-generation-is-proved-by-an-example-pipeline-a-host-runs-as-is-not-by-a-workflow-engine-or-per-backend-live-suites-2026-10-28) → D422 · [D231](#d231--a-generation-requests-checkpoint-loras-and-sampling-parameters-are-typed-fields-each-backend-declares-not-free-options-keys-2026-10-28) → D422 · [D232](#d232--fals-per-model-request-path-and-raw-json-fields-are-host-settings-in-faloptions-not-read-from-the-submit-answer-or-marked-inside-a-value-2026-10-29) → D422 · [D271](#d271--a-media-submit-throw-that-never-reached-the-backend-advances-and-is-rethrown-only-when-no-candidate-accepted-2026-11-09) → D422 · [D272](#d272--the-media-stream-door-opens-a-span-per-attempt-as-the-class-says-2026-11-09) → D422 · [D273](#d273--a-media-streams-failure-after-data-strikes-the-host-2026-11-09) → D422 · [D274](#d274--budgetedmediarouter-settles-a-streams-spend-on-the-terminal-chunk-only-2026-11-09) → D422 · [D275](#d275--a-mediainput-location-is-stored-as-absoluteuri-2026-11-09) → D422 · [D333](#d333--a-transient-fetch-failure-retries-the-generation-job-2026-11-09) → D422 · [D334](#d334--generate_backends-lists-only-providers-that-produce-image-video-audio-or-3d-2026-11-09) → D422 · [D335](#d335--comfyuis-temp-outputs-yield-to-a-saved-one-2026-11-09) → D422 · [D339](#d339--the-recorder-keeps-only-the-hosts-request-from-a-prompt-a-hand-over-built-2026-11-09) → D429 · [D364](#d364--the-file-store-journals-a-keyed-ends-or-confirmations-receipt-first-and-a-load-drops-one-whose-effect-never-landed-2026-11-15) → D407 · [D369](#d369--a-comfyui-run-in-neither-its-queue-nor-its-history-is-lost-and-a-queued-stage-may-bound-its-polling-2026-11-15) → D422 · [D370](#d370--a-backend-render-is-cancelled-by-the-hosts-call-and-comfyuis-cancel-reaches-only-its-own-id-2026-11-15) → D422
 
 <!-- index:end -->
 
@@ -838,6 +861,9 @@ that exists whether listed or not. `--skip-duplicate` is the right default for a
 precisely because of that it can never tell you a publish was skipped.
 
 ## D24 — generation is a PLATFORM in its own domain, coupled to the LLM side only through tools (2026-08-04)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 Image, video, audio and 3D generation live behind one seam with their own contracts and their own
 `ProviderVerdict` — not as an extension of the chat provider. The two domains meet only where a model can
 *call* generation as a tool. The contracts sit in `Lyntai.Core`; the backends are the separate
@@ -931,6 +957,9 @@ assumptions rather than the registries. That is the generalisable half of this d
 guard scripts have their own tests.
 
 ## D28 — a constructor whose slots can be silently transposed gets NAMED FACTORIES (2026-08-04)
+
+> **Amended by D422.** Its worked example, the media input record, left with **D422**; the rule stands.
+
 A positional record with several same-typed slots accepts a transposition that compiles, passes review and
 is wrong at runtime. Where that is possible the type gets named factory methods that make each slot's
 meaning explicit at the call site, and the raw constructor stops being the obvious path.
@@ -974,6 +1003,13 @@ credentials, keying on the id lets one tenant's rate limit bench the other.
 **Pooling is a registered STRATEGY, not a library behaviour.** `UseProviderPool()` or
 `UseTransientProviders()` at startup is the only difference; everything a caller observes is identical
 either way, so a deployment that wants no reuse is not running a degraded path.
+
+**A bounded pool with `IdleTimeout` at zero does not replace the transient strategy (2026-12-24).** Folding the two
+into one was tried and refused. At zero (**D277**) the bounded pool also builds on every call, but it keeps the last
+instance, and the credential in it, until somebody calls again, so `Live` is 1 and `Retire` answers true; and it
+builds under one lock, so a slow factory holds up every tenant. `TransientProviderPool` keeps nothing and takes no
+lock. Only the construction check and the weak key record are the same, and those have one implementation. Nothing
+measured found the strategy wanting. **Re-opens** when the bounded pool can itself retain nothing and build unlocked.
 
 **A pool selects what was CHOSEN; a router selects what is HEALTHY.** Conflating them is the tempting
 mistake — both look like "pick a provider" — and it produces a pool that silently skips a configuration the
@@ -1595,14 +1631,16 @@ mechanism is not wrong; the proxy is, in a graph built this way.* That confound 
 own `NOT swept` block BEFORE the run, so it is a prediction that held rather than an explanation fitted
 afterwards.
 
-**Kept as a knob at zero rather than deleted**, and the condition under which it would earn its keep is
-stated so the option is not merely dead weight: a deployment whose edges come predominantly from **subject
-annotation** rather than co-activation has a degree that means "shares a handle with many things" — the
-thing ACT-R actually describes. That is an annotation-on versus annotation-off measurement nobody has run.
+**Kept as a knob at zero, and the graph it is for has now been measured (2026-12-24).** Where every edge is a shared
+subject and none is co-recall, degree means "shares a handle with many things", which is what ACT-R describes. There
+weight `1` cut `topical` miss from 0.913 to 0.403 and from 1.000 to 0.375 on two such graphs, better on 8 of 8 seeds in
+each (`memory-fan --subjects`, `fan-subject-graphs-n8`). At `2` the first graph's overall miss was worse than at `0`.
 
-**What this constrains.** Do not re-propose a degree penalty for this engine on the strength of the
-literature alone; the literature has already been consulted and the measurement is on record. Re-propose it
-with an annotation-dominated graph and a measurement, or not at all.
+**Off costs no ranking work.** A signal at weight `0` is not ranked, so the knob adds no sort to a recall that leaves it off.
+
+**What this constrains.** The default stays `0`: the shipped graph writes co-recall edges, and there the weight only hurts. A
+host whose graph is mostly subject edges, with `CoRecallCap` at `0`, may try `1` on its own records. Do not propose it as a
+default from the literature, or from these synthetic graphs.
 
 ## D63 — a wrapper's capability set is a contract with a test per capability, not a comment (2026-08-15)
 
@@ -1647,6 +1685,8 @@ the invariant**, and the way this stayed invisible for a release is that the one
 added anywhere in this library, the wrapper over it gets a line in the same change.
 
 ## D64 — the generation router is a TRUST BOUNDARY, and a thrown SUBMIT is inconclusive rather than failed (2026-08-15)
+
+> **Amended by D422.** The media router this describes left with **D422**. The classifier it shares, and the rule that an unknown outcome is never bought twice, stand.
 
 **`GenerationRouter` now catches, classifies and falls over a backend that throws, exactly as `LlmRouter` <!-- drift-ok: the record names the type AS IT WAS; D154 renamed it after -->
 has since it shipped.** It previously contained no `try`/`catch` at all, so one throwing backend killed the
@@ -1770,7 +1810,7 @@ nothing and reads as coverage.
 **The decision.** `IGenerationRouter` gains a third door, `StreamAsync`, and 3.0 ships the streaming path <!-- drift-ok: the record names the type AS IT WAS; D154 renamed it after -->
 wired: capability pre-filter, verdict-driven fallback, dead-host cooldown, budget and rate limiting, all on
 the same terms as the inline and submit doors. `IGenerationStreamProvider` stays in `Lyntai.Core` under the <!-- drift-ok: the record names the seam of its day; D127 folded it into IModelProvider -->
-full SemVer promise.
+full SemVer promise. **Amended by D422:** the media stream door left with **D422**; the text stream's rules, and the rule on default bodies, stand.
 
 **The alternative, and why it lost.** The seam was heading into the freeze in the worst possible state: its
 own remarks said *"Designed, not yet exercised. No backend implements this seam, and no router path consumes
@@ -1811,6 +1851,8 @@ doors).
 
 ## D68 — the diffusion size ceiling is derived from a DECLARED accelerator, and the GPU profile derives none (2026-08-16)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **The decision.** `LocalDiffusionOptions` gains `Accelerator` (`Cpu` | `Gpu`, default `Cpu`) and a nullable
 `MaxDimension` that overrides it. The CPU profile derives a 768px ceiling; **the GPU profile derives no
 ceiling at all**. The clamp scales both sides by one factor so the caller's aspect ratio survives, and the
@@ -1848,7 +1890,7 @@ clothes.
 fal's status vocabulary and cost field names, ComfyUI's `prompt_id` / `outputs` / `status` / `completed`
 field names, and `sd-cli`'s entire argv flag set plus an `ExtraArgs` escape. The backends stay unmeasured;
 what changes is that **finding out costs a configuration edit rather than a Lyntai release** — the
-answerable question is what a host who finds our reading wrong can do, not when a vendor key arrives.
+answerable question is what a host who finds our reading wrong can do, not when a vendor key arrives. **Amended by D422:** the media backends it was written for left with **D422**; the rule stands for any wire nobody here has run.
 
 **Three of these already had it, which is what made the gap visible.** ComfyUI's own header has always said
 *"Every endpoint path is settable for one specific reason: this backend's surface was not measured."* fal
@@ -1886,11 +1928,13 @@ the `img2img` mode value; the default now omits the mode pair, `Img2ImgMode` res
 *(Amended 2026-10-28: the Automatic1111 and OpenAI-images shapes are measured against a local server, and no mapping was
 wrong. Amended 2026-10-29: a funded run passed fal's door and confirmed `Key` auth, the `request_id`, `status`, `url` and
 `content_type` fields, `IN_QUEUE`, `COMPLETED` and owner-and-app addressing, with no cost field; a failed download polls
-`COMPLETED` and fails at the result fetch with `422`. A third run measured all but billing and the Hugging Face route, and a fourth measured billing, so only the Hugging Face route is left: `docs/generation.md` §3.)*
+`COMPLETED` and fails at the result fetch with `422`. A third run measured all but billing and the Hugging Face route, and a fourth measured billing, so only the Hugging Face route is left: `docs/archive/generation.md` §3.)*
 
 ---
 
 ## D70 — `Lyntai.Generation` comes under the full SemVer promise; its 2.0.1 exemption is withdrawn (2026-08-16)
+
+> **Amended by D422.** The package left with **D422**; that every package carries the full SemVer promise stands.
 
 **The decision.** From 3.0, `Lyntai.Generation` is under the same SemVer 2.0 promise as every other package.
 The exemption introduced at 2.0.1 is withdrawn, not merely satisfied.
@@ -2218,7 +2262,7 @@ because the spelling IS the dialect.
 
 **The decision.** One function guards every option domain in the memory subsystem:
 `MemoryOption.Require(value, MemoryOptionRange, owner, why)`, with an integer twin taking a floor, is the
-sole `ArgumentOutOfRangeException` guard at all 67 sites across fifteen files. It replaced 31 hand-rolled copies
+sole `ArgumentOutOfRangeException` guard at all 65 sites across fourteen files. It replaced 31 hand-rolled copies
 across five when it landed — `DsrOptions`, `GraphMemoryOptions` and the three ranking options records — and
 every option guarded since has gone through it. `MemoryOptionRange` both TESTS the value and DESCRIBES
 itself, so the message's domain phrase and the comparison that rejected the caller come from one place.
@@ -4778,7 +4822,7 @@ rather than inheriting every method on one interface with the ones it does not s
 `Unsupported`. Each shape closes `IProviderCall<TRequest,TResponse>`, and `ProviderRouter<,>` gives any
 shape candidate selection, dead-host cooldown, admission and fallback. **Which KIND a backend serves stays
 in `ProviderCapabilities.Produces`** — image and video share one shape, so an interface exists only where
-the TYPES differ, never per kind.
+the TYPES differ, never per kind. **Amended by D422:** the queued mode and its handle left with **D422**, since only media used them; the rest stands.
 
 **What forced it was a measurement, not symmetry.** The capability model declares two data axes, but the
 seven methods followed neither — `GenerateAsync` covered four kinds while `EmbedAsync` covered one, and two
@@ -4815,6 +4859,8 @@ router's choice over the media router's `RateLimited`: "what you configured is d
 the two compose rather than coincide, so the mode is `Queued` and its handle `QueuedOperation`.
 
 ## D154 — a namespace names a SUBJECT a consumer has, and a call shape is named for what it PRODUCES (2026-09-18)
+
+> **Amended by D422.** The `Media*` shapes and the generation namespaces left with **D422**; both naming rules stand.
 
 **The decision.** Everything about CALLING a backend lives in one namespace, `Lyntai.Inference`, and each
 call family is named for the content kind it produces: `Text*`, `Vector*`, `Score*`, `Media*`. The four are
@@ -4892,6 +4938,8 @@ any instance the pool built and falls back to the id for the rest, so the overlo
 without adding an answer.
 
 ## D156 — a domain is not a kind of provider, so the media registration is deleted rather than renamed (2026-09-18)
+
+> **Amended by D422.** The media router and its registration left with **D422**; the rule that a domain is not a kind of provider stands.
 
 **The decision.** A media backend is registered through `AddProvider(factory, declares)` like every other
 backend, and `AddMediaRouting()` wires the media router. `AddGenerationProvider` — which did both under a <!-- drift-ok: the entry names the registration it deletes, which is its subject -->
@@ -5099,8 +5147,8 @@ the same review (the `vector::`/`score::` key namespaces, `ProviderRouterFactory
 `RouterGovernance` — budget caps, the shared `IUsageTracker`, the client-side `IRateLimiter` — and applies
 it to any request it can attribute: budget checked and limiter asked BEFORE the candidate loop (a refusal
 costs no backend call and benches no host — a budget refusal is `Refused`, a rate refusal `RateLimited`,
-both returning before any host is tried), and the response's reported `Usage` recorded under the request's
-consumer afterward. Attribution is OPT-IN by shape: a request implements `IConsumerTagged`, a response
+both returning before any host is tried), and what every attempt reported, failed ones included as **D350**
+has it for text, recorded as one call under the request's consumer when the call ends, by an answer, a cancel or a throw; the response keeps its own attempt's figure. Attribution is OPT-IN by shape: a request implements `IConsumerTagged`, a response
 exposes `ProviderUsage? Usage` (a defaulted `IProviderOutcome` member) — `VectorRequest`/`ScoreRequest` and
 their responses do; an application kind that says nothing stays ungoverned, because a wallet cannot bill a
 call nobody attributed. Activation is the host's existing opt-in: the tracker and limiter reach the factory
@@ -5239,12 +5287,13 @@ memories after the fact. Ombre-Brain's `dream` (a pass over stored memory emitti
 made) was measured before being built (`memory-consolidation`, `docs/memory-measurements.md` §REFUTED: an
 offline consolidation pass), against the write path's own edges on an engine with an embedder and no
 annotator — the most headroom such a pass is ever offered. No pre-registered detector reached twice the
-base rate and a quarter of the headroom, in either language.
+base rate and a quarter of the headroom, in either language. The sweep that settled it is deleted, and
+`git show 1e5a8ad8b:bench/Lyntai.Benchmarks/MemoryConsolidationSweep.cs` reads it back. <!-- link-ok: the deleted bench -->
 
 **Why the similarity half can never justify a seam, whatever an embedder measures.** The write path
 already links each write to its nearest predecessors, and for any pair the later write saw the earlier one
-— so `GraphMemoryOptions.SimilarityK` and `GraphMemoryOptions.MinSimilarity` reproduce any offline cosine
-pass exactly. Where one worked (English, below the shipped floor) it answers the floor's question, which
+— so `GraphMemoryOptions.SimilarityK` and the linking floor (`SimilarityLinkingOptions.MinSimilarity` since **D393**)
+reproduce any offline cosine pass exactly. Where one worked (English, below the shipped floor) it answers the floor's question, which
 `docs/memory.md` already frames as a trade. What ONLY an offline pass can see is structure formed after a
 write, and common-neighbour closure measured at base-rate precision — and over a perfect annotator it
 proposes nothing but false links, because a subject clique is already closed.
@@ -5262,7 +5311,8 @@ unresolved high-arousal surfaced with no query) was measured on the one question
 does arousal PREDICT what gets asked about later (`memory-affect`, `docs/memory-measurements.md`
 §REFUTED: arousal does not predict). On LoCoMo it does not: 0.474 within length quartiles, where 0.60 was
 pre-registered, with a model rater that separated its positive control perfectly and a lexicon agreeing.
-Its raw 0.544 is length.
+Its raw 0.544 is length. The sweep that settled it is deleted, and
+`git show 1e5a8ad8b:bench/Lyntai.Benchmarks/MemoryAffectSweep.cs` reads it back. <!-- link-ok: the deleted bench -->
 
 **Why an oracle arm was not the question.** The acting half is already priced: `memory-importance` put a
 PERFECT importance signal through salience, retention and store admission and measured a redistribution —
@@ -5275,6 +5325,10 @@ can emit arousal and an `IMemoryRetentionPolicy` turn it into stability; an `IMe
 on every recall, a query-less one included, so it can surface high-arousal entries. **The trigger to
 revisit** is a workload whose later relevance is OBSERVED to track affect — a deployment's own access log,
 or a benchmark that asks about feelings rather than facts — never a fixture that assumes it.
+
+**Amended 2026-12-24 — what is unresolved has a path of its own, and it is not arousal.** This entry refused two ideas at once: that
+feeling predicts what matters, and that something unsettled comes back unasked. The first stays refused. The second needs no feeling:
+**D415** brings back what somebody SAID is unsettled.
 
 ## D170 — the LLM judge can be told to read CONTENT: content alone, bounded, off by default (2026-09-23)
 
@@ -5305,7 +5359,8 @@ a root through an exclusive lock file. It serves `IKeyValueStore`, `IPromptVersi
 same in-process core the in-memory backend runs.
 
 **Why not scan.** A recall that reads its files costs 137 ms at 1,000 records and 1.9 s at 10,000, against a
-pre-registered 100 ms (`docs/memory-measurements.md` §A file-per-record store cannot SCAN). Holding records
+pre-registered 100 ms (`docs/memory-measurements.md` §A file-per-record store cannot SCAN). The sweep that
+settled it is deleted, and `git show 1e5a8ad8b:bench/Lyntai.Benchmarks/FileSystemScanSweep.cs` reads it back. Holding records <!-- link-ok: the deleted bench -->
 forces single ownership, because a second writer leaves both views stale, and the price is stated rather than
 hidden: the files are always current to READ, and edited only while no process owns the root. A cache
 revalidated by modification time was the alternative; it buys only mid-run hand edits, for a directory walk
@@ -5463,7 +5518,7 @@ throws is a warning and the given candidates, only the caller's cancellation pro
 route can never serve — **D119**'s predicate, every entry pinning another — warns per call, or a fail-open
 seam's pin loses silently. Keys under `LyntaiOptions.ModelOnlyKeyPrefixes` (`lyntai.model.`) are inert, warned
 of once. The cache key is unchanged unless a route exists; then the route, in order, and the request's own
-model join it, so no reply is served across a rebind; a throwing store skips the cache that call.
+model join it. A cacheable call reads the route ONCE, for its key and its routing alike, and a reply from a route or candidates the key does not name is returned and not stored, so none is served across a rebind; a throwing store skips the cache that call.
 
 **The capability probe follows the route.** One async `GetCapabilitiesAsync` on `ITextClient` and
 `ITextRouter` replaces the two synchronous tool probes and answers for the backend that would serve, read
@@ -5592,6 +5647,8 @@ literal `null` second argument becomes ambiguous, the trade `AddOllamaProvider` 
 
 ## D180 — ComfyUI binds each input at a graph field the CALLER names, and produces `Model3d` (2026-09-25)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **The decision.** `ComfyUiProvider` declares `SupportsInputs` and keeps it by upload and binding. Each
 `MediaRequest.Inputs` entry — inline bytes, or a `Uri` it fetches — is uploaded through `ComfyUiOptions.UploadPath`
 under a fresh name per upload, a mesh (`model/*`) into `MeshSubfolder` and anything else into the input root, and
@@ -5600,7 +5657,7 @@ The key is `InputPathOption` (`input-path`) for an input with no role and `input
 role, never falling back to the roleless key, so a pipeline stage's `InputRole` selects the field. An input with
 no path, a path the workflow lacks, or a field the prompt or another input already took is REFUSED before anything
 is sent: a dropped input runs the graph as authored, billed and plausible (`pitfalls.md`, "a capability FLAG is
-a promise"). `ProviderKinds.Model3d` joins the default `Produces`, as `Video` did; the shared extension table learns
+a promise"). `ProviderKinds.Model3d` joins the default `Produces`, as `Video` did; the shared <!-- link-ok: a member of its day --> extension table learns
 `glb`, `gltf`, `obj` and `stl`, because `view` serves a GLB as `application/octet-stream`.
 
 **A URI input is fetched from ANY server — a deliberate departure** from `OpenAiImageProvider` and
@@ -5627,6 +5684,8 @@ feed another. Refusing a URI input, as the byte-taking siblings do: no chain cou
 URI through the ComfyUI client: the host's ComfyUI credentials would go wherever a URI or a redirect pointed.
 
 ## D181 — a generation pipeline runs as a durable JOB, each stage through the door its first capable candidate serves (2026-09-25)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **The decision.** `GenerationPipelineJobHandler` (`lyntai.generation.pipeline`) runs a `GenerationPipelineJob` —
 ordered stages, each candidate specs, a `MediaRequest`, `InputRole` and `InputMediaType` — with the render job's
@@ -5710,6 +5769,8 @@ service looked up per provider is keyed on that id first.
 
 ## D184 — the media adapters keep the `Lyntai.Generation.Providers` namespace (2026-09-25)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **The decision.** The six media backends of the `Lyntai.Generation` package — `FalProvider`,
 `ComfyUiProvider`, `OpenAiImageProvider`, `Automatic1111Provider`, `LocalDiffusionProvider`,
 `PiperProvider` — stay in `Lyntai.Generation.Providers`, although the `Lyntai.Providers.*` family otherwise
@@ -5730,6 +5791,8 @@ serves, for backends that share one package and one dependency set.
 adapter like any other and takes its own `Lyntai.Providers.*` segment.
 
 ## D185 — media spend is gated by ONE registration, and every door that spends reads it (2026-09-25)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **The decision.** `AddMediaUsageBudget` is the one thing that turns media spend recording on. It registers
 the shared `IUsageTracker` under an internal key, and every media door that spends — the router's budget
@@ -5820,6 +5883,8 @@ same split, one constructor down.
 writing when it is read-only; whatever reads a chat's memory and whatever writes it are one composer.
 
 ## D189 — a second hosted queue vendor is its OWN provider over a shared internal queue engine, extracted when that vendor is written (2026-09-25)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **The option, and its trigger.** `FalProvider` holds the rules every hosted queue vendor needs, once each: a
 submit with no answer is Inconclusive, an unknown status reads as Running, a poll failure is terminal only on
@@ -5962,8 +6027,9 @@ throwing store, scorer or late cancellation is logged and the reply returned. A 
 the OpenTelemetry span records it. **On the call's path, deliberately**: the reply waits for the step and the
 scores, so a slow store or an LLM scorer adds its time to every traced call. A background hand-off would bound
 that, but loses whatever is queued when the process stops; `Include` is the lever. **Inside `Into`, each call
-scores under `{run}#{n}`**: a score store keeps one result per session and scorer, so the run's own id would keep
-only the last call's, and would collide with scores the app saves under it.
+scores under `{run}#{n}`**, `n` counted per recorder across every scope it is given to: a score store keeps one result
+per session and scorer, so the run's own id, or a count that restarted with each scope, would keep only the last call's, and
+the run's own id would collide with scores the app saves under it.
 
 ## D194 — a stored vector is read back through an optional interface, a search is filtered by an id set, and a re-embed writes only vectors (2026-09-27)
 
@@ -6704,6 +6770,9 @@ supplies a shared allowance with evidence.
 
 ## D228 — a brief is cut whole-or-nothing, in a fixed order, and never through the host's words (2026-10-28)
 
+> **The brief is folded into the session context by D429.** What stands: a part is kept whole or left out whole, the bound counts
+> characters, the host's words are never cut, and an agent's lines are quoted as claims. The cut order is D429's.
+
 **Standing.** Written by the steward from the AG7 session (`docs/task-archive.md` Part 388); the owner's acceptance
 of the branch makes it binding. The order and the default are public behaviour from release (**D70**), and a
 model-written brief is already refused by **D219**.
@@ -6752,6 +6821,8 @@ would test it and has not been tried.
 
 ## D230 — local image generation is proved by an example pipeline a host runs as-is, not by a workflow engine or per-backend live suites (2026-10-28)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** The owner's direction of 2026-10-28, recorded by the steward before the lane sessions that build it are
 dispatched; the owner's acceptance of the branch makes it binding. It adds no public type, and it reverses by a later
 decision here (its rows are closed: `docs/task-archive.md` Parts 403, 404, 405 and 411).
@@ -6794,8 +6865,10 @@ cannot carry, as above.
 
 ## D231 — a generation request's checkpoint, LoRAs and sampling parameters are typed fields each backend declares, not free `Options` keys (2026-10-28)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** Shipped as additive public surface (the API baselines gain 34 lines and lose none, **D70**); it reverses by a
-later decision here. The mappings and what was measured are `docs/generation.md` §5, *Parameters*.
+later decision here. The mappings and what was measured are `docs/archive/generation.md` §5, *Parameters*.
 
 **Decided.**
 - **Typed fields on `MediaRequest`**: `Checkpoint` (a file name, never a path), `Loras` (`MediaLora`: a name and a weight),
@@ -6834,8 +6907,10 @@ refusing it. Declaring a parameter one of them could take on its own wire stays 
 
 ## D232 — fal's per-model request path and raw-JSON fields are host settings in `FalOptions`, not read from the submit answer or marked inside a value (2026-10-29)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** Shipped as additive public surface (the API baselines gain two lines and lose none, **D70**); it reverses by a
-later decision here. The behaviour and its defaults are `docs/generation.md` §3.
+later decision here. The behaviour and its defaults are `docs/archive/generation.md` §3.
 
 **Decided.**
 - **`FalOptions.RequestPaths`**: per model id as submitted, the path the model is polled, fetched and cancelled under. A model
@@ -7204,6 +7279,8 @@ policy, or holding a successor before approval.
 
 ## D243 — a model is carried or the turn ends, the agent's answer decides, and a refused model is a hold on one seat (2026-11-01)
 
+> **Amended by D423.** An option that states no category is found by its usual id, the model is set after the mode, and a host may ask for listed models only.
+
 **Standing.** Written from the AG11 and AG12 session (`docs/agent-provider-daoris-study.md` §3.1 row n), taken as a working
 position; both rows are built (`docs/task-archive.md` Part 429, 430). It rests on Daoris's measured record of
 `claude-agent-acp` 0.84.0 and `codex-acp` 2.1.1, which this repository did not capture. Reversing it costs a frozen surface
@@ -7237,6 +7314,8 @@ alone, which needs a hold that names the door.
 
 ## D244 — a permission mode, an effort, a plugin folder and a turn's variables are options a door carries or refuses, in the agent's own words (2026-11-06)
 
+> **Amended by D423.** The protocol door sets a mode through the agent's config option where that offers it, and sets the mode first and the effort last.
+
 **Standing.** Written from Daoris's second request (`docs/agent-provider-daoris-study.md` §10, A-LQ4, A-LQ5, A-LQ6, A-LQ9), as a
 working position; nothing is built, and reversing it costs a frozen surface once a release carries a member (**D70**).
 
@@ -7266,6 +7345,8 @@ option on `ClaudeAgentOptions` alone (another door would drop it, which the laye
 **Re-opens** when a host needs a mode or effort word before a door lists it, which needs a set the host names at registration.
 
 ## D245 — a child's life is the events it already has, a turn's own report is stated as the agent stated it, and an open's offers are an event (2026-11-06)
+
+> **Amended by D423.** A cost the agent states is carried as its own event, still never priced or added up, and a line that is no message at all is an event.
 
 **Standing.** As **D244** (A-LQ7, A-LQ8, A-LQ17); a working position, nothing built, frozen from release (**D70**).
 
@@ -7324,8 +7405,9 @@ two measured grammars as surface). A default for a time that has passed today (*
 
 ## D247 — the restriction rules are public over a snapshot the host stores, and a hold's identity is never reused (2026-11-06)
 
-**Standing.** As **D244** (A-LQ12); a working position, nothing built, frozen from release (**D70**). It answers **D227**'s re-open
-condition ("when two processes must share one pool") by the host's store and not the library's.
+**Standing.** As **D244** (A-LQ12). It was built, and **D421** takes the first point back: the operations are internal again, so the
+host's half waits for a host. The other two points hold inside `AgentAccountPool`. It answered **D227**'s re-open condition ("when two
+processes must share one pool") by the host's store and not the library's.
 
 **Decided.**
 - **The reducer's operations become public over an immutable snapshot**: a failure observed as a hold (restated at a higher
@@ -7376,6 +7458,8 @@ turn). Changing the delivery enum (the retry rule is keyed on it).
 **Re-opens** when the design finds a kept run cannot sit beside the one-turn model without changing it.
 
 ## D249 — a host's own CLI agent runs under the library's turn rules, and a built-in door is not constructed by hand (2026-11-06)
+
+> **Amended by D423.** Its trigger was met: a run of the protocol door also opens from the session itself, without a container.
 
 **Standing.** As **D244** (A-LQ13, A-LQ10); a working position, nothing built, frozen from release (**D70**).
 
@@ -7691,7 +7775,7 @@ recall and its write-back is already a silent skip).
 
 **Rejected.** Refusing it everywhere (a cut reply would fail the turn that produced it, and the SQL stores would need a check SQLite never made). A different replacement (SQLite's is the one a restore from it would show).
 
-**Re-opens** when one of the stores left out must hold one: the graph, score, trace, job, cache, usage and vector stores still hold a lone surrogate as given (**D288** has the graph export's). The Postgres driver did refuse one, and the SQL stores now share the scrub (**D359**).
+**Re-opens** when one of the stores left out must hold one: the graph, score, trace, job, cache, usage and vector stores held a lone surrogate as given (**D288** has the graph export's). The Postgres driver did refuse one, and the SQL stores now share the scrub; which stores are still left out is **D359**'s to say.
 
 ## D263 — a key's order is its UTF-8 bytes, in process as in SQLite and Postgres (2026-11-09)
 
@@ -7801,6 +7885,8 @@ recall and its write-back is already a silent skip).
 
 ## D271 — a media submit throw that never reached the backend advances, and is rethrown only when no candidate accepted (2026-11-09)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on `docs/task-archive.md` Part 512's first row, **the steward's under the owner's delegation to develop while away, which the owner may reverse** — not the owner's words. Built, and frozen from release (**D70**).
 
 **Decided.** `MediaRouter.SubmitAsync` no longer filters a throw by `NeverReachedTheBackend`. Every throw becomes `QueuedOperation.FromThrownSubmit`; one that may have been delivered stays `Inconclusive` and surfaces (**D64**), and one that provably never left the process is a plain failure with its classified verdict: the host takes that verdict's strike, the router advances, and the first such throw is rethrown (stack kept) only when no candidate accepted, so the durable job's retry still runs. A policy that surfaces the verdict rethrows at once. The generate and stream doors already advance on a failure before data.
@@ -7812,6 +7898,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when a host needs the first refused connection to stop the run, which wants a policy action for it.
 
 ## D272 — the media stream door opens a span per attempt, as the class says (2026-11-09)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **Standing.** A ruling on `docs/task-archive.md` Part 512's second row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built, and frozen from release (**D70**).
 
@@ -7825,6 +7913,8 @@ recall and its write-back is already a silent skip).
 
 ## D273 — a media stream's failure after data strikes the host (2026-11-09)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on `docs/task-archive.md` Part 512's third row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built, and frozen from release (**D70**).
 
 **Decided.** At the two exits after data (an error chunk, and a throw or a stop with a failure) `MediaRouter.StreamAsync` calls `Penalize` with the policy's action for the verdict, as it does before data. No fallback follows, as before. A terminal success still clears the strikes.
@@ -7837,6 +7927,8 @@ recall and its write-back is already a silent skip).
 
 ## D274 — `BudgetedMediaRouter` settles a stream's spend on the terminal chunk only (2026-11-09)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on `docs/task-archive.md` Part 512's fourth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built, and frozen from release (**D70**).
 
 **Decided.** `BudgetedMediaRouter.StreamAsync` settles on a chunk with `Final` set and a positive cost, as `BudgetedTextClient` does on its `Final` chunk. A cost on any earlier chunk is never read.
@@ -7848,6 +7940,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when a streaming backend reports a per-chunk cost that is not cumulative, which needs a flag on the chunk to say so.
 
 ## D275 — a `MediaInput` location is stored as `AbsoluteUri` (2026-11-09)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **Standing.** A ruling on `docs/task-archive.md` Part 512's fifth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built, and frozen from release (**D70**).
 
@@ -8089,9 +8183,9 @@ recall and its write-back is already a silent skip).
 
 ## D295 — the row a write just stored is never evicted (2026-11-09)
 
-**Standing.** A ruling on `docs/task-archive.md` Part 514's fourth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built; two overloads and no change to an existing member.
+**Standing.** A ruling on `docs/task-archive.md` Part 514's fourth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built as overloads beside the older forms; **D421** folds each pair into one method with an optional argument.
 
-**Decided.** `MemoryEviction.Survivors`, `ApplyAsync` and `CapEvictSql` each gain an overload naming the written row, which ranks first (`Survivors`) or is left out of the delete (`CapEvictSql`, which binds `@writtenId`, so the excess comes off the other rows and the scope still ends at its cap). Every store takes the id from `RETURNING id` on its upsert. A scope already over its cap, re-remembering its oldest fact on a fixed clock, keeps that fact. `Lru_recency_tie_broken_by_id` still holds: it writes a new, highest id.
+**Decided.** `MemoryEviction.Survivors`, `ApplyAsync` and `CapEvictSql` each take the written row, which ranks first (`Survivors`) or is left out of the delete (`CapEvictSql`, which binds `@writtenId`, so the excess comes off the other rows and the scope still ends at its cap). Every store takes the id from `RETURNING id` on its upsert. A scope already over its cap, re-remembering its oldest fact on a fixed clock, keeps that fact. `Lru_recency_tie_broken_by_id` still holds: it writes a new, highest id.
 
 **Why.** A re-remembered fact keeps its old id, and on a recency tie the lowest id is evicted, so a write could delete the row it had just stored and report success. Only a coarse or injected clock over a scope that was already over its bound shows it, which is a cap lowered after the scope filled.
 
@@ -8101,7 +8195,7 @@ recall and its write-back is already a silent skip).
 
 ## D296 — `lyntai_memory_subject(node_id)` is indexed on SQLite, where the plan scanned, and not yet on Postgres, where it was not measured (2026-11-09)
 
-**Standing.** A ruling on `docs/task-archive.md` Part 514's fifth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built on SQLite; Postgres waits on a measurement.
+**Standing.** A ruling on `docs/task-archive.md` Part 514's fifth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built on SQLite; on Postgres the cascade was read on 2026-12-24, it scanned, and **D416** adds the twin.
 
 **Decided.** The plan of the statement SQLite runs for the node cascade, `DELETE FROM lyntai_memory_subject WHERE node_id = ?`, is `SCAN lyntai_memory_subject` today and `SEARCH … USING COVERING INDEX … (node_id=?)` with an index on `node_id`. `M202611091017_MemorySubjectNodeIndex` adds it on SQLite, with a test that fails on a scan. Postgres gets no twin yet: Docker was down, so its plan was not read, and the key `(engine, node_id, subject)` cannot serve `node_id` alone before a version that skips a leading column.
 
@@ -8549,6 +8643,8 @@ recall and its write-back is already a silent skip).
 
 ## D333 — a transient fetch failure retries the generation job (2026-11-09)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on `docs/task-archive.md` Part 517's first row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built; `docs/task-archive.md` Part 517's ComfyUI-restart row stays the owner's (a new option).
 
 **Decided.** When `FetchAsync` answers `Timeout` or `RateLimited` for an operation the checkpoint holds, `GenerationJobEngine` returns `JobOutcome.Retry()`. The job's own attempts bound it, after which the runner dead-letters it, and a dead job can be replayed; the checkpoint still holds the operation, so the next run polls and fetches the same render, bills and delivers once. Every other fetch failure still fails the job.
@@ -8561,6 +8657,8 @@ recall and its write-back is already a silent skip).
 
 ## D334 — `generate_backends` lists only providers that produce image, video, audio or 3d (2026-11-09)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on `docs/task-archive.md` Part 517's fifth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built.
 
 **Decided.** `GenerationBackendsTool` filters the registered providers to those whose `Produces` holds an image, video, audio or 3d kind before it probes, so a chat, embedding or rerank provider is neither listed nor probed.
@@ -8572,6 +8670,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when a new media kind is added to `ProviderKinds`; the list is closed on purpose.
 
 ## D335 — ComfyUI's `temp` outputs yield to a saved one (2026-11-09)
+
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
 
 **Standing.** A ruling on `docs/task-archive.md` Part 517's sixth row, **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built.
 
@@ -8609,6 +8709,8 @@ recall and its write-back is already a silent skip).
 
 ## D338 — a hand-over resumes only over its own newest turn (2026-11-09)
 
+> **Carried over by D429**: the rule stands, read from the session context's entries instead of a transcript.
+
 **Standing.** A ruling on the 2026-11-08 review's sixth row (closed in `docs/task-archive.md` Part 517), **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built.
 
 **Decided.** `AgentHandover.Decide` resumes only when the NEWEST turn's source (provider, door, account) equals the session turn's and the target's. A newest turn that ran elsewhere gives `FreshWithBrief` for the first differing field, with the existing reasons `ProviderChanged`, `DoorChanged` and `AccountChanged`. A newer turn with the same source and no id still resumes.
@@ -8620,6 +8722,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when a turn that gave no id must be shown to have reached the session.
 
 ## D339 — the recorder keeps only the host's request from a prompt a hand-over built (2026-11-09)
+
+> **SUPERSEDED by D429.** The record keeps the host's words before anything is composed around them, so there is nothing to see through.
 
 **Standing.** A ruling on the 2026-11-08 review's seventh row (closed in `docs/task-archive.md` Part 517), **the steward's under the owner's delegation, which the owner may reverse** — not the owner's words. Built; no public member moves.
 
@@ -8681,13 +8785,17 @@ recall and its write-back is already a silent skip).
 
 ## D344 — a session's context is a typed append-only log the library renders per provider, and the brief stays (2026-11-14)
 
+> **Amended by D429.** The brief does not stay beside it: the context is the one record, it also holds what tools did, what is left to do
+> and where each entry is from, and the library keeps it and opens a session on it. The log, the three forms, the writer's contract and
+> Seed as the main path stand.
+
 **Standing.** A ruling on a host's request for a provider-neutral session context, read by the agent that built it; the owner may reverse it. Built.
 
 **Decided.** `SessionContext` is an immutable log of `SessionContextEntry` (kinds `Work`, `Decided`, `Found`, `Standing`, `Tree`), each with an id a later entry supersedes; the superseded stays in the log, out of `Live`. Only the host writes `Work`, an agent's entry never replaces the host's, and no model writes or rewrites any. `IContextRendering` states per door what it can be handed (`ContextForm.Resume`, `Prompt`, `Seed`) and renders: Seed, the main path, writes the host's recorded history and every live entry (as the host's words) through the provider's `IConversationSeedWriter` as its agent's own resumable conversation, so the agent continues turns it did not make; Resume asks `AgentHandover.Decide` and hands the host's entries since a position as words, the cheap case of that; Prompt is `ContextHeadComposer` under the provider's budget plus the files that hold the rest, the floor for an agent that takes no conversation in; `ReadBack` maps a turn to one agent-claimed where-it-stands entry. A writer's contract is `SeedWriterConformance.Check`, which a provider's own test calls: pure, files relative to the agent's home, read back equal; whether a vendor's agent loads what is written is that provider's test on the real agent. `HandoverFraming.HostRequest` sees through both composed prompts, so the recorder never keeps them as the host's words.
 
 **Why.** A hand-over brief is a projection of a transcript, so it cannot carry what the host decided or what the tree held; and a conversation that resumes needs only what it has not heard. A pure function of the log keeps both renderings reproducible and cheap, and a bound per rendering lets the log grow.
 
-**Rejected.** A model that summarises the log (it rewrites a claim the host cannot check). Rebuilding `AgentBriefComposer` on the head (its goldens and the frozen surface hold it, **D70**; the head shares its character counting and flattening instead). Shipping a vendor's writer here, unmeasured (the library cannot run the agent, and a `Supported` claim nobody measured is not a promise: a writer states `Unknown` until its provider's test resumes one). Prompt as the main path (it is only the floor, **the owner's correction of 2026-11-14**). Keeping the log in a host's own type (every host would re-derive the supersede rules).
+**Rejected.** A model that summarises the log (it rewrites a claim the host cannot check). Rebuilding `AgentBriefComposer` on the head (its goldens hold it; the head shares its character counting and flattening instead). Shipping a vendor's writer here, unmeasured (the library cannot run the agent, and a `Supported` claim nobody measured is not a promise: a writer states `Unknown` until its provider's test resumes one). Prompt as the main path (it is only the floor, **the owner's correction of 2026-11-14**). Keeping the log in a host's own type (every host would re-derive the supersede rules).
 
 **Re-opens** when a vendor's writer is measured to resume on the real agent and to cost more than the head, or a host needs an entry kind these five do not carry.
 
@@ -8755,13 +8863,15 @@ recall and its write-back is already a silent skip).
 
 **Standing.** A ruling on three rows closed as `docs/task-archive.md` Part 525 (usage on a hit, on a failed stream and on a failed CLI result), read by the agent that built it with a Fable design agent; the owner may reverse it. Built.
 
-**Decided.** A failed `TextResponse` and an `Error` chunk carry the usage the provider read: the CLI engine from a reported failure (`CliOutputEvent.Failure(string, TextUsage?)`, an overload) and from a result line on any failed reply, the Claude backend from a failed `result`. The router adds every attempt it moved on from to the reply or terminal it yields, on both doors, through one internal `TextUsage.Sum`; each attempt's `chat` span keeps its own figure. A response-cache hit carries none. `BudgetedTextClient` settles an `Error` chunk's usage as a `Final`'s, and `ToolLoop` counts it.
+**Decided.** A failed `TextResponse` and an `Error` chunk carry the usage the provider read: the CLI engine from a reported failure (`CliOutputEvent.Failure(string, TextUsage?)`, an overload) and from a result line on any failed reply, the Claude backend from a failed `result`. The router adds every attempt it moved on from to the reply or terminal it yields, on both doors, through one internal `UsageMath.Sum`, linked source the HTTP engine's resend shares; each attempt's `chat` span keeps its own figure. A response-cache hit carries none. `BudgetedTextClient` settles an `Error` chunk's usage as a `Final`'s, and `ToolLoop` counts it.
 
 **Why.** A turn that spent and failed reached no ledger or budget, an empty `Final` the router fell over from dropped its usage while the next candidate was billed, and a hit replayed the first call's spend into every caller that sums replies.
 
-**Rejected.** Keeping a hit's usage and marking the reply (every summing caller would have to test the mark). Stating a failed stream unmetered (a failed buffered reply already carried usage). Zero usage on a hit (it reads as a free answer).
+**A call that ends with no reply** (2026-12-24) is billed all the same: a cancel, a throw or a stream left early has nothing to carry usage, so it leaves by two internal routes. The layer that settles the call puts a `CallSpend` on the request it passes down, as the response cache does its `KeyedRouting`, and the router adds each attempt to it as the attempt ends. A provider cancelled inside an attempt states what it had read on the exception (`UsageOnThrow`, linked source), and one that streams may state its total so far on a chunk before the terminal; the router keeps the last and passes none on. The call is settled once: from its reply when there is one, else from the sum, and a figure nobody reported stays unrecorded. A ledger that fails is logged when there is no reply, so the caller gets their cancel, and throws when there is one.
 
-**Re-opens** when a host needs per-attempt usage on the reply itself, or a reader is found treating a router reply's `InputTokens` as one prompt's size (none in `src/` does).
+**Rejected.** Keeping a hit's usage and marking the reply (every summing caller would have to test the mark). Stating a failed stream unmetered (a failed buffered reply already carried usage). Zero usage on a hit (it reads as a free answer). For a call with no reply: answering a cancel with a failed reply (a cancel propagates, by every provider's contract), an ambient slot (a stream resumes under its reader's context at each read), and a public member for an application's own provider (nobody has asked).
+
+**Re-opens** when a host needs per-attempt usage on the reply itself, when an application's own provider sends several requests for one buffered call and must bill a cancelled one, or a reader is found treating a router reply's `InputTokens` as one prompt's size (none in `src/` does).
 
 ## D351 — `MaxTokensField` names the cap's member, and `AppendVersionSegment` states the `/v1` (2026-11-15)
 
@@ -8863,13 +8973,13 @@ recall and its write-back is already a silent skip).
 
 **Standing.** A ruling on a row closed as `docs/task-archive.md` Part 527 (a NUL in stored text), read by the agent that built it with a Fable design agent; the owner may reverse it. Built, the Postgres leg run.
 
-**Decided.** `Utf8Text` moves to `src/Shared/Text/`, linked into the basic and both SQL adapters, and replaces U+0000 as well as a lone surrogate. The SQLite and Postgres key-value, conversation, prompt, curated and memory stores run it on every write and lookup, `SetIfAbsentAsync` included, as the in-process stores already did. A search query goes through `ScrubQuery`, which keeps a NUL so `SearchTerms` still splits there (**D326**). This closes **D262**'s re-open: the Postgres driver refused a lone surrogate, and its five facts were red.
+**Decided.** `Utf8Text` moves to `src/Shared/Text/`, linked into the basic and both SQL adapters, and replaces U+0000 as well as a lone surrogate. The SQLite and Postgres key-value, conversation, prompt, curated and memory stores run it on every write and lookup, `SetIfAbsentAsync` included, as the in-process stores already did. A search query goes through `ScrubQuery`, which keeps a NUL so `SearchTerms` still splits there (**D326**). This closes **D262**'s re-open: the Postgres driver refused a lone surrogate, and its five facts were red. The job, trace, score and vector stores do the same on every backend, and each of their contracts asks it of a host's own store.
 
-**Why.** Postgres refuses `\0` in `text` while SQLite kept it and the in-process stores returned it, and the backend that cannot spell the text is the reference, as **D262** reasoned for a surrogate.
+**Why.** Postgres refuses `\0` in `text` while SQLite kept it and the in-process stores returned it, and the backend that cannot spell the text is the reference, as **D262** reasoned for a surrogate. A job store's refusal cost most: a provider's error is cut at a fixed length and can end in half a pair, and a refused `FailAsync` leaves the job Running, to be claimed and run again.
 
 **Rejected.** Refusing a NUL (model output is not the caller's mistake worth a failed turn, **D262**). Stripping it (it silently joins words). Scrubbing a query's NUL (it would stop splitting, and the in-process stores would find different entries from the SQL ones).
 
-**Re-opens** when one of the stores left out (graph, score, trace, job, cache, usage, vector) must hold one.
+**Re-opens** when one of the stores left out must hold one: the graph store, a usage consumer and a job's worker id. The response cache needs nothing, since its JSON escapes both.
 
 ## D360 — Postgres indexes a curated metadata value by its first 256 characters (2026-11-15)
 
@@ -8985,6 +9095,8 @@ recall and its write-back is already a silent skip).
 
 ## D369 — a ComfyUI run in neither its queue nor its history is lost, and a queued stage may bound its polling (2026-11-15)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on a row closed as `docs/task-archive.md` Part 530 (a run lost to a restart), read by the agent that built it with a Fable design agent; the owner may reverse it. Built, and run once against a real ComfyUI 0.36.0.
 
 **Decided.** When `/history/{id}` holds nothing, `ComfyUiProvider` reads `/queue` (`ComfyUiOptions.QueuePath`; blank turns it off): an id running or pending is `Running`, and an id in neither has the history read once more in the same call and, still absent, is `Failed`, naming the operation and a likely restart. A queue read that fails, goes unanswered or comes back in a shape the build does not know is `Running`. `GenerationPipelineJobOptions.MaxPollDuration` (null, unbounded, by default) fails a stage still Queued or Running past it, counted from a `submittedAt` the engine checkpoints; a checkpoint without one is unbounded, and reaching it cancels nothing.
@@ -8997,6 +9109,8 @@ recall and its write-back is already a silent skip).
 
 ## D370 — a backend render is cancelled by the host's call, and ComfyUI's cancel reaches only its own id (2026-11-15)
 
+> **SUPERSEDED by D422**: media generation left the library, so this governs nothing now and stays as a record.
+
 **Standing.** A ruling on a row closed as `docs/task-archive.md` Part 530 (cancelling the render), read by the agent that built it with a Fable design agent; the owner may reverse it. Built, and run once against a real ComfyUI 0.36.0.
 
 **Decided.** No job handler cancels a backend. `GenerationJobCancellation.CancelAsync(queue, providers, jobId)` cancels the job, then reads the submitted operation and its backend from the job's checkpoint (both generation job types, the older shape included) and returns that backend's `CancelAsync` answer, or null when no submitted operation is held. `ComfyUiProvider`'s cancel reads `/queue`: a pending id is deleted (`POST /queue {"delete":[id]}`), the running one interrupted with `{"prompt_id":id}`, and any other left alone and reported not running there; an unreadable queue sends nothing.
@@ -9008,6 +9122,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when the job runner can tell a cancel from a shutdown on a handler's token, or ComfyUI's per-job cancel endpoint is preferred over the queue-then-act pair.
 
 ## D371 — the ledger records a queued render's bill once per operation, through an optional capability (2026-11-15)
+
+> **Amended by D422.** The queued renders it was written for left with **D422**; the capability stays, for any work billed by an id.
 
 **Standing.** A ruling on a row closed as `docs/task-archive.md` Part 530 (the double bill), read by the agent that built it with a Fable design agent; the owner may reverse it. Built, the Postgres leg run.
 
@@ -9069,7 +9185,9 @@ recall and its write-back is already a silent skip).
 
 **Rejected.** Taking the word (only the replay echo could tell where it landed, and it is recorded for the tool step alone). `priority: "now"` as a steer (it ends the turn, which `Injected` promises it does not). A wrapping provider (it hides the usage and sign-in sources). A registration option (the door is one agent, unlike the protocol door's **D251**). An `initialize` control request at the open (the record needs none).
 
-**Re-opens** when STEER3's streaming row is re-run with `--replay-user-messages` and the echo tells a fold from a next turn (`TASKS.md` Part 518's AG53), when a record shows the CLI's own turn after a task's end on held stdin, or when a model is changed between turns.
+**Re-opened** as to a word on a busy run by **D414**, which takes it: STEER3's streaming row was re-run with `--replay-user-messages` and the echo tells a fold from a next turn. The rest stands.
+
+**Re-opens** when a record shows the CLI's own turn after a task's end on held stdin, or when a model is changed between turns.
 
 ## D376 — a grandchild left holding the pipes is ended where the tree kill reaches it, and nothing is added to reach it off Windows (2026-11-15)
 
@@ -9081,7 +9199,7 @@ recall and its write-back is already a silent skip).
 
 **Rejected.** A process-group kill: it needs a launcher (`setsid` is absent on macOS, and a shell breaks the spawn hygiene), and it still misses a `setsid` grandchild. `PR_SET_CHILD_SUBREAPER`: it is Linux-only and process-wide, so the host would inherit and have to reap every orphan under it. A cgroup: Linux-only, and it needs a delegated writable cgroup that containers often withhold. A native wrapper per runtime: it needs one of the others anyway.
 
-**Re-opens** when .NET gives `ProcessStartInfo` a Unix process-group or job option, or when a host shows a holder that never detached outliving a run.
+**Re-opens** when .NET gives `ProcessStartInfo` a Unix process-group or job option, or when a host shows a holder that never detached outliving a run. **Amended by D424:** on Windows a job object now holds the tree.
 
 ## D377 — an entry holding the query's identifier whole leads the recall, by a channel that pins (2026-11-12)
 
@@ -9197,7 +9315,7 @@ recall and its write-back is already a silent skip).
 
 **Standing.** As D384, `TASKS.md` Part 538; the working agent's reading, which the owner may reverse — not the owner's words.
 
-**Decided.** `IMemoryGraphStore` gains `RemoveEdgesAsync` (the edges of named kinds leaving a task's entries, optionally one scope's) and `PrecedingAsync` (the highest id below another in the task, matching a scope and a metadata key and value as far as stated). Both SQL backends hold each node's metadata as rows of `lyntai_memory_node_meta`, indexed on key and value (Postgres on the value's first 256 characters) and kept by triggers on the node table, so every write path keeps it; a malformed cell indexes nothing. The file-system journal gains an edge-removal line.
+**Decided.** `IMemoryGraphStore` gains `RemoveEdgesAsync` (the edges of named kinds leaving a task's entries, optionally one scope's) and `PrecedingAsync` (the highest id below another in the task, matching a scope and a metadata key and value as far as stated). Both SQL backends hold each node's metadata as rows of `lyntai_memory_node_meta`, indexed on key and value (Postgres on the value's first 256 characters, led by the engine and task since **D416**) and kept by triggers on the node table, so every write path keeps it; a malformed cell indexes nothing. The file-system journal gains an edge-removal line.
 
 **Why.** Linking an entry to the one written before it, overall or in the same thread of a caller's own key, must cost one index seek per write; and re-deriving edges after a configuration change needs a removal no store had. Ids are issued in write order, so "before" needs no clock.
 
@@ -9206,6 +9324,8 @@ recall and its write-back is already a silent skip).
 **Re-opens** when a caller needs entries by a metadata pair beyond the one written just before.
 
 ## D387 — the edge kinds Lyntai writes read as verbs from source to target, and an app link may not take one (2026-11-28)
+
+> **Amended by D430:** links already stored under `similar` and `subject` take their new names, in a migration on both SQL backends.
 
 **Standing.** As D384, `TASKS.md` Part 538; the owner allowed a full rename so that each group of names reads as one set; the grammar chosen is the working agent's, which the owner may reverse.
 
@@ -9227,7 +9347,7 @@ recall and its write-back is already a silent skip).
 
 **Rejected.** A fixed kind filter on the engine's options (one engine, one choice, where a lens needs its own). Plural traversal policies (two orders for one walk is two answers to one question, D48). Moving the edge decay into the policy (decay reads the engine's age policies; the policy receives its result).
 
-**Re-opens** when a walk must depend on something beyond the edge itself, such as the entry it reaches.
+**Re-opens** when a walk is measured to need something beyond the edge itself, such as the entry it reaches (**D397** took out a count of that entry's edges, which nothing read).
 
 ## D389 — an item reached by traversal carries its reach: steps from the nearest hit, that hit, and the last edge (2026-11-28)
 
@@ -9325,17 +9445,17 @@ recall and its write-back is already a silent skip).
 
 **Re-opens** when a recall's extra searches cost more than a deployment pays for the correction.
 
-## D397 — a traversal edge carries the reached entry's out-degree in the edge's own kind (2026-11-29)
+## D397 — a traversal edge does not say how connected the entry it reaches is (2026-11-29)
 
-**Standing.** The adopter's walk study asked for it (D2) to push a hub back as its neighbours arrive, while leaving D62 shut; the shape is the working agent's, which the owner may reverse.
+**Standing.** Built on 2026-11-29 as `GraphNeighbour.KindDegree` and `MemoryTraversalEdge.ToKindDegree`, and taken out by the value review of 2026-12-24 before any release (`docs/value-review.md`). The adopter whose study asked for it (D2) has since said that choosing a read's edge kinds makes it unnecessary (**D388**). The owner may reverse it. <!-- link-ok: the removed names -->
 
-**Decided.** Every store fills `GraphNeighbour.KindDegree`, how many edges of the row's kind leave the entry it reached (a count over the edge table's primary key), and the engine hands it to a traversal policy as `MemoryTraversalEdge.ToKindDegree`. The shipped traversal does not read it; no default moves. This meets D388's re-open condition, a walk depending on the entry it reaches.
+**Decided.** No store counts the edges leaving a reached entry on a neighbour read, and `MemoryTraversalEdge` carries the edge alone: its ends, its kind and its two weights. `GraphNode.Degree` and `MemoryItem.Degree` stay, and count every connecting kind.
 
-**Why.** D62's confusion is that a count over every kind mixes "often recalled together" with "resembles everything"; a count in the kind the entry was reached by keeps the two apart, which is what a divergent walk needs to tell a hub.
+**Why.** Every neighbour read on every store paid for a count that no shipped policy read. In an in-memory SQLite copy of that read, over 10,000 entries and 105,000 edges, the count added 32% to an ordinary read (0.66 to 0.86 ms) and 14% to 17% beside hubs. A host's own store would have had to fill it too. Nothing showed that a walk gains from it: the study only tried choosing the least connected entry to expand FROM, which moved arrivals at hubs from 86 to 84.
 
-**Rejected.** The whole reached node (its `Degree` counts every connecting kind, the confusion itself). Incoming edges (a second index on every backend; for the symmetric kinds the two agree). A hub penalty in the shipped traversal (D62 stays refused until a measurement on a graph of other edges).
+**Rejected.** Keeping it for a policy a host might write (a required member of a public store contract, paid on every read, for a use nobody has). Filling it only on request (a second read shape to hold for the same missing use).
 
-**Re-opens** when a policy needs a count across several kinds, or incoming edges of a directed app kind.
+**Re-opens** when a traversal policy is measured to gain from pushing a hub back as it arrives. The count then goes in the edge's own kind, since one over every kind is **D62**'s confusion.
 
 ## D398 — a dream is a host-selected reading, with evidence kept at the source (2026-12-17)
 
@@ -9750,3 +9870,661 @@ stores while the file store read it as none.
 **Rejected.** Coercing on every read: a rule in every query of two backends, paid on every recall, for rows one pass heals.
 
 **Re-opens** when a stored non-finite age or position is found, which then needs its own rule before a heal.
+
+## D414 — the claude CLI's kept run takes a word into a busy run, and the CLI's echo says where it landed (2026-12-22)
+
+**Standing.** A ruling on AG53 (`TASKS.md` Part 518) by the agent that wrote it; the owner may reverse it. It is held by
+`ClaudeCliAgentRunTests` over scripted lines in the recorded order; no live turn has run through the built run yet.
+
+**Decided.** A kept run passes `--replay-user-messages`, and `SendAsync` on a busy run takes the word. An echo of it before the running
+turn's `result` is a fold: the earlier turn ends `Ok`, `folded`, with the words it had said and no final usage, and the word owns the
+rest and the one `result`. A `result` first makes the word the next turn. One line at a time is out unechoed: a word sent before the
+line ahead of it was taken up is held in the run and written on that line's echo, or after the turn's `result` where none came. An echo
+counts for a line only when its words are the line's, or cannot be read. `StopAsync` sends nothing while a word has not landed, and the
+run's end cuts each such word. `queued-words` is `Supported` for claude 2.1.325; `steering` stays `Unsupported`. This narrows **D375**.
+
+**Why.** The record (`docs/agent-provider-daoris-study.md` §11.4) shows both landings on one version, told apart by where the echo
+falls. It shows one word out at a time, so two unechoed lines, which the CLI might join into one turn with one `result`, are never sent.
+
+**Rejected.** A new event or property for the landing: the earlier turn's end already says it on the protocol door, and the surface is
+frozen. Refusing a second word: the run can hold it without asking the CLI anything unrecorded. Counting `result`s: a fold and a
+slow next turn look the same until one never comes. An interrupt with a word queued: no record shows what becomes of the line.
+Launching again without the flag where a `claude` refuses it: no record says which versions do, and a run that cannot read the echo
+would state a `queued-words` it does not have.
+
+**Re-opens** when a record shows two queued lines, an interrupt with a line queued, or an echo whose words differ from the line's.
+
+## D415 — an unsettled matter is stated, and a host recipe brings it back without a question; feeling never stands for it (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. A host recipe under **D218**, `samples/Lyntai.OpenMatters`,
+held by `OpenMattersTests` and `OpenMattersBaselineTests`. No real conversation has used it. It amends **D169**.
+
+**Decided.** Three things are kept apart: what happened, an ordinary entry; how it felt, metadata a host may read to choose its tone;
+and what is not settled, an entry of its own marked in its `Recheck`. A matter is open because someone said so. A session opens with the
+matters whose day has come and that were not raised within a time the host names. Raising one stamps it and strengthens nothing. Settling
+one stores the outcome and ends the matter in one change. Nothing opens, orders or settles a matter by how strongly it was felt, how
+often it was recalled or how old it is. The quiet time and the limit have no default. A model may open one through a tool, and ends one
+only through the host's approver.
+
+**Words are not its identity.** Each time a matter is opened is an occurrence of its own (**D417**), its words kept exactly. It shares no
+entry with an event, another matter or an earlier time it was open. Said again while open it is the same matter, unless each names a source
+by a declared link of the same kind and the new one's is not the open one's. A host that states the occurrence decides it outright, and one
+that repeats a matter already over is refused. An outcome is an occurrence of its own too.
+
+**Why.** Ombre-Brain, where the idea comes from, itself keeps three things: feeling as coordinates, a `resolved` flag, and a `plan` type
+for promises. Its opening read weighs up what was felt strongly until it is marked resolved, by someone or, at low importance, after a month
+idle; so a joy that is over still leads, and a promise said flatly is a `plan`, which that read leaves out (read at its commit `115d831d`).
+Here a recall with no question returns what was used last: in the authored life of the tests, twenty lines of small talk later, no open matter. Everything the recipe needs was already public:
+**D241**'s re-check, **D242**'s supersession, a declared link. Reading openness off the words was tried on 13 real follow-ups and missed
+its bar, for feeling and for a word list alike (`docs/memory-measurements.md`, `unprompted-follow-up-signal`), so it is stated.
+
+**Rejected.** A seed source that puts open matters into every recall: an ordinary question would pay places for them. A `resolved` flag
+on every entry: whatever nobody marked reads as unresolved. A type or a column for matters in Core: one recipe is not a second host
+(**D218**, **D221**); what Core gained is which happening an entry is, and it knows nothing of matters (**D417**).
+Writing every matter `Authoritative` so that a prune keeps it: that takes reserved places in each recall of its scope, so the host chooses.
+A date or an id in the text: people and models read it. A scope per matter: a forget, a prune and a recall of the scope would miss it. A
+second engine: a link and a settlement's one change stay inside one.
+
+**What became of the other idea from the same project, the dream.** A pass by similarity or structure stays refused (**D168**): it finds
+what a write already could. A model that reads a window of memories has its path in `samples/Lyntai.Dreaming`, opt-in, and no arm has met
+the rule **D398** set (**D399**). No bench is owed until a new arm is proposed. The two recipes stay apart: a dream proposes readings of
+what was said and neither opens nor settles a matter, and a fold that deletes its originals must not be given a scope that holds matters.
+
+**Re-opens** when a second host needs the recipe (**D221**'s gate), when a real log shows whether people welcome what was raised, or when a
+model's choice of what to open is measured against people's own.
+
+## D416 — on Postgres a memory read checks the task by the entry's own id, and its indexes end where the read does (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. Built. It settles what **D296** left to a measurement. The plans and
+figures are `docs/memory-measurements.md`, `postgres-memory-read-plans`.
+
+**Decided.** A statement that already holds an entry's id finds it by that id and checks the engine and task afterwards, in a form the
+planner cannot turn round: a scalar subquery on the primary key for typed links and the entry before another, a check over the ids just reached
+for neighbours, and `(engine = @engine) IS TRUE` in the by-id statements both SQL stores share. `M202612240226_MemoryReadIndexes`, on Postgres
+alone, adds five indexes and drops the three they replace: a node's scope index ends in the id; a task index joins it; the subject
+index leads with the task; `lyntai_memory_subject(node_id)` serves the cascade; and a metadata pair stores its entry's engine and task,
+which its index leads with. The rows a read returns are the same.
+
+**Why.** Postgres keeps statistics and still read whole tasks. Where they have not seen a task or an engine, which autoanalyze allows until about a
+tenth of the table is new, the planner expects one row there and starts from it. The entry before another, which every write asks for, was slow with
+fresh statistics too: it walked the primary key back through every other task's newer entries. SQLite's `CROSS JOIN` has no such meaning here.
+
+**The spellings are load-bearing.** The task index leads with `engine || ''`, so only the statement written for it can use it; led by the plain
+column it also took a one-scope read and read the whole task. `node_id + 0` in the by-subject order keeps the new `node_id` index from being walked
+backward. Each was a worse plan seen on the way, and `PostgresMemoryReadCostTests` holds the result.
+
+**What it costs.** A metadata pair holds its engine and task again: 5,000 entries of two pairs took 232 ms to insert against 218. A lookup
+by a value AND a scope still checks each entry of the task's own with that value, 16 ms for 10,000; no shipped policy asks it.
+The migration stops writes to the node, subject and metadata tables for about two seconds at 80,000 entries, and leaves the metadata
+table and its index at about twice their size until later writes reuse the space.
+
+**Rejected.** The indexes alone: the planner still walked 70,000 rows. The query forms alone: the entry before another then costs its whole scope. A join
+to the node table for a task's known subjects: 105 to 480 ms on a large task. For a metadata value other tasks share, starting at the task's
+newest entry: right for a quiet task, still 104,000 pages where an active one reopens a thread or starts one; and taking turns between the value's
+order and the task's: 225 ms against 32 on a large task. Running `ANALYZE` from the library: when to do that is
+the database owner's, and a new task is unseen again until the next one. Changing the host's `jit` or planner settings, for the same reason.
+
+**Re-opens** when a host reports a slow memory statement with its plan, or a policy looks up a metadata value within one scope.
+
+## D417 — which happening an entry is, is the caller's to state: identity is the words, and the occurrence where one is stated (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. Built, on all four stores. `MemoryOccurrenceTests` and
+`MemoryGraphStoreContract` hold it.
+
+**Decided.** `MemoryWrite.Occurrence` is an opaque key a caller may state beside the content. Unstated, nothing changes: one entry per text in
+a task and scope, and repeating the text refreshes it. Stated, the entry is one of its own beside every other in those words, with its own
+metadata, valid time, re-check, links and end; repeating the text and the key refreshes that one alone. The library never reads, matches or
+ranks the key, and never invents one. `IOccurrenceMemory.FindAsync` says whether a happening is already held, ended or not. An engine or a
+store that keeps one entry per text refuses a stated key, as it refuses valid time.
+
+**Where it lives.** In the identity a store already had: `content_hash` holds `MemoryContentKey.Of(content, occurrence)`, which is the old key
+where none is stated, so no index and no stored row changed. A nullable column keeps the key readable, and an export carries it on a line
+marked `v: 3`, which an older reader refuses instead of folding two happenings into one.
+
+**Why.** Two recipes in one sample needed it at once, for different things: an unsettled matter that returns (**D415**), and a feeling voiced
+twice in the same words. Without it the second write lands on the first and replaces its metadata, its re-check and its bounds, and an entry
+that has ended cannot take its words back (**D362**). The first recipe had told them apart by blanks added to the text and an export of the
+whole task to count them: a line that really ended in a blank took over a matter, the words read back were not the words written, and opening one
+cost 270 ms at 5,000 entries. It now costs 10. **D218** keeps one host's policy out of Core, and this is none: no kind, state or feeling, only
+which entry a write means.
+
+**`MemoryExpansion.IncludedKinds` came with it.** An expansion names one link to each neighbour, the strongest, so a source declared beside a stronger
+link to the same entry could not be read back without an export. A caller may now name the kinds to follow.
+
+**Rejected.** A scope per happening: a forget, a prune and a recall of the scope miss it, and an import into another scope folds them together.
+Several states on one entry, in links or metadata: an entry has one re-check, one interval and one end. A store beside the engine's: a
+settlement would no longer be one change. A date, a number or a blank in the text: people, models and the index read it. An entry's id in its
+re-check: ids are new after an import. A unique index over text and key: the hash already is that index. Telling every write apart by default:
+a repeated fact would no longer be one fact.
+
+**Re-opens** when a host needs every happening of one text listed, which no call does, or a key that spans texts, which is
+`MemoryWrite.OperationKey`'s job today.
+
+## D418 — a dream can read a backlog from both ends, and what it read is kept even when nothing is approved (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. Built in `samples/Lyntai.Dreaming`, opt-in beside **D399**'s
+default, which does not change. `DreamingBothEndsTests` holds it. No model has read under it, so what it does to answers is unmeasured.
+
+**Decided.** `DreamRecipe.BothEnds`, a switch on the existing recipe, makes windows take turns: one takes the newest unread sources in date order,
+the next starts at the oldest and fills by closeness, as D399 has it. Each new entry keeps its three nearest read neighbours, and the limits,
+checks and citations are the same. `DreamGeneration.OldestNext` keeps the turn beside the unread list, so restart and undo carry both. An end the
+call limit cut short goes first next time, unless it had a whole dream's budget; without that exception an end that never answers would hold the other back.
+`DreamJournal.KeepProgressAsync` records a dream's reading with none of its proposals. `ApplyAsync` still refuses an empty plan.
+
+**Why.** One host's first dream over 2,039 entries spent its four calls on two windows and left 414 unread, with none of the latest 200 read.
+A synthetic book of that size, its subjects drifting by date, did the same: 0 of the latest 200, and 200 of 200 with the switch, for the
+same calls and the same 1,600 read. At 12 rows and eight calls a night over 300 entries, the default had read none of the latest 20 after six
+nights and the switch all of them every night, with 186 or 187 left unread against 166. A dream with nothing approved saved nothing, so the next
+asked for the same windows.
+
+**Rejected.** A second book for recent entries: a page is built from one book, so the two compete for it, and neither sees the other's reading.
+Newest first alone: the backlog would never be read while entries keep arriving. Both ends as the default: D399's was measured, this was not.
+Filling the newest window by closeness to its first entry: old unread entries that share a word crowd out the recent ones. A share or a count of
+recent windows to set: turns need no tuning, and `MaxCalls` already decides how many there are. An automatic record of an empty dream:
+publishing is the host's act (**D398**).
+
+**Re-opens** when a reading measures the two orders against each other, or a host needs an edited old source treated as recent.
+
+## D419 — a dream keeps what sources say, what one of them asked for once, and its own advice apart (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. Changes the wording and the check under **D399**'s defaults, which
+stay. `DreamingEvidenceTests` holds the wiring with scripted replies. No model has read under it, and every figure D399 cites ran the earlier wording.
+
+**Decided.** A rule is no wider than its sources: a request, approval or decision for one occasion belongs in a topic that names it, unless it was
+made standing or repeated on separate occasions. Both check levels call the wider statement a misattribution, and likewise two mentions
+taken for one event, place, person or item that no source says are one. A link's use is the dream's advice: it is shown after
+`Suggested by the dream:`, and where it would need two mentions to be one it suggests how to find out. Links join a check already being
+made, in the room left, and are refused only for a contradiction or a misattribution. Missing support, or no verdict, keeps them.
+
+**Why.** Under the default recipe a request to hold one venue's change became a rule for every event, and a link told the agent to send a cable to one
+of two screenings on the same day. The generator was told to generalize and to act, never how far. Its own examples taught a use that
+claimed more than their records said. The check called a dropped detail harmless without saying that dropping the occasion is not, and
+skipped links altogether. The use was then joined to the link's sentence, so a reader could not tell advice from report.
+
+**Rejected.** A check of every link: a call for each window that proposes nothing else. Marking a doubtful link as an intuition: that mark is
+counted and reviewed (**D398**), and an action built on a mistaken identity is no hunch. Keeping the wider rule as an intuition: it could still be
+promoted into context. A field where the generator lists its assumptions: the model that made the mistake would be reporting it.
+Word lists or a count of witnesses: neither can tell a standing order from a passing one.
+
+**Re-opens** when a model reading shows supported links refused, or link-only windows carrying the same mistake.
+
+## D420 — with no candidate list stated, the only backend that serves text is used (2026-12-24)
+
+**Standing.** A ruling by the agent that built it; the owner may reverse it. Built; `SoleTextBackendTests` holds it.
+
+**Decided.** The default `ITextClient`, and a named client that inherits its list, use the one registered backend that produces text when
+no list is stated in code or in `LYNTAI_DEFAULT_CANDIDATES`. With two or more, or none, a call is still `Failed` and nothing is sent, and the detail
+names both places a list can be stated. A host that turned on `UseTextProviderRegistry` is not given one, since its backends come and
+go while it runs.
+
+**Why.** An application with one backend has nothing to order, and forgetting the line was the commonest way to a first call that failed,
+with a message that did not say what to write. The router needs no guess: there is one answer.
+
+**Rejected.** Registration order as the fallback order: a second backend added for one feature would silently start to serve every call. Throwing at
+startup: a host may register text backends for named clients only.
+
+**Re-opens** when a host is surprised that a call was sent, with one backend registered and no list.
+
+## D421 — what no measurement or host supports is not frozen as public surface (2026-12-24)
+
+**Standing.** A ruling by the agent that built it, on the owner's word that much of Lyntai may be cut; the owner may reverse it. Everything
+withdrawn here but the last item was never released.
+
+**Decided.**
+- **A walk's kind shares and the similarity hub limits leave the library.** Over LoCoMo both hub limits lost answers past noise, and kind shares
+  lost 21 and gained none. They live on in `bench/Lyntai.Benchmarks` (`KindShares`, `HubLimitedLinking`), written against the public seams
+  only, so a host that wants one can copy it, and `memory-divergent` still measures them.
+- **The account pool's rules are internal.** `AgentAccountPool` stays public. **D247** opened the rules for one host that would store the snapshot
+  itself, and that host has since built its own runtime.
+- **`MemoryEviction` has one method for each operation**, in place of a pair where one only forwarded. The new argument is optional and comes last, after the
+  cancellation token, because that keeps every call written against 3.5.3 compiling.
+
+**Why.** A released member is kept for a major's life (**D70**), and each one is something a new reader has to weigh. Adding a member later breaks
+nobody; removing one breaks somebody. So an experiment is measured from the bench first.
+
+**Rejected.** Shipping them off by default: the option is still frozen, and off by default says nothing about whether it works. `[Experimental]` on
+them: that suits a shape still settling, not one that was measured and lost. Removing `ReciprocalRankFusionOptions.DiagnosticityWeight` as
+well: on a graph of subject edges it helped (**D62**). Removing the whole account pool: nobody has asked the hosts that build from local packages.
+
+**Re-opens** for the first item on a gain past noise over another corpus; for the second when a host has to keep the pool's state in its own store.
+
+## D422 — media generation leaves the library; an agent reaches it through a tool or MCP (2026-12-24)
+
+**Standing.** The owner agreed on 2026-12-24 that the next breaking release is incompatible on purpose, named generation as something
+that may go, and left the cut to the planning agent. The owner may reverse it.
+
+**Decided.** The `Lyntai.Generation` package, the media call shapes, router, job protocol, pipeline, tools and telemetry in `Lyntai.Core`, the
+six backends, the image-pipeline sample and their tests are removed. What stays is what an application needs to own its agent: sessions,
+tools over MCP in both directions, models, and long-term memory that can be corrected. Nothing takes the package's place: no
+forwarding shim, no migrator for stored generation jobs, no successor package.
+
+**What stays because something else uses it.** `ProviderKinds.Image`, `Video` and `Audio` name what a model is shown or what a host's
+own provider makes. `IIdempotentUsageTracker` (**D371**) and its tables count any outside work billed by an id. `JobOutcome.Poll`, the
+provider pool, admission, the rate limiter and the usage caps never belonged to media. `ProviderCapabilities` loses its input and
+parameter halves, which no text, vector or score provider ever set.
+
+**Why.** Generating media well is a product: workflows, models, assets, somebody looking at the result. Six thin adapters did not make that
+product, and they cost the library a second router, a job engine, a spend gate and a package to keep. An agent reaches any such
+service through a tool, and MCP carries it without Lyntai knowing what it does.
+
+**What a user does.** An application on 3.5.3 that uses it pins every Lyntai package there, since `Lyntai.Generation` binds to types a newer
+`Lyntai.Core` does not have. Before moving, it lets stored generation jobs finish or cancels them: a job whose type has no handler is
+failed. A new project follows `docs/guide.md` §Image, video, audio and 3D.
+
+**Rejected.** Keeping the contracts without the backends: a seam nothing here exercises, frozen under SemVer. Marking them obsolete for a
+release first: the break is the point, and the pinned version already serves whoever stays. Moving them to a package of their own again:
+the same upkeep under another name. Removing the kinds, the keyed ledger or the poll outcome as well: each has a user that is not media.
+
+**Re-opens** when hosts need something about media that a tool cannot give them, stated as a general need and not as one product's shape.
+
+## D423 — a protocol session runs under what was asked, a leave covers one call of one turn, and what the agent changes is told (2026-12-24)
+
+> **Amended by D426.** A vendor's notifications and methods now cross the door; what they mean still stays with the host.
+
+**Standing.** Asked for by the owner on 2026-12-24 (an embedded agent other projects can take as it is) and built by the agent that measured it;
+the owner may reverse it. It amends **D243**, **D244**, **D245** and **D249**. The door was in no release, so nothing published changed its meaning.
+
+**Decided**, for the Agent Client Protocol door.
+- **A mode, then the model, then the effort**, one set at a time, each judged by the agent's newest statement: a mode may bring its own model, and a
+  model decides the efforts. A setting that stands is not set again unless a later set may have moved it unsaid. A mode only the asked model offers
+  waits for it. An agent that says it is in another mode or model than it took ends the turn before the prompt.
+- **A mode is an option of category `mode` where that offers the word, else one of the agent's `modes`.** An option that states no category is found by its usual id.
+- **A leave is for one call.** `Approve` is `allow_once`, `Deny` is `reject_once`, and without that option the answer is `cancelled`: only `Choose`,
+  naming it, reaches an option that lasts. `Cancel` answers `cancelled`.
+- **A request that is nobody's here to answer is `cancelled`, whatever the policy**: another session's, one made while the session is being opened, one after a
+  stop, and one for a call of a turn a stop ended. A request still held when its turn ends is answered too.
+- **What the agent states is an event in its place**: its settings when they moved, whole; its session's cost, its own figure; the place of a held request;
+  a line that is no message. Between turns the latest settings and cost wait for the next turn, and `IAgentRun.Offers` is current at once.
+- **What belongs to one run is handed in without a container**: `AcpAgentSession.OpenRunAsync`, with the door's own refusals. The runner names the
+  working directory for the session and the spawn. Images, a server's headers, SSE and the open's `_meta` are carried, or refused where the agent takes none.
+- **The host may bound a stop itself** (an infinite grace); a dispose stays bounded. Another protocol version is `protocol-version`, not a refused option.
+
+**Why.** A host's own driver and this door were played the same 38 sessions; 16 differed in behaviour. A mode set after the model ran the prompt on
+another model than was asked, with a success answer; another session's request was approved; a single no became a rule the agent kept.
+
+**Rejected.** *The library ending a turn whose mode moved*: what a mode promises is the host's. *A difference as the settings event*: a host that missed one
+would be wrong from there on. *An image type of its own*: `TextAttachment` is one. *Listed models only as the default*: **D243**'s measurement stands.
+*Reading a vendor's own requests and notifications*: they stay with the host or a driver for that vendor.
+
+**Re-opens** when an agent is measured that needs its model before its mode with both on offer, or whose late request after a stop is one a person should see.
+
+## D424 — a run holds its child's whole tree in a Windows job object, and lets go of it when the child ends by itself (2026-12-24)
+
+**Standing.** Asked for by the owner on 2026-12-24 (what the library starts, it can manage and take back) and built by the agent that measured it;
+the owner may reverse it. It extends **D376** on Windows and changes nothing off Windows. No public type or member moved.
+
+**Decided.** `ProcessRunner` puts each child it starts into a job object of its own (`ProcessTree`, internal).
+- **A run that is cancelled, timed out, abandoned or failed by its stdin producer** ends the parent-by-parent walk's finds, then the job.
+- **The host process dying during a run** ends the job too: the system closes the one handle, and the job ends what it holds.
+- **A child that ends by itself**, whatever its exit code, has its job let go first: what it started and left behind goes on, as before.
+  The one exception is **D266**'s: something still holding the child's output is waited on briefly, then all of it is ended.
+- A process started with the break-away flag may leave the job. If the job is refused, the run has the walk alone, as before.
+
+**Why.** `Process.Kill(entireProcessTree: true)` finds descendants by parent id. A child that started a process that started another and
+exited left the last one unreachable: it survived a cancel, an abandonment, a cancelled live-stdin run and a timeout, each measured, and child
+and descendant both survived the host being ended. With the job, all of them were gone. Holding a child cost a median 95 µs and letting
+go 6 µs (n = 40), with no helper process and no polling.
+
+**Rejected.** *Ending the job on a normal exit too*: a command that starts a build server, a device bridge or the user's browser and returns has
+done its work, and other programs may be using what it started. *Refusing the break-away flag*: the start itself is then denied, so a CLI that
+uses it fails. *The job without the walk*: a process that broke away under a living parent is ended today and would no longer be. *Creating the
+child suspended, or inside its job*: .NET 10 offers neither, so it means owning process creation, pipes and quoting on one platform.
+
+**Limits.** A process the child starts in the moment between its own start and the job holding it is outside the job, and only the walk reaches it.
+A program the child opens through the shell is in the job (measured with a console program, not a browser), so cancelling a sign-in
+can close a browser that the sign-in had to start; one already open is not in the job. A kept agent run that leaves when its stdin
+closes has ended by itself, so what it detached stays.
+
+**Re-opens** when .NET can start a child inside a job or a Unix equivalent, or when a host needs a finished session to take back what
+it left, or a cancelled sign-in to spare what it opened: each is the caller's to say, so each is a change to `IProcessRunner`.
+
+## D425 — what was said is kept once, and each companion's understanding of it is its own; a correction marks what rests on it and changes nothing (2026-12-24)
+
+> **Amended by D427.** An understanding rests on one saying or several, says what each did, and every act carries the application's own id.
+
+**Standing.** Asked for by the owner on 2026-12-24 (how do several companions each keep a character of their own; a role and a project are two
+concepts) and ruled by the agent that built it; the owner may reverse it. A host recipe under **D218**, `samples/Lyntai.Companions`, held by
+`CompanionsTests`. No public type or member moved. No real conversation has used it.
+
+**Decided.** Three kinds of memory, each a task of its own (**D92**), over one engine.
+- **The shared words** are kept verbatim, each telling an occurrence (**D417**), and written by the application alone. A correction
+  supersedes them with its reason (**D242**), so the first words stay readable.
+- **A companion** holds what it made of them. An understanding names its words and what had become of them when it was last thought over,
+  in its `Recheck`. Its reasons, and what it thought before, are declared links inside its own task.
+- **A project** holds what was done and found out there. It is ordinary memory, and nothing in the recipe reads or writes it.
+
+A correction ends, rewrites and weakens no understanding. The application asks each companion which of its own are worth another look; the
+companion changes its mind, which supersedes its own entry, or keeps it, which records what it has now seen. Only a stated source marks one.
+
+**Why.** Everything needed was public already, but the obvious layout fails quietly, measured on SQLite. With one task and a scope for each
+companion, a recall in one's scope returned the other's understanding, two links away through the words (**D405**). Of 30 entries linked from
+one saying, an expansion returned 10, its `DefaultLimit`, and said nothing of the rest; the due read has no such cut. A correction dated
+back to when the words were said ends them before a later confirmation, so comparing times misses it; naming the correction does not.
+
+**Rejected.** *Ending what rests on corrected words*: a companion may have been right for its own reasons. *Marking by likeness*: the same
+sentence from two people is two sources. *A copy of the words in each companion's memory*: a correction would have to find them all.
+*A reverse index, or a type for companions, in Core*: one recipe is not a second host (**D221**).
+
+**Re-opens** when a second host needs it, when one understanding must rest on several sayings, or when a companion holds so many that
+reading them all to answer is slow.
+
+## D426 — an agent's own methods cross the protocol door in their place, and the door reads none of them (2026-12-24)
+
+**Standing.** Asked for by the owner on 2026-12-24 (an embedded agent other projects can take as it is) and built by the agent that measured it;
+the owner may reverse it. It amends **D423**, whose rejection of reading a vendor's methods stands for what they mean. The door was in no release.
+
+**Decided**, for the Agent Client Protocol door; `Lyntai.Core` gains nothing.
+- **A notification that is not `session/update` goes to the door's readers** (`IAcpExtensionReader.ReadNotification`), from the process's first line. What a
+  reader returns is told once, in the order the agent wrote it: in the turn that runs, else on the run's `BetweenTurns`. One no reader knows is unread, as before.
+- **A kept run sends a request the host writes** (`IAcpAgentRun.RequestAsync`), behind every frame already sent. The reply is the task's result and an
+  event in its place, one object.
+- **Only a method that begins with `_`**, the names the protocol keeps for extensions; `_session/steering` stays `IAgentRunSteering`'s.
+- **A request is the run's, not the turn's.** A stop leaves it, giving it up ends that wait alone, and the run's end answers it with the reason. No clock is armed.
+- **The handshake's two answers are the host's to read whole**, so it decides by what this agent says of itself.
+
+**Why.** Of the 38 sessions **D423** compared, one still differed: an agent says in a notice of its own that its model has answered, and the host's
+driver then asks it what fills the session. The door dropped the notice and had no way to ask, and the answer counts only if it is read before the turn's end.
+
+**Rejected.** *A table of methods, or a vendor's driver, in the library*: each is one consumer's shape. *Holding a notice for the next turn*, as
+settings are: a host waits for a tool server to be ready before its first prompt. *The task alone for a reply*: its continuation races the
+events, so a host could read the turn's end before an answer written ahead of it. *Any method*: a second `session/prompt` breaks the state the door keeps.
+
+**Limits.** A request the agent makes of its client is still answered `method not found`, but for permission. A host cannot send a notification of its own
+or declare a capability at `initialize`. A one-turn session reads notices and sends no request. An agent is not told that a request was given up.
+
+**Re-opens** when an agent is measured that needs one of those before it says what a host needs.
+
+## D427 — an understanding rests on as many sayings as shaped it, every act carries the application's own id, and the companions library is no package yet (2026-12-24)
+
+**Standing.** Asked for by the owner on 2026-12-24, when a second application, an independent desktop host, began to take up **D425**'s recipe,
+which is what that entry waited for. Built by the agent that measured it; the owner may reverse it. It amends **D425**. `CompanionsTests` holds it.
+
+**Decided.**
+- **An understanding names each saying that shaped it, what each did, and why they were weighed so.** A correction of any one brings it up and
+  says which. Keeping it records why, and what the words said then. All of it is written in the change that stores the entry.
+- **Every act states a `source`, the application's own id for it, and the same act again only reads.** A saying is its words, its speaker and its
+  source. A companion's source is one act; coming back with another result it is refused, and `FindAsync` returns what it made.
+- **A recall by topic also goes through the shared words**, the corrected ones included, to what the companion makes of them now.
+- **It stays a class library over Core alone, in `samples/Lyntai.Companions/Recipe`**, built as a package is: its reference documentation, the trim
+  and AOT analyzers. Core and the packages gain nothing.
+
+**Why.** Measured on SQLite before the change, with one event log told at each of three openings. After a companion had changed its mind, the
+second opening wrote the old thought again: two live understandings in the same words, and a history of given-up ones that grew at each start. The same
+sentence from two people under one session id became one saying, with the second speaker's name, and its correction was then refused.
+A topic is usually a word that was said, and an understanding seldom repeats it.
+
+**Rejected.** *A package under `src/` now*: **D221** asks for an application that has used the contract, **D421** keeps what no host supports out of
+the frozen surface, and a host can reference the project as it is. *Letting the engine's own refresh absorb a repeat*: it keeps one entry, but each start would
+strengthen it and age the rest. *An operation key* (**D242**): its receipt expires, and an event log does not. *Quietly returning
+the first result for a reused source*: a second act under one id would vanish. *Keeping a companion's reasons in links alone*: an expansion returns
+ten of them, and they are written after the entry.
+
+**Re-opens** when that host has used it in real conversations, which is also when a package is worth asking for; when a companion holds so
+many understandings that reading them all is slow; or when they must survive an export, which gives entries new ids.
+
+## D428 — a forget takes the words out of the SQLite file, and not only out of reach (2026-12-25)
+
+**Standing.** Decided by the agent that measured it, under the owner's leave to fix what the consumer path of `docs/ROADMAP.md` step 2 found; the owner may
+reverse it. It carries **D72**'s rule, that a withdrawal is complete, to the bytes on disk. No public type, member or schema moved.
+
+**Decided.**
+- **Every connection `SqliteConnectionFactory` opens sets `PRAGMA secure_delete=ON`**, so a deleted or moved row is overwritten.
+- **`ForgetAsync` of the graph store and of the keyword store merges its full-text index** (FTS5 `optimize`) in the delete's own transaction, and
+  only when it removed something. A forget that fails removed nothing.
+- **`PruneAsync` and a curated removal merge nothing**: they manage capacity, and their rows are overwritten all the same.
+
+**Why.** After a forget no recall found the text, and a search of the file did: the whole sentence in the freed part of its page, and its
+trigrams, with their positions, in the index, which only marks a deleted entry. `IForgettableMemory` says content that survives where no recall
+reaches is a withdrawal that did less than it says.
+
+**The cost**, measured on one machine, once or twice each: 200 single updates and 200 single deletes, each its own commit, within the noise of the same
+without it; one delete of 10,000 rows, 82 and 108 ms before, 213 and 142 ms after. The merge took 61 ms on a file of 6.7 MB, grows with the index and
+holds the write lock.
+
+**Rejected.** *FTS5's own `secure-delete` option*, turned on for the forget: on SQLite 3.45.3 the index then failed its integrity check. *The pragma for a
+forget alone*: a recall or a new headline moves a row and leaves its old copy, which the later delete never sees. *`VACUUM`*: it rewrites the
+whole database, the host's own tables included, and cannot run in a transaction. *Saying it in the guide and changing nothing*: a person who withdraws a text was told it is gone.
+
+**Limits.** The `-wal` file keeps old pages until the last connection closes, a backup keeps everything, and what an earlier version deleted stays until
+one `VACUUM`. A host's own connection factory sets the pragma itself. PostgreSQL keeps a deleted row until it vacuums.
+
+**Re-opens** when a host's index is large enough for the merge to be felt, or when FTS5's option passes that check.
+
+## D429 — work that changes hands has one record, which the library keeps and any agent goes on from (2026-12-25)
+
+> **Amended by D431:** one turn at a time is held and not only asked for, a step of the application's own tool can be settled by that tool, and
+> `SessionContextLog.RecordAsync` replaces the recorder a host fed and stopped by hand.
+
+**Standing.** Decided by the agent that built it, under the owner's request that another agent be able to go on independently and that what is redundant be
+taken in, breaks allowed; the owner may reverse it. No release had any of the types it removes.
+
+**Decided.**
+- **`SessionContext` is the one record.** The transcript, its recorder and decorator, the brief and `AgentHandoverDecision.Apply` are gone. It gains what
+  neither held: a `Step` (a tool, written down when it begins, and replaced by its answer), a `Plan`, and on every entry who, when, where the
+  original is, and whose conversation.
+- **A step with no answer is never told as done.** It is never cut, on any form, until an answer or a person's word replaces it.
+- **`SessionContextLog` keeps it** in the registered `IConversationStore`, an entry an event, named by the store's own number, so two processes never
+  name one alike. `Open` gives any `IAgentProvider` a session over it: it keeps the host's words first, tells the agent what it has not heard, and
+  keeps what the agent does as it happens.
+- **`Open` picks Resume where `AgentHandover.Decide` allows it, else Prompt**, and starts anew in the same turn only where a resume was refused with
+  nothing delivered and no other process holding the conversation. `Render` still picks and falls back to nothing. Seed stays the host's to render.
+- **What a conversation has been told is read from the record** and not kept by the host. A replacement quotes the words it replaces, since a
+  conversation may never have seen an entry's id.
+- **The application's tools reach any agent** through `IAgentToolServer`, one lease a turn or a run. A memory tool tells the metadata keys a host names.
+
+**Why.** Five questions put to the two hand-overs failed before the change: a call that was cut off read as one that ran, no answer of a tool crossed, a
+turn that said nothing of the plan lost it, a correction was named by an id its reader had never seen, and a looked-up memory did not say who said it.
+The guide's own program used neither, and wrote a third by hand.
+
+**Rejected.** *Both, with a rule for which*: a host had to choose, and each lacked what the other had. *The memory engine as the record*: it fades and ranks, and a
+request may do neither. *`retrace` as a shipped tool*: `TASKS.md` Part 559 says what a reader has to show first, and the files hold the record in order.
+*Settling a step when the same tool answers again*: true of an application's own narrow tool, false of a shell, so the embedded recipe does it and
+the library does not. *Pouring memory into the first words*: the newcomer knows what it needs, and the host does not.
+
+**Limits.** Whether a cut-off step acted is not known. The record holds an agent's last words of a turn and not all of them. What tools answered goes to
+the next maker's agent; `StepCharacters` bounds it. One turn at a time on a record.
+
+**Re-opens** when a real newcomer is shown to need what is cut first, or a vendor's writer is measured (**D344**).
+
+## D430 — a SQLite database from an earlier version is imported into a new one, once, and never upgraded where it stands (2026-12-25)
+
+**Standing.** The owner's words: old data is no worry, a new version needs its database made anew and the old one's contents imported. How is the working
+agent's, and the owner may reverse it. **D18** allows a storage break in a major only.
+
+**Decided.**
+- **`SqliteDatabaseImport.Run(old, new)`** copies the old file's bytes, journal included, upgrades that copy with the migrations that are there anyway, makes a new
+  database, and inserts the rows into it in one transaction, ids included. It works in a folder of its own beside the new path, deletes that folder and nothing else, and the
+  new file takes its name last, in one step that never replaces a file.
+- **`UseSqliteStorage` and `MigrateUp` refuse** a database that holds data and lacks a migration up to `EarlierDatabase.NewDatabase` in a domain it has. A migration
+  numbered above that upgrades in place, as before.
+- **What means nothing in another database stays behind and is counted**: unfinished jobs, leases, the response cache, the host's own tables, rows that point at
+  nothing.
+- **The two link names D387 changed are changed in stored links**, by a migration on both SQL backends, so an import and a restored PostgreSQL dump both end in today's names.
+- **PostgreSQL has no import.** Its own dump and restore make the new database, and the migrations bring that up to date.
+
+**Why.** An upgrade in place alters the only copy, and leaves an application nothing to go back to. The ids matter because an application keeps references to them, and the
+JSONL file (**D204**) allocates new ones and cannot be written by 3.5.3 at all. The old migrations stay as the import's reader, so no second reading of old
+shapes exists.
+
+**Rejected.** *Moving the upgraded copy into place*: it brings the host's tables and the text a forget had left in empty pages (**D428**). *Reading the old file through
+SQLite*: a connection writes its journal in as it closes, or leaves files beside it. *Unfinished jobs too*: both applications could run one. *Guessing which of two old
+facts holds*: 3.5.3 recorded no such thing. *Clearing up what a killed import left*: nothing tells it from an import that runs, or from a file of the host's. *Folding the old migrations into one*: **D9** forbids it, and the import would need them again.
+
+**Limits.** An old file still in use is noticed on Windows only. On a Unix file system without hard links, of two imports into one path at the same instant the later can replace
+the earlier. Tried on 3.0.2, 3.4.0, 3.5.3 and two builds since, each with invented data, and by an application's maintainer on one real database of an unreleased
+build since (`TASKS.md` Part 561). No real one of 3.5.3 itself.
+
+**Re-opens** when a host has to import without stopping, or has a PostgreSQL database that a dump cannot carry.
+
+## D431 — one turn holds the work at a time, gives it up when asked, and the application says what its own tools did (2026-12-25)
+
+> **Amended by D432:** a turn with no words first takes what was cut off, then the oldest request that waits, and asks no agent when nothing is left.
+> **Amended by D436:** on Linux the system is named beside the process, and the end of a turn is written once the store takes it.
+
+**Standing.** Decided by the agent that built it, under the owner's request to work out how work is handed over between processes and agents, with the unfinished
+tools and the list of what is left, and to delete what is double. The owner may reverse it. No release has any of the types it changes.
+
+**Decided.**
+- **A turn takes the work in the record itself.** Its beginning and its end are events of the thread. The store numbers them, so of two that begin at once each reads which
+  came first, and the later one is refused with nothing kept or sent.
+- **Whether a turn with no end still runs is looked up, never timed.** On the same machine its process is there or it is not (number and start together). Of
+  another machine nobody can tell: the turn is `Unknown`, and taking over from it is the host's word (`takeOver`). One known to run is never taken from.
+- **The work is asked for, not taken.** `AskToHandOverAsync` leaves a key the running turn reads twice a second; it stops once no tool runs, so the hand-over leaves no step in doubt.
+- **`IRecoverableTool` says what became of its own call**, by a key the call was given before it ran. The next turn asks before any agent is told a thing.
+  `ToolInvocation`, the one way both the loop and the MCP host run a tool, writes the call down first, and a call that cannot be written down does not run.
+- **What the application says of its own tool stands** over what an agent says of it. The two accounts are one step where the agent's words name the same tool with the same
+  arguments, and two where they do not.
+- **A newcomer's list keeps what the last agent's still had to do**, marked with whose it was.
+- **A turn with no words goes on with what was left**, and the record does not say that somebody asked.
+
+**Why.** Before the change a step another process was RUNNING was told as begun and never answered, so a second agent could do it again. A cut-off call of the application's own
+tool waited for a person to look, though the application had made it. A newcomer's first list replaced the old one, and "tell the hall" was gone. To go on, a host had to invent a request in
+somebody's name.
+
+**Rejected.** *A lease with a heartbeat*: it is a deadline the library invents (**D219**), a slow turn loses its work, and after a crash everybody waits. *A lock in the key-value store*:
+`SetIfAbsentAsync` takes one and cannot take over a dead one without a race. *Matching an agent's words to the application's calls afterwards, from the record*: the turn has both at hand. *Running a
+cut-off call again by itself*: whether to is a judgement, and the agent has it once it knows. *Stopping the running turn from outside*: which process may be ended is the application's.
+
+**Limits.** An agent's own tools stay unknown until somebody looks. A turn the host drives itself (`RecordAsync`: a kept run, a loop) holds nothing. A stop waits for the application's
+own running tool to return. A tool that says `NotDone` of a call that is still being made elsewhere is wrong, which is why nothing is asked about a turn that was taken from.
+
+**Re-opens** when a host hands a kept run over, or needs one machine to know of another's processes.
+
+## D432 — what is asked while the work runs is kept as a request, asked one a turn, and open until its answer was handed back (2026-12-25)
+
+> **Amended by D433:** that nothing is left is said once the work is free and after one more look, and a loop the application drives takes requests up when it is opened as an agent.
+
+**Standing.** Decided by the agent that built it, under the owner's request to carry the next major version on in whole pieces, from what a real host meets. The owner may
+reverse it. No release has any of the types it changes. It amends **D431**.
+
+**Decided.**
+- **`AddRequestAsync` keeps a request at any moment, from any process**, whether or not a turn holds the work. The running agent is not told of it.
+- **The host's name for the message (`reference`) makes it one request.** The first event with a name is the request and every reader passes over the others, so two processes
+  need no lock. Other words under the same name throw.
+- **A turn with no words takes one**: what was cut off first, then the oldest that waits. It is chosen while the work is held, and with nothing left no agent is asked.
+- **Nothing keeps a state.** The entries of a turn name the request it was for, and how far a request has got is read from them. The one write that keeps an agent's
+  last words is what makes it answered, so no crash can fall between the two.
+- **It stays open until the host closes it** (`CloseRequestAsync`), after handing the answer back. `LeftOffAsync` finds it until then.
+
+**Why.** A host that got a second message while an agent worked had three ways, and each lost something. Opening a turn was refused with nothing kept, so the words lived in the host's
+memory. `AppendAsync` kept them, but nothing listed them as left to do. Keeping them itself, the host could not tell after a crash whether a message had been taken in, or
+an answer told, and asking again did the work twice.
+
+**Rejected.** *All that waits in one turn*: nobody could say which answer is whose, and a cut would leave all of them in doubt. *Telling the running agent what waits*: it may do it early,
+and then again when asked. *Sending it into the running turn*: only a door with `queued-words` takes one, on a run the host drives. *A queue in `IJobStore`*: a job is run again
+when its worker dies, which is what a request to an agent must not be; and the record already says what was done. *Marking an answer handed back by itself*: a stream that was read is not a
+person who was told.
+
+**Limits.** Handing back is at least once: a crash between telling and closing tells again, under the same id. A turn the host drives itself (`RecordAsync`) takes no request
+up. What the agent's own tools did stays unknown until somebody looks (**D431**).
+
+**Re-opens** when a host drives a kept run and wants its words to be requests, or needs one request to go before another.
+
+## D433 — an application's own loop goes on from the record as an agent does, and its host has two calls: keep a message, read the replies (2026-12-25)
+
+> **Amended by D434:** an agent of another maker may answer in the loop's place, and a call of the loop's own that was only announced is not told as started.
+
+**Standing.** Decided by the agent that built it, under the owner's request to carry the next major version on in whole pieces, from the sample a real application starts from. The owner
+may reverse it. No release has any of the types it changes. It amends **D432**.
+
+**Decided.**
+- **The loop is opened, not recorded.** The embedded recipe's turn is an `IAgentSession` over `IToolLoop`, in an `AgentProvider` handed to `SessionContextLog.Open`. Who is at work,
+  which message is next and what became of a cut-off step come with it, so the recipe has no queue of its own.
+- **It builds its model's words itself** and leaves the rendering aside: the record still holds what was taken back from the desk.
+- **The host keeps a message when it comes, and reads the replies** after each one and once at the start. A message is over when the host comes back for the next reply.
+- **A person's stop closes the message; a closing application leaves it open.** They are two calls, because a cancelled token cannot say which it was.
+- **One that failed is told, and is over.** It is tried again when the host leaves the loop there, or somebody posts it again.
+- **That nothing is left is said once the work is free**, after one more look. `SessionContextEntry.Request` says what an entry was for, which is how a reply after a restart knows what was done.
+
+**Why.** The sample held a second message in memory behind a lock, so it was gone with the process, and the lock was a second answer to who is at work. Building on `Open` showed a gap in
+it: a turn that held the work only to find nothing refused whoever posted meanwhile, and then left.
+
+**Rejected.** *A `RecordAsync` that takes requests*: a second door that holds the work, to be kept like the first. *One call that keeps a message and returns its reply*: a host that has only
+that call never meets what a crash left, and a reply to an earlier message has nowhere to go. *Trying a failed message again by itself*: one that always fails would stand before all the
+others. *A refused host that asks again on a timer*: the one at work can look, and knows when.
+
+**Limits.** Two processes over one database can both show a reply. A call that was announced and not yet approved when the process died is told as started, though nothing ran.
+
+**Re-opens** when a host needs two messages of one matter answered at once.
+
+## D434 — a matter goes to another maker's agent in the desk's words, and who answers is kept with it (2026-12-25)
+
+> **Amended by D435:** whoever goes on is told every step done for the message, and the person is told before one runs again.
+
+**Standing.** Decided by the agent that built it, under the owner's request to carry the next major version on in whole pieces, here that an application can take its traceable
+memory and unfinished work to another agent. The owner may reverse it. No release has any of the types it changes. It amends **D433**.
+
+**Decided.**
+- **The embedded recipe asks any registered `IAgentProvider` as it asks its own loop**: one turn on the record, the words built from the desk. The agent is served the desk and
+  the application's tools for that turn, behind the same approver, and what it cites is checked the same way.
+- **It never goes on in a conversation of its own.** That holds what was taken back since, and nothing can take it out.
+- **Who answers is an event of the matter's thread**, not an argument. `HandOverAsync` keeps the choice, then asks the one at work to let go.
+- **What is told grew to what another's turn leaves behind**: the agent's list, every step nobody knows the end of, and which questions had an answer whose words may no longer be told.
+- **A person settles what no tool can look up** (`LeftOpenAsync`, `SettleAsync`).
+- **`SessionContextEntry.Tool` says which steps the application ran itself.** A refused call has none, so it neither counts as done nor settles an earlier one.
+
+**Why.** The record keeps every word ever said, and the desk alone knows which were taken back. Opened with `SessionContextLog.Open`, an agent was told the 60 people Mei had corrected and the
+deposit from rules she had withdrawn, with numbers it could not look up, and not one paper. A signed-in agent then showed what no stand-in had: told an answer was gone and not that the
+question had one, it took the question up again.
+
+**Rejected.** *Superseding the record's entries when the desk changes*: two places would say what holds, and half a sentence cannot be taken out of a request. *An `IContextRendering` over the desk*: it is
+handed the record alone and cannot read a store. *The agent as an argument of `AnswerAsync`*: each screen and a restart would need to know it, and a call that already waits would bring the old one back. *Moving on by
+itself when an account runs out*: whose account is used next is the application's (`docs/ROADMAP.md`). *Telling the loop's rule of an agent's calls too*: the application sees only what reaches it.
+
+**Limits.** Every turn sends the whole desk, where a resumed conversation would not. `claude` alone has been seen signed in. An agent may give up on a tool while a person still thinks.
+
+**Re-opens** when a real matter outgrows one turn's words, or a host needs two agents on one matter.
+
+## D435 — the embedded recipe is copied and built against packages, a question says what was already done, and a candidate is what the check ran (2026-12-25)
+
+> **Amended by D436:** a kept candidate can be run on another system and over PostgreSQL.
+
+**Standing.** Decided by the agent that built it, under the owner's request that an application nobody here knows can put the assistant in from local candidate packages. The owner
+may reverse it. No release has any of the types it changes. It amends **D434**.
+
+**Decided.**
+- **The recipe is source an application copies.** In a checkout its project builds against the project beside it. Anywhere else `LyntaiVersion`, or the solution's own central versions, says which
+  `Lyntai.Core`; with neither it stops, because NuGet would take the oldest there is.
+- **The release check installs it as the page says**: a copy beside a new application, whose whole program is the one on the page.
+- **Whoever goes on with a message is told every step done for it**, and not the last five.
+- **`DeskTools.AskAsync` puts the question to the person**, one at a time on a desk. It says that the tool was started and never answered, that it already ran for this message, or that the same
+  call had a yes a moment ago.
+- **`consumer-smoke --candidate` keeps the very packages it ran**, under a version made of their content.
+
+**Why.** Copied out, the recipe failed to build with 62 errors, and the check had passed: it compiled the recipe where it lies. Of seven steps done before a crash, two were not told. An
+agent that dropped its call after two seconds and made it again had two questions open at once, and two yeses did the thing twice. An application published trimmed died after its tool had acted, and at every start from then on.
+
+**Rejected.** *The recipe as a package*: **D221** asks for an application that has used the contract, as for **D427**. *Refusing the same call a second time, or answering it with the first one's
+answer*: two of a kind may be wanted, and a tool that reads must read again. *Keeping a candidate with `pack`*: it empties `publish/packages`, which other applications may restore from, and
+stamps the README. *A prerelease number of the next version*: nobody here knows what that will be called.
+
+**Limits.** The person can still say yes twice. An application that registers no approver is asked nothing. A candidate is made on one machine from the tree as it is.
+
+**Re-opens** when an application that installed it from packages asks for the recipe as one.
+
+## D436 — which system a turn's process is on is part of who holds the work, and a kept candidate is run on Linux and on PostgreSQL (2026-12-25)
+
+**Standing.** Decided by the agent that ran the candidate on Linux over PostgreSQL, under the owner's request to bring both to a formal release. The owner may reverse it. No release has
+any of the types it changes. It amends **D431** and **D435**.
+
+**Decided.**
+- **On Linux a turn's process is named with its system**: a hash of `/etc/machine-id` in the namespace a system starts with, of the kernel's boot id in any other. The same number on
+  another system is `Unknown`, and is never read as gone.
+- **A process that has ended and was not collected holds nothing.**
+- **The end of a turn the store would not take is tried again** for as long as the process lives, at most five seconds apart, and never in a thread that was deleted. A turn goes on looking whether it
+  is asked to hand over after its store was away.
+- **`consumer-smoke --from <candidate>` runs the kept packages** once their checksums hold, and **`--postgres`** runs `takeover`, `restart` and `embedded` over PostgreSQL, each in a database
+  made for it on the server `LYNTAI_SMOKE_POSTGRES` names. The xUnit leg takes a server from `LYNTAI_TEST_POSTGRES` where Docker is not to be had.
+
+**Why.** Every Linux system calls its first process namespace `pid:[4026531836]` and numbers the next ones alike. Two servers of one name over one PostgreSQL would therefore look up each other's process
+numbers at home, find them free, and both go to work (read in the code and pinned by a test; no second machine was at hand). An application killed under a parent that collects nobody was at work for ever. One restart of the server left a running turn deaf to
+`AskToHandOverAsync`, and a turn that ended meanwhile held the work, for every other process, until its own ended.
+
+**Rejected.** *The boot id everywhere*: after a restart of the machine a person would have to say that nothing ran on. *The machine id everywhere*: one that is part of an image is the same in each container
+made of it. *Keeping the machine id as it is*: it is the machine's secret. *A lease in PostgreSQL*: **D431** refused the deadline, and a lock tied to a connection is lost with the connection while the turn
+runs on. *Trying each event again while the store is away*: the agent would be ahead of its record.
+
+**Limits.** A container that is started again usually counts as another system, so its work waits for `takeOver`. So does what ran in a Linux subsystem before that was shut down. On Windows and macOS two machines of one name are not told
+apart. An event that comes while the store is away ends the turn, and its step stays one nobody knows the end of.
+
+**Re-opens** when a host can name its machines itself, or its orchestrator promises that the last container has gone.

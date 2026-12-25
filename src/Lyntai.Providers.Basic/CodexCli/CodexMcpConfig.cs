@@ -34,12 +34,20 @@ internal static class CodexMcpConfig
     /// appended so several servers can each carry their own.</summary>
     private const string BearerPrefix = "LYNTAI_MCP_TOKEN_";
 
-    /// <summary>Can every stdio server's variables be forwarded by name? False with a <paramref name="refusal"/>
+    /// <summary>Can codex be told of every server? Not of an SSE one or of a header of its own, which no measured key here carries, so
+    /// the turn is refused rather than run without them. And can every stdio server's variables be forwarded by name? False with a <paramref name="refusal"/>
     /// naming the variable, never its value, when one is not a name an environment can hold, is one this door
     /// sets itself (a bearer variable, the account's home or keys), or is given two values by two servers —
     /// the child's environment holds one value per name.</summary>
     public static bool TryCheck(IReadOnlyList<AgentMcpServer> servers, out string? refusal)
     {
+        if (servers.FirstOrDefault(s => s.Transport == McpTransport.Sse || s.Headers.Count > 0) is { } unsaid)
+        {
+            refusal = $"MCP server '{unsaid.Name}' {(unsaid.Transport == McpTransport.Sse ? "is Sse" : "has Headers of its own")}, " +
+                "which the codex door cannot tell codex of. Use an Http server with an AuthToken.";
+            return false;
+        }
+
         var values = new Dictionary<string, (string Server, string Value)>(StringComparer.OrdinalIgnoreCase);
         foreach (var server in servers.Where(s => s.Transport == McpTransport.Stdio))
         {

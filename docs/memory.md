@@ -226,6 +226,8 @@ Two properties of that pipeline are easy to get wrong and are worth stating:
   `lookup` is the library — its channels only, no hops, ranked by the channels alone, and it changes nothing it reads; `wander`
   returns the hits and expands along every edge kind but `resembles`, learning only from what a caller chose to open. Every
   item a traversal reached carries `Reach` — how many steps from which hit, and the last edge's source and kind (**D389**).
+  An expansion names one link to each neighbour, the strongest; `MemoryExpansion.IncludedKinds` follows the kinds you name in place of the
+  lens's choice, so a declared source is found whatever else joins the two.
 
 ## Measurements — moved to `docs/memory-measurements.md`
 
@@ -247,6 +249,7 @@ section.
 | `WidenedCandidateLimit` | 1000 (0 = off) | the most candidates a seed source is asked for when a `Current` or as-of reading drops entries from a full window (§9) |
 | `AuthoritativeReserve` | `null` (unbounded) | slots exact facts may take **within** the limit |
 | `SemanticSeedOptions.K` | not registered by default (`AddMemorySemanticSeeds`; `K` = 20 once added) | entries the query's embedding pulls into the candidate set |
+| `SemanticSeedOptions.HubCorrection` | `null` (off) | ranks that channel with a deduction for entries close to everything (CSLS over the k nearest, k being the value; **D396**). Needs a vector store that reads vectors back, and each recall also reads its candidates' vectors and searches once per candidate. Nothing measured shows a gain past noise (`docs/memory-measurements.md` §5, `locomo-read-options-n79`, `divergent-options-docs-n176`), so compare on your own questions before leaving it on |
 | `SubjectSeedOptions.K` | 5 (channel registered by `AddMemoryEngine`; `AddMemorySubjectSeeds` only configures it) | entries each SUBJECT the query names pulls into the candidate set |
 | `SubjectSeedOptions.Scan` | 256 | handles a recall matches its query against |
 | `IdentifierSeedOptions.MaxIdentifiers` | not registered by default (`AddMemoryIdentifierSeeds`; 8 once added) | identifier-shaped words of one query the channel looks up, a store read each |
@@ -564,7 +567,8 @@ is well-defined but only meaningful if `Stability` and `EdgeHalfLife` are chosen
 **The default, `ReciprocalRankFusionPolicy`, fuses by RANK POSITION** — `Σ w / (K + rank)` over
 retrievability, salience, hop, diagnosticity and each matching source's relevance — so no signal's raw scale
 can drown another (**D49**, **D82**). Salience and diagnosticity ship at weight `0`, so at the defaults only
-relevance, retrievability and hop vote. `MultiplicativeRankingPolicy`, a product of the same factors, ships
+relevance, retrievability and hop vote. (Diagnosticity ranks an entry with many edges lower. It hurts the graph that ships, whose edges
+come from being recalled together, and helped one built only of shared subjects: **D62**.) `MultiplicativeRankingPolicy`, a product of the same factors, ships
 beside it and is one line away: `UseGraph(ranking: new MultiplicativeRankingPolicy())` for one engine, or
 `services.AddSingleton<IMemoryRankingPolicy>(new MultiplicativeRankingPolicy())` for every engine that names
 none. **`CompositeRankingPolicy(primary, secondary)` blends two whole policies the same way** — by each one's
@@ -704,6 +708,13 @@ Each of these cost a real measurement to find.
   <br>**Replace, not merge**, for both bags: keys you do not restate are gone. Merging would make removing a
   key impossible. Through 3.1.0 `Metadata` was write-once instead — a correction was silently ignored
   (**D91**).
+- **The same words are one entry, unless the write says which happening it is.** `MemoryWrite.Occurrence` is your own key for that: a
+  message id, a diary line, a visit. State it and the entry stands beside every other in those words, with its own metadata, valid time,
+  re-check, links and end; repeat the content AND the key and that one alone is refreshed, by the rules above. State none and nothing here
+  changes (**D417**). The content is never altered to tell two apart, and the library never reads the key: a recall can return two
+  entries in the same words, each with its `MemoryItem.Occurrence`. `IOccurrenceMemory.FindAsync` answers whether a happening is already
+  held, ended or not. It holds on a graph engine over any shipped store; a lexical, semantic or curated engine throws
+  `NotSupportedException`, and a blend routes such a write to a member that holds it.
 - **`Metadata` comes BACK on `MemoryItem`, and `null` is a statement about the ENGINE.** Graph and curated
   engines round-trip whatever you wrote; lexical and semantic return `null`, because `MemoryEntry` and a
   vector hit have nowhere to keep it. So `null` means *this engine does not carry metadata*, never *the caller
@@ -1010,15 +1021,15 @@ through an ended entry**: a write whose content is an entry that has ended by it
 the first entry — ends nothing and throws `InvalidOperationException`; `SupersedeAsync` and the gate
 refuse it too, so the entry it would have ended stays current. **A write that supersedes is one change** on a store implementing
 `ISupersedingMemoryGraphStore`, as all four shipped stores do (**D411**): a refusal or a failure stores nothing, so the successor and
-what it ends are never current together. On a BYO store without it the successor is stored first, and stays stored when the end fails. State the claim in other words. What the engine will not do
-is guess: near-identical text is never a supersession, and an entry nobody named stays valid.
+what it ends are never current together. On a BYO store without it the successor is stored first, and stays stored when the end fails. State the claim in other words, or as a
+happening of its own (`MemoryWrite.Occurrence`). What the engine will not do is guess: near-identical text is never a supersession, and an entry nobody named stays valid.
 
 **Valid time is the world's clock, so a late write may name an earlier instant.** A fact learned in April that held
 from February is written with `ValidFrom` in February; where that overlaps an entry written earlier, both are valid
 at the overlap and both are returned — a conflict is shown, never hidden. A re-remember of identical content
 replaces a bound the write states and keeps one it does not (D91), so a corrected start lands and a bare refresh
-changes nothing. **An entry an end recorded keeps its bounds whatever a write states**: its content is its identity, so a
-restated claim lands on that entry and never reopens it.
+changes nothing. **An entry an end recorded keeps its bounds whatever a write states**: its content is its identity, and its
+`Occurrence` where it states one, so a restated claim lands on that entry and never reopens it. A claim that is true again is a new `Occurrence`.
 
 **An engine that cannot hold valid time refuses it.** A write that states any throws `NotSupportedException` on a
 lexical, semantic or curated engine, and on a graph engine whose store does not implement
@@ -1162,6 +1173,91 @@ views are not members, so removal, re-embedding and export never visit them. An 
 task. A reader that relies on a shared fact stores a citation with a `Recheck` (MC5) and adds no cross-task link (**D92**). An engine with no
 graph member, or a store without revisions (`IEndableMemoryGraphStore`), reports `HoldsView` false and `ViewOf` throws.
 
+### Correct a fact, read what held then, and withdraw it, across restarts
+
+A whole `Program.cs` for `dotnet new console`. Every command is a process of its own, so each finds only what an earlier one left in
+the database. The release check runs it from the packages (`docs/GATES.md` §`consumer-smoke`).
+
+```bash
+dotnet add package Lyntai.Storage.Sqlite
+```
+
+<!-- smoke: restart -->
+<!-- compile-given: string[] args; -->
+```csharp
+using System.Globalization;
+using Lyntai;
+using Lyntai.Memory;
+using Microsoft.Extensions.DependencyInjection;
+
+// note <topic> <source> <day> <text>      correct <entry> <topic> <source> <day> <text>
+// now <words>      then <day> <words>      history <words>      withdraw <topic>
+var services = new ServiceCollection();
+services.AddLyntai(cfg => cfg.UseSqliteStorage("facts.db").AddMemory());
+
+await using var sp = services.BuildServiceProvider();
+var memory = sp.GetRequiredService<IMemoryEngineFactory>().Get();
+
+switch (args)
+{
+    case ["note", var topic, var source, var day, var text]:
+        await WriteAsync(Fact(topic, source, day, text));
+        break;
+    case ["correct", var entry, var topic, var source, var day, var text]:
+        await WriteAsync(Fact(topic, source, day, text) with { Supersedes = [Read(entry)] });
+        break;
+    case ["now", var words]:
+        await ShowAsync(words, MemoryValidityReading.Current);
+        break;
+    case ["then", var day, var words]:
+        await ShowAsync(words, MemoryValidityReading.AsOf(Day(day)));
+        break;
+    case ["history", var words]:
+        await ShowAsync(words, MemoryValidityReading.History);
+        break;
+    case ["withdraw", var topic]:
+        await ((IForgettableMemory)memory).ForgetAsync("me", topic);   // the whole topic, its history included
+        break;
+}
+
+MemoryWrite Fact(string topic, string source, string day, string text) =>
+    new("me", topic, text, Metadata: new Dictionary<string, string> { ["source"] = source }) { ValidFrom = Day(day) };
+
+static DateTimeOffset Day(string day) =>
+    DateTimeOffset.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+
+// what a restart needs of an entry's address: the engine that owns it, "default/memory" here and not "default", and the id
+static string Print(MemoryRef entry) => $"{entry.Engine}#{entry.Id}";
+static MemoryRef Read(string entry) => new(entry[..entry.LastIndexOf('#')], entry[(entry.LastIndexOf('#') + 1)..]);
+
+async Task WriteAsync(MemoryWrite fact)
+{
+    try
+    {
+        Console.WriteLine(Print((await memory.RememberAsync(fact)).Reference));
+    }
+    catch (InvalidOperationException refused)                          // the entry was already corrected: correct the newer one
+    {
+        Console.WriteLine($"not written: {refused.Message}");
+    }
+}
+
+async Task ShowAsync(string words, MemoryValidityReading when)
+{
+    var found = await memory.RecallAsync(new MemoryQuery("me", Query: words, Detail: MemoryDetail.Full) { Validity = when });
+    foreach (var item in found.Items.OrderBy(i => i.Validity?.From))
+        Console.WriteLine($"{Print(item.Reference)}: {item.Content} | {item.Metadata?["source"]} | " +
+            $"{item.Validity?.From:yyyy-MM-dd} to {item.Validity?.End?.ToString("yyyy-MM-dd") ?? "now"}");
+}
+```
+
+`note people "letter, 5 January" 2026-01-01 "Mei lives in Paris"` prints the entry's address, `default/memory#1`. Keep both halves of a
+`MemoryRef`: `AddMemory` builds a blend, whose entries belong to its member, and an id under the blend's own name is refused. `correct`
+with that address ends the entry where the new one starts and deletes nothing: `now "Mei lives"` answers the new fact, `then 2026-02-01 "Mei lives"` the old one, and `history` both, each
+with its source and its dates. **Forgetting works on a scope, never on one entry**, so a fact a person may withdraw alone belongs in a
+scope of its own; a withdrawal takes the scope's history with it, and nothing recalls it afterwards. What is left in the file is under
+[Delete things, deliberately](#delete-things-deliberately).
+
 ### Read the full text of one entry, and what it is linked to
 
 <!-- compile-given: IExpandableMemory expandable = null!; MemoryRef reference = default!; -->
@@ -1225,12 +1321,48 @@ A lens of your own replaces any part: `UseGraph(lenses: new Dictionary<string, M
 and one named like a built-in replaces it. The memory tools and the composer take a lens too (`AddMemoryTools(…,
 lookupTool: true)`, `UseMemoryComposer(name, MemoryLenses.Lookup)`).
 
+**To keep a walk from circling entries that resemble everything, choose the edge kinds it follows.** `wander` does not walk
+`resembles` at all; a lens of your own leaves a kind out with a `KindWeightedTraversal` that weighs it 0. One more setting is off by
+default: `MemoryLearning.StrengthenWalkedEdge` adds weight to the edge a caller's chosen opening came by. Over LoCoMo it changed too
+little to propose (`docs/memory-measurements.md` §5, `divergent-options-locomo-n1531`).
+
+**Two ways to steer a walk were measured and are not in the library** (**D421**): a cap on the share of a walk one kind may fill, and a
+limit on the similarity edges that lead to a hub. Each lost answers over LoCoMo. Both are small classes over the public seams, `KindShares.cs`
+and `HubLimit.cs` in `bench/Lyntai.Benchmarks`, for a host whose records differ: copy one, and
+`node devtools/dev.mjs memory-divergent --dir <records>` reads each off and on over records of your own.
+
 ### One store, three verbs — lookup, wander and dream
 
 Use `lookup` to find evidence and `wander` to follow associations: both are lenses (above). `dream` proposes
 refinements as an explicit host operation with a separate approval step, through the referenceable, non-packable
 [Lyntai.Dreaming](../samples/Lyntai.Dreaming/README.md) sample, whose README is the how-to. No dream has been shown to
 beat the originals, so dreaming stays opt-in (**D398**, **D399**).
+
+### Open a session with what is still unsettled
+
+A recall with no question returns what was used last, so a promise made four days ago is not in it. The referenceable, non-packable
+[Lyntai.OpenMatters](../samples/Lyntai.OpenMatters/README.md) sample keeps what someone SAID is unsettled as an entry of its own and
+brings it back when its day has come, until its outcome replaces it; its README is the how-to. How strongly an entry was felt decides
+none of that. Whether people are better served by it is not measured (**D415**).
+
+### Look back on how something felt, and how that changed
+
+`wander` stops early when one entry matches and, given room, fills up with what was merely written next to it. The same sample's
+second recipe, [WANDER.md](../samples/Lyntai.OpenMatters/WANDER.md), registers a lens that follows only stated links, and keeps the
+exact words, with their time, source and thread beside them. The same words said twice are two entries (`MemoryWrite.Occurrence`). A
+topic then leads through the whole of one thread, oldest first, long after it is over. Where an open `wander` came upon one moment
+instead, that moment's reference opens the same thread, with no second search. Nothing is chosen by feeling (**D169**), and no real
+conversation has used it.
+
+### Let several companions read the same words their own way
+
+Two companions hear one sentence and make different things of it; later the sentence is corrected. The referenceable, non-packable
+[Lyntai.Companions](../samples/Lyntai.Companions/README.md) library keeps the words once, in a task of their own, and each companion's
+understanding in the companion's task, naming every line it rests on in its `Recheck` and what each did to it. A correction of any one marks what
+rests on it and changes none of it: one companion changes its mind, another keeps its own and says why, and a topic leads either of them back to
+the words, then and now. Each act carries the application's own id, so one that tells its events again at every start writes nothing twice (**D427**).
+**A companion or a project is a task, not a scope**: a scope narrows a recall's seeds, so a link would carry one companion's thought into
+another's recall (**D405**, **D425**).
 
 ### Let a model search its own memory
 
@@ -1430,6 +1562,12 @@ the index *before* the nodes, so a vector-store outage fails the call with the n
 half-forgetting; and pruning through the store's own path pays a scope read before and, when anything was removed, one after,
 to learn which ids it removed, which a deployment with no vector store does not pay.
 
+**On SQLite a forget also takes the words out of the file** (**D428**). Deleted rows are overwritten, and the full-text index, which would keep
+a deleted entry's words, is merged in the forget's own transaction, so a forget takes longer the larger the index is (about 60 ms at 7 MB)
+and holds the write lock meanwhile. Four copies are yours to clear: the `-wal` file until the last connection closes, a backup, what a version
+before this one deleted (`VACUUM` once), and a file opened by a connection factory of your own without `PRAGMA secure_delete=ON`. `PruneAsync`
+overwrites the rows and leaves the index to its own merges. The file store deletes the entry's file; PostgreSQL keeps a deleted row until it vacuums.
+
 **A write racing a removal never leaves its vector behind** when both go through the same engine instance, which
 the DI-registered singleton is: a write indexes its vector under the lock the removal verbs hold, after re-reading
 that its entry survived, so a forget landing between the write's entry and its vector wins, and the write reports no
@@ -1537,13 +1675,16 @@ var result = await ((IPortableMemory)target.Get("project")).ImportAsync("project
 Console.WriteLine($"{result.Imported} imported, {result.AlreadyPresent} already there");
 ```
 
+**To move a whole SQLite database from an earlier version, [import it](guide.md#coming-from-an-earlier-version-a-new-database)**: that keeps every id. This file is for one
+task at a time, and 3.5.3 and earlier cannot write it.
+
 **There is no whole-store export**: both verbs name a task, and neither defaults it or the scope. An import writes
 under the task it names, whatever task the file came from; a named scope receives every line, a null one keeps each
 line's own. Each line is one object:
 
 | field | meaning |
 |---|---|
-| `v` | the format version, `1` — or `2` on a `graph` line that carries valid time, a re-check or a confirmation (below), and nowhere else. A reader refuses any version it does not know, rather than guess what a newer writer added: that is what stops a reader that predates valid time importing an ended fact as an open one |
+| `v` | the format version, `1` — or `2` on a `graph` line that carries valid time, a re-check or a confirmation, and `3` on one that carries an `occurrence` (below), and nowhere else. A reader refuses any version it does not know, rather than guess what a newer writer added: that is what stops a reader that predates valid time importing an ended fact as an open one |
 | `record` | what the line holds: `curated`, or a graph engine's `graph` and `link` (below) |
 | `engine` | the engine that exported it; a blend routes an import by it, a single engine ignores it |
 | `taskKey`, `scope` | where it was exported from — informational, since the import names its target |
@@ -1575,12 +1716,13 @@ which every shipped store implements; over a store of your own without it, both 
 | `age`, `ordinalAge`, `volumeAge`, `elapsedAge` | how far behind its engine's position it sits on each scale |
 | `validFrom`, `validTo`, `supersededAt`, `supersededBy` | its valid time, each present only where set: when it started and stopped holding as its writer stated, when a successor took over, and that successor's `id` in the SOURCE. A line carrying any is `v: 2`; an untimed one is exactly the line it always was |
 | `endedReason`, `recheck`, `confirmedAt` | why the entry was ended, the host's opaque re-check text and when a check last held, each present only where set. A line carrying a `recheck` or a `confirmedAt` is `v: 2` too; an `endedReason` comes with the end it explains, `supersededAt` or `validTo`, or the file is refused |
+| `occurrence` | which happening the entry is, as its writer stated it, present only where stated. A line carrying one is `v: 3`, whatever else it carries |
 | `from`, `to`, `kind`, `weight` | a `link` line: two `id`s, the relation and the raw weight, with the same four ages |
 
 **Ages are relative, so the state survives a different clock.** An imported entry or link is stamped as far behind
 the TARGET's position as it was behind the source's, and the import advances nothing, so what was buried stays
 buried, a recall over the imported task ranks as the source's did, and nothing the target already held ages. An
-entry the target already holds — the same content, task and scope — is left exactly as it is, decay state and
+entry the target already holds — the same content, `Occurrence`, task and scope — is left exactly as it is, decay state and
 subjects included, and the file's links still attach to it; a link it already holds keeps its weight, so a second
 import writes nothing. A link whose other end is not an entry of the file — a scope the export did not cover — is
 dropped and counted in `MemoryImportResult.LinksDropped`. **Valid time travels, and is refused where it cannot be
@@ -1592,7 +1734,7 @@ target already holds keeps its own valid time, as it keeps everything else, with
 revision moves. A file carrying valid time imported into
 an engine whose store does not implement `ITemporalMemoryGraphStore` throws `NotSupportedException` before anything is
 written, and so does a file carrying a re-check or a confirmation into a store that does not implement
-`IConfirmableMemoryGraphStore`. The review log does not travel. With a vector index, the
+`IConfirmableMemoryGraphStore`, or an occurrence into one that does not implement `IOccurrenceMemoryGraphStore`. The review log does not travel. With a vector index, the
 engine embeds each imported entry, best-effort; one whose embed fails is stored without its vector until a
 `ReindexAsync`.
 

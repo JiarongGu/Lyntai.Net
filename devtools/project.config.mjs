@@ -43,7 +43,6 @@ export default {
     'src/Lyntai.Tools.Mcp',
     'src/Lyntai.Secrets.Dpapi',
     'src/Lyntai.Providers.Onnx',
-    'src/Lyntai.Generation',
   ],
   /**
    * The `Lyntai` bundle's dependency budget, enforced by `dev.mjs check-bundle` (part of `verify`).
@@ -83,6 +82,24 @@ export default {
    */
   retiredApiNames: [
     {
+      // D422: media generation left the library, and the kinds, the keyed ledger and the poll outcome did not.
+      names: [
+        'MediaRequest', 'MediaResponse', 'MediaChunk', 'MediaUsage', 'MediaArtifact', 'MediaInput', 'MediaInputRoles',
+        'MediaLora', 'MediaParameters', 'MediaOptions', 'MediaSubmission', 'MediaRouter', 'IMediaRouter',
+        'MediaRouterFactory', 'IMediaRouterFactory', 'MediaRoutingPolicy', 'BudgetedMediaRouter',
+        'RateLimitedMediaRouter', 'IMediaJobProvider', 'QueuedOperation', 'QueuedOperationStatus',
+        'GenerationPipeline', 'GenerationPipelineJobHandler', 'GenerationRenderJobHandler', 'IGenerationArtifactSink',
+        'AddMediaRouting', 'ConfigureMediaRouting', 'UseDefaultMediaCandidates', 'AddMediaUsageBudget',
+        'AddMediaRateLimit', 'AddGenerationTools', 'AddOpenAiImageProvider', 'AddAutomatic1111Provider',
+        'AddComfyUiProvider', 'AddLocalDiffusionProvider', 'AddFalProvider', 'AddPiperProvider',
+      ],
+      use: 'nothing in the library: an agent reaches media through an MCP server\'s tools (`AddMcpTools`) or an `ITool`',
+      why: 'generating media is a product of its own, and a tool reaches one without a second router, job engine and '
+        + 'spend gate in Core (D422)',
+      proseExempt: 'the decisions, the fix log, the archive, the pitfalls and released changelog sections record these '
+        + 'under their names of the day; maintained guides say to use a tool',
+    },
+    {
       // The Part 293 review (CORE-13). The builder method set `LyntaiOptions.MemoryEviction` and nothing
       // else, so a consumer tuning the GRAPH engine — the memory surface most often reasoned about wrongly —
       // reached for it first and configured the keyword store instead.
@@ -120,7 +137,7 @@ export default {
       // D154 NS-3a, NS-3b and NS-4, the SURFACE half of all three. Every one of these was a public type on
       // the frozen baseline, so a reintroduction is a break nothing else would name: the baseline reports
       // THAT a name changed, never that it should not have come back. `LlmConsumers` is here under a name
-      // that is neither Text* nor Media*: it is cross-domain vocabulary and became `ProviderConsumers`.
+      // that is not Text*: it is cross-domain vocabulary and became `ProviderConsumers`.
       //
       // WHAT IS DELIBERATELY ABSENT, and the LINE matters more than the list: `Llm` is retired as a
       // CALL-SHAPE and FRONT-DOOR prefix only. It stays LIVE wherever it means "this asks a language
@@ -141,8 +158,7 @@ export default {
         'CachingLlmClient', 'BudgetedLlmClient', 'RateLimitedLlmClient',
         // NS-6 and D156. `AddGenerationProvider` is here NOT renamed but DELETED: a registration named
         // for what a provider produces is the shape `AddEmbeddingProvider` was retired for, so
-        // `AddMediaProvider` would have respelt the defect. A backend comes through `AddProvider`, the one
-        // door; `AddMediaRouting()` wires the router, which was the method's other, unnamed half.
+        // a renamed one would have respelt the defect. A backend comes through `AddProvider`, the one door.
         'IGenerationRouter', 'GenerationRouter', 'IGenerationRouterFactory', 'GenerationRouterFactory',
         'BudgetedGenerationRouter', 'RateLimitedGenerationRouter', 'GenerationRoutingPolicy',
         'GenerationSubmission', 'IGenerationJobProvider', 'GenerationOptions',
@@ -151,9 +167,8 @@ export default {
       ],
       use: '`TextRequest` / `TextResponse` / `TextChunk` / `TextChunkKind` / `TextUsage` / `TextMessage` / '
         + '`TextAttachment` / `TextReasoning` / `TextTool` / `TextToolCall`, `ProviderConsumers`, '
-        + '`MediaRequest` / `MediaResponse` / `MediaChunk` / `MediaUsage` / `MediaArtifact` / `MediaInput` '
-        + '/ `MediaInputRoles`, and `ITextClient` / `TextRouter` / `AddTextClient` with the `*TextClient` '
-        + 'decorators — all in `Lyntai.Inference`',
+        + 'and `ITextClient` / `TextRouter` / `AddTextClient` with the `*TextClient` decorators — all in '
+        + '`Lyntai.Inference`; the `Generation*` names have no successor (D422)',
       why: 'a call shape is named for what it PRODUCES and so is the front door it belongs to: Llm named a '
         + 'model CLASS and Generation named the ACT, while Vector and Score already named the content kind '
         + '(D154)',
@@ -212,8 +227,8 @@ export default {
         'GenerationOperation',
         'GenerationOperationStatus',
       ],
-      use: '`QueuedOperation` / `QueuedOperationStatus`, and `ProviderOperation.Queued` for the delivery '
-        + 'mode that was `ProviderOperation.Job`',
+      use: 'nothing: the queued delivery mode and its handle left with media generation (D422); work an application '
+        + 'runs is `Lyntai.Jobs`',
       why: 'a delivery mode named Job collided with Lyntai.Jobs, and the handle was named for one domain '
         + 'when submit/poll/fetch/cancel is a delivery SHAPE any kind can serve (D153)',
     },
@@ -250,9 +265,7 @@ export default {
     },
     {
       // D140. The input-ROLE vocabulary is deliberately NOT retired here — a different vocabulary that
-      // happened to share a file, and whole-identifier equality keeps it live without an allowance. D154
-      // NS-3b later RENAMED it to `MediaInputRoles`, which is a different claim: the old spelling is
-      // retired by the entry at the head of this list, the vocabulary itself is as live as it ever was.
+      // happened to share a file; its own spellings are retired by the D154 and D422 entries.
       names: [
         'GenerationFallbackAction',
         'GenerationKinds',
@@ -276,9 +289,7 @@ export default {
         + 'so nothing else in the tree could reach a rerank endpoint (D139)',
     },
     {
-      // D138. `LocalDiffusionProvider` and `LocalDiffusionOptions` are deliberately NOT here: there "Local"
-      // describes the DEPLOYMENT — a host-supplied sd-cli binary — rather than standing in for a vendor,
-      // and whole-identifier equality keeps both live without an allowance.
+      // D138.
       names: [
         'LocalProvider',
         'LocalModelOptions',
@@ -365,8 +376,7 @@ export default {
     {
       // D125's provider unification. These were two BYTE-IDENTICAL records — `(string ProviderId, string?
       // Model = null)` — one per domain, and the generation one's own XML doc admitted it behaved "exactly
-      // as on the LLM side". Whole-identifier equality is what lets `UseDefaultMediaCandidates` (a
-      // generation BUILDER method, not the type) stay live without needing an allowance.
+      // as on the LLM side".
       names: ['LlmCandidate', 'GenerationCandidate', 'GenerationCandidateSpec'],
       use: '`Lyntai.Inference.ProviderCandidate` / `ProviderCandidateSpec`',
       why: 'which backend and which of its models is ONE routing rule, not one per domain — two copies of '
@@ -392,8 +402,7 @@ export default {
       // D127's collapse. FIVE seams became one: the two domain provider interfaces, the optional streaming
       // one (streaming is an OPERATION now, declared in data), and the LLM probe seam with its own probe
       // record — which had duplicated the generation one in a different field order, and was found only by
-      // a compile collision. `IMediaJobProvider` deliberately SURVIVES and is not listed: a stateful
-      // submit/poll/fetch/cancel protocol is a contract shape, not a content type.
+      // a compile collision.
       names: [
         'ILlmProvider', 'IGenerationProvider', 'IGenerationStreamProvider',
         'IProviderProbe', 'GenerationProbeResult',
@@ -643,8 +652,7 @@ export default {
       // `OllamaOptions.ContextSize`, where it can no longer be set on a backend that silently ignores it.
       names: ['HttpDialect', 'OllamaContextSize', 'GenerationProviderBuilderExtensions'],
       use: '`AddOllamaProvider` (`OllamaOptions`) for Ollama-native, `AddHttpProvider` '
-        + '(`HttpModelOptions.AzureConventions` for Azure\'s URL/auth rules) for the OpenAI-shaped wire; '
-        + 'the media presets live on `MediaBackendBuilderExtensions`',
+        + '(`HttpModelOptions.AzureConventions` for Azure\'s URL/auth rules) for the OpenAI-shaped wire',
       why: 'a closed public enum read by if-chains across five files is a variation point in the wrong '
         + 'place, and its members conflated a wire schema, a URL/auth convention and a vendor tag with no '
         + 'behavior (docs/DECISIONS.md D160)',
@@ -664,9 +672,9 @@ export default {
     {
       // The 2026-09-25 full review (GEN-19). `AddFalProvider` registered a `FalQueueProvider` configured by
       // `FalQueueOptions` — the one media backend whose type did not match its registration, and "Queue" is
-      // the DELIVERY shape (`ProviderOperation.Queued`), which a provider name does not carry.
+      // a DELIVERY shape, which a provider name does not carry.
       names: ['FalQueueProvider', 'FalQueueOptions'],
-      use: '`FalProvider` / `FalOptions`, registered by `AddFalProvider` as before',
+      use: 'nothing: the backend left with media generation (D422)',
       why: 'a provider is named for its BACKEND and its options after the provider; a delivery shape is '
         + 'declared in `ProviderCapabilities.Operations`, never spelt into the type name',
     },
@@ -674,7 +682,7 @@ export default {
       // The 2026-09-25 full review (GEN-4). The render job runs on the pipeline job's machine, so it takes the
       // pipeline's options; its own record had already drifted (a nullable PollDelay plus an Effective* read).
       names: ['GenerationRenderJobOptions', 'EffectivePollDelay'],
-      use: '`GenerationPipelineJobOptions` (`PollDelay`, `MaxCheckpointBytes`), which both job handlers take',
+      use: 'nothing: both job handlers left with media generation (D422)',
       why: 'two option records for one machine drift; the render handler is a one-stage, queued-only run of '
         + 'the pipeline engine',
     },
@@ -833,12 +841,11 @@ export default {
       // The 2026-09-25 full review (GEN-4), the prose half — the SURFACE half is in `retiredApiNames`.
       // Measured at zero hits when written: no document ever named the record, so this only keeps it gone.
       term: '\\bGenerationRenderJobOptions\\b|\\bEffectivePollDelay\\b',
-      use: '`GenerationPipelineJobOptions`, which both durable generation job handlers take',
+      use: 'nothing: both durable generation job handlers left with media generation (D422)',
       why: 'the render job runs on the pipeline job\'s machine, so it takes the pipeline\'s options',
     },
     {
-      // D140. The prose half; the input-role vocabulary is absent for the reason on the surface rule
-      // above — D140 did not merge it away, D154 NS-3b merely renamed it to `MediaInputRoles`.
+      // D140. The prose half; the input-role vocabulary is absent for the reason on the surface rule above.
       term: '\\bGenerationFallbackAction\\b|\\bGenerationKinds\\b',
       why: 'the routing action and the media kinds are one vocabulary each, in Lyntai.Inference (D140)',
       use: '`FallbackAction` / `ProviderKinds`',
@@ -913,16 +920,12 @@ export default {
       // domain first — the NS-3a lesson — and all seven were media-only; the shared seam reading them
       // (IModelProvider, LyntaiDiagnostics) is exactly why they belong in Lyntai.Inference.
       //
-      // The DOMAIN machinery keeps the word and is NOT matched here: MediaRouter, GenerationPipeline,
-      // GenerationStage, GenerationRenderJob, IMediaJobProvider, the *Tool classes. Nor is the
-      // TELEMETRY: `Lyntai.Generation` is a live ActivitySource/Meter name and `lyntai.generation.*` are
-      // live metric names, which a consumer subscribes to by string — someone else's wire, not ours.
+      // The successors, `Media*`, left with D422, so neither spelling is live.
       term: '\\bGenerationRequest\\b|\\bGenerationResult\\b|\\bGenerationChunk\\b|\\bGenerationUsage\\b'
         + '|\\bGenerationArtifact\\b|\\bGenerationInputRoles\\b|\\bGenerationInput\\b',
       why: 'a call shape is named for what it PRODUCES and sits with its peers; Generation named the act, '
         + 'and *Result disagreed with the *Request/*Response rule (D154)',
-      use: '`MediaRequest` / `MediaResponse` / `MediaChunk` / `MediaUsage` / `MediaArtifact` / '
-        + '`MediaInput` / `MediaInputRoles`, all in `Lyntai.Inference`',
+      use: 'nothing: media generation left the library (D422); an agent reaches it through a tool',
     },
     {
       // D154 NS-6 (the design's step 5). The media ROUTER family joins TextRouter in Lyntai.Inference —
@@ -942,12 +945,9 @@ export default {
         + '|\\bGenerationOptions\\b|\\bConfigureGenerationRouting\\b|\\bUseDefaultGenerationCandidates\\b'
         + '|\\bAddGenerationUsageBudget\\b|\\bAddGenerationRateLimit\\b|\\bAddGenerationProvider\\b'
         + '|\\bLyntai\\.Generation\\.Routing\\b',
-      why: 'a router is named for the call it routes, so the media one sits beside the text one; what '
-        + 'remains in Lyntai.Generation is what RUNS a generation (D154)',
-      use: '`IMediaRouter` / `MediaRouter` / `MediaRouterFactory` / `MediaRoutingPolicy` / '
-        + '`MediaSubmission` / `IMediaJobProvider` / `MediaOptions`, and `AddMediaUsageBudget` / '
-        + '`AddMediaRateLimit` / `ConfigureMediaRouting` / `UseDefaultMediaCandidates`, and '
-        + '`AddProvider(factory, declares)` + `AddMediaRouting()` where `AddGenerationProvider` was',
+      why: 'a router is named for the call it routes (D154), and the media one left the library (D422)',
+      use: 'nothing: an agent reaches media generation through a tool, and a backend of any other kind registers '
+        + 'through `AddProvider(factory, declares)`',
     },
     {
       // D154 NS-4. The text FRONT DOOR is named for what it serves, like the call shape it carries, and
@@ -993,7 +993,7 @@ export default {
       term: '\\bGenerationOperation\\b|\\bGenerationOperationStatus\\b|\\bProviderOperation\\.Job\\b',
       why: 'the queued delivery mode and its handle were named for one domain and for a word Lyntai.Jobs '
         + 'already owns (D153)',
-      use: '`QueuedOperation`, `QueuedOperationStatus`, `ProviderOperation.Queued`',
+      use: 'nothing: the queued delivery mode left with media generation (D422)',
     },
     {
       // D152, the prose half — the SURFACE half is in `retiredApiNames` above. A document naming any of
@@ -1038,8 +1038,7 @@ export default {
     {
       // D160/D156, the prose half — same audit, same day.
       term: '\\bHttpDialect\\b|\\bOllamaContextSize\\b|\\bGenerationProviderBuilderExtensions\\b',
-      use: '`OllamaProvider` / `OllamaOptions.ContextSize` (the wire is the provider, D160), and '
-        + '`MediaBackendBuilderExtensions` (D156)',
+      use: '`OllamaProvider` / `OllamaOptions.ContextSize` (the wire is the provider, D160)',
       why: 'a closed wire-format enum was a variation point in the wrong place, and a "GenerationProvider" '
         + 'compound named a provider for its output domain (D160/D156)',
     },
@@ -1049,8 +1048,7 @@ export default {
       // exists. Historical records (CHANGELOG below the Unreleased boundary, the task archive) are exempt
       // by file; a deliberate mention inside a maintained document takes `drift-ok` on its line.
       // D127. The SURFACE half is in `retiredApiNames`; this is the prose half. A document naming any of
-      // these is describing a seam the tree no longer has. `IMediaJobProvider` is deliberately NOT
-      // matched — it survives, and a pattern that swept it up would fire on every correct mention.
+      // these is describing a seam the tree no longer has.
       term: '\\bILlmProvider\\b|\\bIGenerationProvider\\b|\\bIGenerationStreamProvider\\b|\\bIProviderProbe\\b'
         + '|\\bGenerationProbeResult\\b',
       why: 'the domain provider seams collapsed into one IModelProvider (D127), with what a backend serves '
@@ -1537,7 +1535,7 @@ export default {
     {
       // The prose half of GEN-19. The FIXES entries recorded under the old name carry `drift-ok`.
       term: '\\bFalQueue(?:Provider|Options)\\b',
-      use: '`FalProvider` / `FalOptions`, registered by `AddFalProvider` as before',
+      use: 'nothing: the backend left with media generation (D422)',
       why: 'a provider is named for its BACKEND; "Queue" is the delivery shape `ProviderCapabilities.Operations` '
         + 'declares, never part of the type name',
     },
@@ -1587,7 +1585,7 @@ export default {
     'check-samples': 'a fenced `csharp` block that does not COMPILE — default ON',
     'check-dev-loop': 'this table drifting from `devtools/commands.mjs`; `--write` rebuilds it',
     'check-sensitive': 'leak scan; `--tree` for everything, not just staged',
-    'consumer-smoke': 'the release gate — a fresh app against the PACKAGES. Minutes',
+    'consumer-smoke': 'the release gate — a fresh app against the PACKAGES. `--paths` = only the guide\'s starting programs; `--candidate` keeps the packages it ran, `--from` runs kept ones, `--postgres` on a server of yours',
     doctor: 'three version checks. NOT in `verify` — run before a release',
     'check-version': 'the pre-commit version-authorship guard, by hand',
     'install-hooks': 'set `core.hooksPath` — once per clone, nothing warns you',
@@ -1606,19 +1604,18 @@ export default {
     'memory-salience': 'enrichment held constant so only salience varies',
     'memory-salience-weight': 'how LOUD salience is. Needs a real embedder or the curve is an ARTIFACT',
     'memory-importance': 'WHAT salience measures — novelty against a perfect ORACLE',
-    'memory-density': 'a REFUTATION: does a CORRECTION separate from a RECURRENCE?',
+    'memory-density': 'does a CORRECTION separate from a RECURRENCE on `SimilarCount`? A verdict needs `--languages`',
     'memory-end-proposal': 'the wrong-end instrument: what a proposed end costs, isolated arms, four rates. Promotes nothing',
     'memory-enrichment': 'why an embedder costs recall quality. Calls a REAL model',
     'memory-annotation': "subject linking with a PERFECT annotator — the CEILING, not a model",
     'memory-annotation-drift': "how much of that ceiling a REAL annotator reaches, and whether CODE can close it",
-    'memory-consolidation': 'does an OFFLINE pass find links the write path missed? Needs a real embedder',
-    'memory-affect': 'does AROUSAL predict what gets asked about later? LoCoMo, a chat model + a lexicon',
-    'storage-scan': 'can a file-per-record store SCAN for recall, or must it keep an index? `--writes`: what a recall writes back. Model-free',
+    'storage-writes': 'what one recall writes back to the FILE graph store, against rewriting each memory file (D174). Model-free',
     'memory-verification': 'the judge seam — what a model in the loop is worth',
-    'memory-fan': "ACT-R's fan effect, measured and REFUSED (D62)",
+    'memory-fan': "ACT-R's fan effect: it hurts the shipped graph; `--subjects` is the graph it helps (D62)",
     'memory-support': 'rule × θ × clock × `ConnectionBoost`; `--screen` = the model ladder',
     'memory-scale': 'COST, not quality — latency, throughput, bytes; no ground truth',
     'memory-corpus': 'recall QUALITY on a real record set far larger than ours, kept untracked; `--model-free` or a local embedder',
+    'memory-divergent': 'what a WALK reaches past its first page, each default-off option off and on; `--smoke` needs no model, `--compare` pairs two runs',
     'memory-profile': "RV27 Track A: the model-free gate a profile over curated memory must pass, per bucket. No model",
     'memory-contention': 'judge vs cross-encoder: does moving verification off the shared model pay?',
     'memory-decision': 'a FORCED CHOICE at 3-7 options: one select call, or N score calls argmax\'d?',
@@ -1664,7 +1661,7 @@ export default {
       'lifetime',     // the provider pool, cooldown, admission, decorators, disposal
       'storage',      // SQL, SQLite, FTS, migrations, connections, the store contracts
       'memory',       // the memory engine: recall, ranking, salience, seeds, forgetting, the graph
-      'generation',   // the generation platform: image/video/3d, artifacts, pipelines
+      'generation',   // text generation's own traps, and those the retired media platform left (D422)
       'di',           // registration, options records, configuration
       'measurement',  // benchmarks, sweeps, corpora, metrics, instruments, published figures
       'docs',         // maintained prose and records: decisions, the archive, the backlog, XML docs
@@ -1736,6 +1733,8 @@ export default {
     'forced-choice-accuracy', // pick ONE of N options, exactly one of which is right — never an endorsed subset
     'false-call-rate',    // given a roster and a request NOTHING on it serves, how often a tool is invoked anyway
     'drift-rate',         // annotation: how often a model invents a new handle past one it was shown
+    // THE WALK — past the first page, where being far from the question is the point and a hit rate says nothing.
+    'divergent-read',     // memory-divergent: cosine lift, near overlap, new ground per entry and hub share, read together
     // SIGNALS AND THEIR SEPARABILITY — is the number the engine computes worth anything.
     'separability-auc',
     'paired-preference',  // per-question cells: signal prefers the right member / the wrong one / neither

@@ -6,14 +6,14 @@
 
 ## Current state
 
-**Released: v3.5.3 (2026-09-30).** Eleven packages. The public API is frozen under
+**Released: v3.5.3 (2026-09-30).** Ten packages in the tree. The public API is frozen under
 SemVer 2.0 since 1.0 for every package (**D70**).
-The reasoning is `docs/DECISIONS.md`, **D1–D413** — read its generated index table rather than any list of
+The reasoning is `docs/DECISIONS.md`, **D1–D436** — read its generated index table rather than any list of
 decisions kept here.
 
-**The baseline a green run should match:** `8646 passed / 8738 total, 92 skipped` (every skip is a
-live-backend gate but two, the Unix folder-mode facts that skip on Windows), e2e 3/3, guard-script tests 1054/1054, doc samples 91/91 — MEASURED with Docker up at
-`6366cbb6` (2026-12-20). No gate holds the xUnit trio (`docs/GATES.md` §Which numbers a gate holds), so:
+**The baseline a green run should match:** `8478 passed / 8535 total, 57 skipped` (every skip is a
+live-backend gate but three, the Unix folder-mode facts and the uncollected process, which skip on Windows), e2e 3/3, guard-script tests 1079/1079, doc samples 96/96 — MEASURED with a PostgreSQL 16.16 named by `LYNTAI_TEST_POSTGRES` on
+the uncommitted tree of 2026-12-25. At `6366cbb6` (2026-12-20) the first was 8646 / 8738, 92 skipped, before what that tree removes (**D422** first). No gate holds the xUnit trio (`docs/GATES.md` §Which numbers a gate holds), so:
 
 - **Re-measure it by hand after `verify`, off that run's own output**, never from a diff, and re-attest the
   COMMIT with the figures whenever they move.
@@ -42,7 +42,7 @@ rebuilds it and `verify` fails while the two disagree.
 | `check-bundle` | ✓ | the bundle's dependency closure — membership is a budget |
 | `check-packages` | ✓ | a package missing from any registry; the misses are silent |
 | `new-package` |  | scaffold an adapter package into every registry |
-| `consumer-smoke` |  | the release gate — a fresh app against the PACKAGES. Minutes |
+| `consumer-smoke` |  | the release gate — a fresh app against the PACKAGES. `--paths` = only the guide's starting programs; `-… |
 | `test` | ✓ | the xUnit tests — a SKIPPED Postgres leg fails unless the run declares it |
 | `test-devtools` | ✓ | the guards' own tests — FIRST in `verify` |
 | `playground` |  | the sample console app |
@@ -55,19 +55,18 @@ rebuilds it and `verify` fails while the two disagree.
 | `memory-language` |  | one factor: `CorpusLanguage`, structurally identical corpora |
 | `memory-annotation` |  | subject linking with a PERFECT annotator — the CEILING, not a model |
 | `memory-annotation-drift` |  | how much of that ceiling a REAL annotator reaches, and whether CODE can close it |
-| `memory-consolidation` |  | does an OFFLINE pass find links the write path missed? Needs a real embedder |
-| `memory-affect` |  | does AROUSAL predict what gets asked about later? LoCoMo, a chat model + a lexicon |
-| `storage-scan` |  | can a file-per-record store SCAN for recall, or must it keep an index? `--writes`: what a recall writes… |
+| `storage-writes` |  | what one recall writes back to the FILE graph store, against rewriting each memory file (D174). Model-f… |
 | `memory-verification` |  | the judge seam — what a model in the loop is worth |
-| `memory-fan` |  | ACT-R's fan effect, measured and REFUSED (D62) |
+| `memory-fan` |  | ACT-R's fan effect: it hurts the shipped graph; `--subjects` is the graph it helps (D62) |
 | `memory-enrichment` |  | why an embedder costs recall quality. Calls a REAL model |
 | `memory-salience-weight` |  | how LOUD salience is. Needs a real embedder or the curve is an ARTIFACT |
 | `memory-importance` |  | WHAT salience measures — novelty against a perfect ORACLE |
-| `memory-density` |  | a REFUTATION: does a CORRECTION separate from a RECURRENCE? |
+| `memory-density` |  | does a CORRECTION separate from a RECURRENCE on `SimilarCount`? A verdict needs `--languages` |
 | `memory-end-proposal` |  | the wrong-end instrument: what a proposed end costs, isolated arms, four rates. Promotes nothing |
 | `memory-support` |  | rule × θ × clock × `ConnectionBoost`; `--screen` = the model ladder |
 | `memory-scale` |  | COST, not quality — latency, throughput, bytes; no ground truth |
 | `memory-corpus` |  | recall QUALITY on a real record set far larger than ours, kept untracked; `--model-free` or a local emb… |
+| `memory-divergent` |  | what a WALK reaches past its first page, each default-off option off and on; `--smoke` needs no model, … |
 | `memory-profile` |  | RV27 Track A: the model-free gate a profile over curated memory must pass, per bucket. No model |
 | `memory-contention` |  | judge vs cross-encoder: does moving verification off the shared model pay? |
 | `memory-decision` |  | a FORCED CHOICE at 3-7 options: one select call, or N score calls argmax'd? |

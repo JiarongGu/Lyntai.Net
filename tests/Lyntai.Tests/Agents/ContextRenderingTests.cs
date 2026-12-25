@@ -1,16 +1,12 @@
 using Lyntai.Agents;
-using Lyntai.Inference;
 
 namespace Lyntai.Tests.Agents;
 
 /// <summary>The rendering port: what a provider states per form, the Resume form (the conversation's own, plus the host's
-/// entries since) and the Prompt form (a bounded head plus files) under <see cref="AgentHandover"/>'s judgement, the Seed form
-/// refused where no writer stands behind it (the written one is <c>ConversationSeedTests</c>), and the read-back that maps a turn to the agent's entries and never reads the host's composed words.
-/// Pure; nothing is spawned.</summary>
+/// entries since) and the Prompt form (a bounded head plus files) under <see cref="AgentHandover"/>'s judgement, and the Seed form
+/// refused where no writer stands behind it (the written one is <c>ConversationSeedTests</c>). Pure; nothing is spawned.</summary>
 public class ContextRenderingTests
 {
-    private static readonly AgentConversationSource Claude = new("claude-cli", "cli");
-
     private static AgentProviderDescriptor Provider(string id = "claude-cli", AgentSupport resume = AgentSupport.Supported) => new()
     {
         Id = id,
@@ -26,15 +22,7 @@ public class ContextRenderingTests
     };
 
     private static StandardContextRendering Rendering(AgentSupport resume = AgentSupport.Supported, int budget = 6000) =>
-        new(Provider(resume: resume), new ContextRenderingOptions { PromptBudget = budget });
-
-    private static AgentTranscript Ran(string provider = "claude-cli", string? sessionId = "s-1") =>
-        new([
-            new TranscriptTurn
-            {
-                Source = new AgentConversationSource(provider, "cli"), Prompt = "go", SessionId = sessionId, Verdict = ProviderVerdict.Ok,
-            },
-        ]);
+        new(Provider(resume: resume), new SessionContextOptions { PromptBudget = budget });
 
     private static SessionContext Add(SessionContext c, SessionContextKind kind, string text, string id,
         SessionContextAuthor author = SessionContextAuthor.Host, string? supersedes = null) =>
@@ -46,6 +34,13 @@ public class ContextRenderingTests
         c = Add(c, SessionContextKind.Decided, "Use a retry.", "d1");
         return c;
     }
+
+    /// <summary>The same, told to an agent whose conversation answered.</summary>
+    private static SessionContext Ran(SessionContext? before = null, string provider = "claude-cli", string? sessionId = "s-1") => (before ?? Told())
+        .Append(new(SessionContextKind.Work, "go") { Conversation = new(provider, "cli") }, SessionContextAuthor.Host)
+        .Append(new(SessionContextKind.Standing, "I fixed the race.") { Conversation = new(provider, "cli") { SessionId = sessionId } }, SessionContextAuthor.Agent);
+
+    private static ContextRenderRequest Resume => new(ContextForm.Resume, "cli");
 
     // ── abilities ────────────────────────────────────────────────────────────────────────────────
 
@@ -84,7 +79,6 @@ public class ContextRenderingTests
         Assert.True(small.Characters <= full.Characters - 200);
         Assert.True(small.Omitted.Found > 0);
         Assert.Equal(ContextForm.Prompt, small.Form);
-        Assert.Equal(c.Count, small.Through);
         Assert.Null(small.ResumeToken);
         // every finding is in the file though the head dropped some
         var found = small.Files.Single(f => f.Name == "found.md").Text;
@@ -116,34 +110,31 @@ public class ContextRenderingTests
     [Fact]
     public void Resume_hands_the_conversations_token_and_only_the_hosts_entries_since_it_was_told()
     {
-        var c = Told();                                  // told 2 entries
-        var seen = c.Count;
-        c = Add(c, SessionContextKind.Standing, "I fixed the race.", "s1", SessionContextAuthor.Agent);   // the conversation's own
+        var c = Ran();
         c = Add(c, SessionContextKind.Decided, "Fix the race instead.", "d2", supersedes: "d1");
         c = Add(c, SessionContextKind.Found, "CI runs on one core.", "f1");
 
-        var result = Rendering().Render(c, new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = seen });
+        var result = Rendering().Render(c, Resume);
 
         var r = result.Rendered!;
         Assert.Equal(ContextForm.Resume, r.Form);
         Assert.Equal("s-1", r.ResumeToken);
-        Assert.Equal(c.Count, r.Through);
         Assert.Equal(
             "SESSION CONTEXT UPDATE\n" +
-            "Since your last turn the host recorded the following, in order. An entry that says it replaces another makes that one stale.\n" +
-            "\n[d2] decided, replaces d1: Fix the race instead.\n" +
+            "Since you were last told, the host recorded the following, in order. What an entry replaces no longer holds.\n" +
+            "\n[d2] (in place of d1) decided, replaces \"Use a retry.\": Fix the race instead.\n" +
             "\n[f1] found: CI runs on one core.\n",
             r.Text);
         Assert.DoesNotContain("I fixed the race", r.Text);   // its own words are not said back to it
         Assert.DoesNotContain("Fix the login test", r.Text); // what it already heard is not said again
-        Assert.Empty(r.Files);
+        Assert.Contains(r.Files, f => f.Name == "history.md");  // kept up to date where the host places them
     }
 
     [Fact]
     public void Resume_apply_sets_the_token_and_leads_the_prompt_with_the_words()
     {
-        var c = Add(Told(), SessionContextKind.Found, "CI runs on one core.", "f1");
-        var r = Rendering().Render(c, new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = 2 }).Rendered!;
+        var c = Add(Ran(), SessionContextKind.Found, "CI runs on one core.", "f1");
+        var r = Rendering().Render(c, Resume).Rendered!;
 
         var next = r.Apply(new AgentSessionOptions { Prompt = "continue" });
 
@@ -154,8 +145,7 @@ public class ContextRenderingTests
     [Fact]
     public void Resume_with_nothing_new_hands_no_words_and_leaves_the_prompt_alone()
     {
-        var c = Told();
-        var r = Rendering().Render(c, new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = c.Count }).Rendered!;
+        var r = Rendering().Render(Ran(), Resume).Rendered!;
 
         Assert.Equal("", r.Text);
         Assert.Equal(0, r.Characters);
@@ -166,12 +156,10 @@ public class ContextRenderingTests
     [Fact]
     public void A_re_wake_after_a_check_hands_only_the_verdict()
     {
-        var c = Told();
-        c = Add(c, SessionContextKind.Tree, "3 files changed.", "t1");
-        var seen = c.Count;
+        var c = Ran(Add(Told(), SessionContextKind.Tree, "3 files changed.", "t1"));
         c = Add(c, SessionContextKind.Standing, "The check passed: 120 of 120.", "s1");
 
-        var r = Rendering().Render(c, new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = seen }).Rendered!;
+        var r = Rendering().Render(c, Resume).Rendered!;
 
         Assert.Contains("The check passed: 120 of 120.", r.Text);
         Assert.DoesNotContain("3 files changed", r.Text);
@@ -182,7 +170,7 @@ public class ContextRenderingTests
     [InlineData("codex-cli", AgentHandoverReason.ProviderChanged)]
     public void Resume_over_another_providers_conversation_is_refused_with_the_handover_reason(string ranOn, AgentHandoverReason reason)
     {
-        var result = Rendering().Render(Told(), new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(ranOn) });
+        var result = Rendering().Render(Ran(provider: ranOn), Resume);
 
         Assert.Null(result.Rendered);
         Assert.Equal(new ContextRefusal(ContextForm.Resume, ContextRefusalKind.ConversationNotResumable) { Handover = reason }, result.Refusal);
@@ -193,7 +181,7 @@ public class ContextRenderingTests
     [InlineData(AgentSupport.Unknown, AgentHandoverReason.ResumeNotMeasured)]
     public void Resume_on_a_door_that_does_not_state_it_is_refused(AgentSupport support, AgentHandoverReason reason)
     {
-        var result = Rendering(support).Render(Told(), new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran() });
+        var result = Rendering(support).Render(Ran(), Resume);
 
         Assert.Equal(reason, result.Refusal!.Handover);
     }
@@ -201,16 +189,15 @@ public class ContextRenderingTests
     [Fact]
     public void Resume_with_no_conversation_recorded_is_refused()
     {
-        var result = Rendering().Render(Told(), new ContextRenderRequest(ContextForm.Resume, "cli"));
+        var result = Rendering().Render(Told(), Resume);
 
         Assert.Equal(AgentHandoverReason.NoConversation, result.Refusal!.Handover);
     }
 
     [Fact]
-    public void A_position_outside_the_context_is_refused_not_rendered()
+    public void An_empty_context_has_no_first_words_and_a_blank_door_is_a_mistake()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Rendering().Render(Told(), new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = 3 }));
+        Assert.Equal("", Rendering().Render(SessionContext.Empty, new ContextRenderRequest(ContextForm.Prompt, "cli")).Rendered!.Text);
         Assert.Throws<ArgumentException>(() => Rendering().Render(Told(), new ContextRenderRequest(ContextForm.Prompt, " ")));
     }
 
@@ -223,88 +210,5 @@ public class ContextRenderingTests
 
         Assert.Null(result.Rendered);
         Assert.Equal(new ContextRefusal(ContextForm.Seed, ContextRefusalKind.FormNotMeasured), result.Refusal);
-    }
-
-    // ── read-back ────────────────────────────────────────────────────────────────────────────────
-
-    private static TranscriptTurn Turn(string? message, params PlanEntry[] plan) => new()
-    {
-        Source = Claude, Prompt = "go", LastMessage = message, Plan = plan.Length == 0 ? null : plan, SessionId = "s-1", Verdict = ProviderVerdict.Ok,
-    };
-
-    [Fact]
-    public void Read_back_adds_the_agents_last_words_and_plan_as_one_claimed_standing_entry()
-    {
-        var c = Rendering().ReadBack(Told(), Turn("Found the race.", new PlanEntry("Fix it", PlanEntryStatus.InProgress), new PlanEntry("Add a test", PlanEntryStatus.Pending)));
-
-        var e = c.Entries[^1];
-        Assert.Equal((SessionContextKind.Standing, SessionContextAuthor.Agent), (e.Kind, e.Author));
-        Assert.Equal("Found the race.\n\nPlan:\n[~] Fix it\n[ ] Add a test", e.Text);
-        Assert.Equal(3, c.Count);
-    }
-
-    [Fact]
-    public void Each_turns_read_back_replaces_the_agents_earlier_one()
-    {
-        var r = Rendering();
-        var c = r.ReadBack(Told(), Turn("Halfway."));
-        c = r.ReadBack(c, Turn("Done."));
-
-        var standing = c.Live.Where(e => e.Kind == SessionContextKind.Standing).Single();
-        Assert.Equal("Done.", standing.Text);
-        Assert.Equal(4, c.Count);                                   // nothing deleted
-        Assert.Equal("Halfway.", c.Replaced.Single().Text);
-    }
-
-    [Fact]
-    public void A_turn_that_said_nothing_and_kept_no_plan_adds_nothing()
-    {
-        var c = Told();
-
-        Assert.Same(c, Rendering().ReadBack(c, Turn(null)));
-        Assert.Same(c, Rendering().ReadBack(c, Turn("   \n")));
-    }
-
-    [Fact]
-    public void Read_back_never_replaces_the_hosts_standing_entry()
-    {
-        var c = Add(Told(), SessionContextKind.Standing, "Host: waiting on CI.", "s0");
-
-        c = Rendering().ReadBack(c, Turn("Working."));
-
-        Assert.Equal(["s0", "e4"], c.Live.Where(e => e.Kind == SessionContextKind.Standing).Select(e => e.Id));
-    }
-
-    [Fact]
-    public void The_hosts_composed_words_never_come_back_as_the_hosts_or_the_agents()
-    {
-        var context = Told();
-        var asked = new AgentSessionOptions { Prompt = "now ship it" };
-        var head = Rendering().Render(context, new ContextRenderRequest(ContextForm.Prompt, "cli")).Rendered!;
-        var update = Rendering().Render(Add(context, SessionContextKind.Found, "CI runs on one core.", "f1"),
-            new ContextRenderRequest(ContextForm.Resume, "cli") { Transcript = Ran(), Seen = 2 }).Rendered!;
-
-        foreach (var sent in new[] { head.Apply(asked), update.Apply(asked) })
-        {
-            var recorder = new AgentTranscriptRecorder();
-            recorder.BeginTurn(Claude, sent);
-            recorder.Add(new TextDelta("Shipped."));
-            recorder.Add(new SessionEnded(ProviderVerdict.Ok, false, "success", "s-2", null, null));
-
-            var turn = recorder.Transcript.Turns.Single();
-            Assert.Equal("now ship it", turn.Prompt);
-            var read = Rendering().ReadBack(context, turn);
-            Assert.All(read.Since(context.Count), e => Assert.Equal(SessionContextAuthor.Agent, e.Author));
-            Assert.DoesNotContain("SESSION CONTEXT", string.Join("\n", read.Entries.Select(e => e.Text)));
-        }
-    }
-
-    [Fact]
-    public void A_prompt_that_opens_like_a_context_but_has_no_marker_is_the_hosts_and_kept_whole()
-    {
-        var recorder = new AgentTranscriptRecorder();
-        recorder.BeginTurn(Claude, new AgentSessionOptions { Prompt = "SESSION CONTEXT\nthe host wrote this itself" });
-
-        Assert.Equal("SESSION CONTEXT\nthe host wrote this itself", recorder.Transcript.Turns.Single().Prompt);
     }
 }

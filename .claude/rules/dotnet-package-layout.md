@@ -12,5 +12,5 @@ applies_when: adding or moving a project, naming a public type, or adding a vari
 ## Naming
 
 **`*Response`, never `*Reply`**: one suffix for what a CALL returns, because two spellings for one role <!-- drift-ok: the rule quotes the suffix it bans -->
-is how the text and media sides came to name the same thing differently. `*Result` is an operation's
+is how two sides of the library came to name the same thing differently. `*Result` is an operation's
 outcome, not a call's.

@@ -171,4 +171,9 @@ public sealed record AgentAccount
 /// <summary>The caller-facing outcome of a session (the fold of the event stream).</summary>
 public sealed record AgentSessionResult(
     string? SessionId, string FinalText, ProviderVerdict Verdict, bool IsError,
-    string? Subtype, string? Diagnostic, UsageFinal? Usage);
+    string? Subtype, string? Diagnostic, UsageFinal? Usage)
+{
+    /// <summary>What the failure was and whether the prompt had been delivered, as <see cref="SessionEnded.Failure"/> stated it;
+    /// null for a turn that did not fail and where the terminal states none.</summary>
+    public AgentFailure? Failure { get; init; }
+}

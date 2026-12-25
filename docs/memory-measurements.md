@@ -28,7 +28,7 @@ figure is still current.
 
 <!-- results:begin — GENERATED. Edit the per-result `result:` markers, never this index. -->
 
-## Results — 188 measured: 156 current · 5 superseded · 27 retracted
+## Results — 202 measured: 167 current · 8 superseded · 27 retracted
 
 _Generated from the per-result `<!-- result: … -->` markers by
 `node devtools/dev.mjs check-measurements --write`. Edit a marker, never this table._
@@ -37,204 +37,218 @@ record. `SUPERSEDED` is never written by hand — it is derived from another row
 losing half of a pair cannot be the half nobody revisits. Line numbers are for JUMPING: the section
 itself carries the caveats, and no figure here is quotable without them._
 
-**33 of 188 rows measure the arm that actually SHIPS.** Every other row is a ladder
+**38 of 202 rows measure the arm that actually SHIPS.** Every other row is a ladder
 rung, a ceiling, an oracle or a baseline — reading one as a configuration recommendation is the
 mistake this column exists to prevent.
 
-**11 of 188 rows are archived**: a section whose every result is superseded or
+**11 of 202 rows are archived**: a section whose every result is superseded or
 retracted moves whole to `docs/archive/memory-measurements-retired.md`, kept as evidence,
 and its rows read `archive N` here (D400).
 
 | line | arm | metric | n | value | ships | status |
 | ---: | --- | --- | ---: | ---: | :---: | --- |
-| 307 | shipped limit 10, model-free ranking (each … | miss-decomposition | 140 relevant entr… | 100.0% | **ships** | CURRENT |
-| 323 | `lyntai` (shipped defaults), LoCoMo QA path… | miss-decomposition | 200 stratified qu… | lost at retriev… | **ships** | CURRENT |
-| 347 | `lyntai` (shipped defaults), knowledge-upda… | miss-decomposition | 70 knowledge-upda… | lost at retriev… | **ships** | CURRENT |
-| 353 | `gemma3:4b` judge via `AddMemoryVerificatio… | miss | unstated | 0.2571 | — | CURRENT |
-| 402 | a perfect-oracle judge over a full corpus r… | miss | one full corpus r… | −0.0857 / −0.22… | — | CURRENT |
-| 412 | `gemma3:4b` on the Japanese hard case (one … | screen-verdict | 1 call per model,… | `[3,4]` — answe… | — | CURRENT |
-| 437 | `gemma3:4b` resident as a judge co-tenant o… | vram-resident | unstated | ~4.4 GB residen… | — | CURRENT |
-| 516 | `+sem+rel-only+hl512+rerank` — `bge-reranke… | evidence-hit@k | 200 | +5.0 | — | CURRENT |
-| 532 | `+sem+rel-only+rerank` at the shipped `Head… | evidence-hit@k | 200 | 78.0% | — | RETRACTED |
-| 560 | `lyntai+hl512+rerank` — same `bge-reranker-… | prefers-current | 70 knowledge-upda… | 86.8% (59/68) | — | CURRENT |
-| 592 | `+sem+rel-only+judge+top20` — the same 4B j… | evidence-hit@k | 200 | 71.0% | — | CURRENT |
-| 627 | `LAMAR-600m` Q8_0 (2026-07) as reranker, ag… | evidence-hit@k | 200 | 91.0% | — | CURRENT |
-| 657 | `jina-reranker-v1-tiny-en` Q4_K_M (gpustack… | screen-verdict | 1 query × 4 docum… | 8/8 checks | — | RETRACTED |
-| 665 | the same three GGUFs on `cross-encoder/ms-m… | screen-verdict | 1 query × 2 docum… | control 10/10; … | — | CURRENT |
-| 756 | `cross-encoder/ms-marco-MiniLM-L6-v2`'s own… | screen-verdict | 1 query × 2 docum… | fp32 reproduces… | — | CURRENT |
-| 802 | `ms-marco-MiniLM-L6-v2` int8 and fp32 ONNX … | evidence-hit@k | 200 | +3.0 (both expo… | — | CURRENT <!-- drift-ok: carried from this result's own line --> |
-| 848 | `LAMAR-600m` Q5_K_M on one `llama-server --… | screen-verdict | 6 calls of 4 docu… | 9.42e-3 max dri… | — | CURRENT |
-| 865 | four sub-500 MB GGUF rerankers plus two con… | screen-verdict | per model: 1 quer… | mMiniLMv2 Q8_0 … | — | CURRENT |
-| 912 | the adopter's scoring-verification seam ove… | evidence-hit@k | 240 zh/en questio… | mMiniLMv2 199 f… | — | CURRENT |
-| 932 | an adopting application's own segmentation … | evidence-hit@k | 60 facts written … | mMiniLMv2 with … | — | CURRENT |
-| 970 | D177 configured as close to an adopting app… | evidence-hit@k | 240 questions ove… | BGE found@8 201… | — | CURRENT |
-| 1009 | the shipped `LlmMemoryVerificationPolicy` o… | endorsement-rate | 70 knowledge-upda… | 36.2% | — | CURRENT |
-| 1102 | witness COUNTING as model-free verification… | paired-preference | 70 knowledge-upda… | 32 correct / 27… | — | CURRENT |
-| 1140 | `SalienceWeight = 0` (now the shipped defau… | miss | 10 seeds; 10/10 l… | −0.0530 | **ships** | CURRENT |
-| 1180 | the FIRST VERSION of the same sweep (verdic… | miss | unstated | 5/5 shapes bett… | — | RETRACTED |
-| 1192 | `NW1.5` (shipped `NoveltyWeight = 1.5`) vs … | miss | 30 seeds × 6 shap… | +0.0018 | **ships** | CURRENT |
-| 1230 | `NW0.5` — the best rung under `nomic-embed-… | miss | 30 seeds × 6 shap… | −0.0116 | — | RETRACTED |
-| 1256 | `lyntai` (shipped defaults) | evidence-hit@k | 200 | 54.5% | **ships** | CURRENT |
-| 1329 | `lyntai` (shipped defaults) as FIRST publis… | evidence-hit@k | 200 | 11.0% | — | RETRACTED |
-| 1442 | ranking × walk interaction, `lyntai` → `lyn… | token-f1 | 1,540 | +1.0 | — | CURRENT |
-| 1444 | the same ranking × walk interaction measure… | token-f1 | 100 | +6.7 / +4.2 / +… | — | RETRACTED |
-| 1643 | shipped headline derivation — `MemoryHeadli… | marker-survival | 5,882 LoCoMo turns | 5,882 of 5,882 … | **ships** | CURRENT |
-| 1681 | fixed-slot content contrast `lyntai-2shot` … | token-f1 | 1,540 | +1.1 | — | RETRACTED |
-| 1727 | `lyntai-fused-full` — `lyntai-fused`'s own … | token-f1 | 200 | +11.7 | — | CURRENT |
-| 1777 | `lyntai-fused-full`, multi-hop category cel… | token-f1 | 200 (multi-hop ce… | 38.0 vs 37.8 | — | RETRACTED |
-| 1787 | `lyntai-fused-3shot-full` (three-shot walk … | token-f1 | 1,540 | −0.4 | — | CURRENT |
-| 1826 | `lyntai-fused-api` (fused ranking + `Memory… | token-f1 | 1,540 | −0.4 | — | CURRENT |
-| 1881 | `+sem+rel-only` (best mechanical: semantic … | evidence-hit@k | 1,540 | 82.6% | — | CURRENT |
-| 1915 | `+forget0+oracle` (PERFECT judge, no semant… | evidence-hit@k | 1,540 | 74.6% | — | RETRACTED |
-| 1948 | `+sem+rel-only` (the arm that wins LoCoMo) … | prefers-current | 70 knowledge-upda… | −37.1 | — | CURRENT |
-| 2031 | `+sem+forget2` | evidence-hit@k | 200 | 69.5% | — | CURRENT |
-| 2085 | `+sem+forget0.5` — the top rung of a six-po… | evidence-hit@k | 200 | 80.5% | — | CURRENT |
-| 2130 | `+sem+rel-only+oracle` (a PERFECT judge — a… | evidence-hit@k | 200 | 92.5% | — | CURRENT |
-| 2166 | `+sem+rel-only+judge@40` (depth 40 = 2×) | evidence-hit@k | 200 | 84.0% | — | CURRENT |
-| 2213 | `+sem+rel-only+judge+fuse` (same judge, sam… | evidence-hit@k | 200 | 83.0% | — | CURRENT |
-| 2307 | `+sem+rel-only+judge+budget5` | evidence-hit@k | 200 | 76.5% | — | CURRENT |
-| 2362 | `extract+forget0` — strong-CLI extracted fa… | prefers-current | 70 knowledge-upda… | 52.9% | — | CURRENT |
-| 2443 | `raw+profile` — a gemma-3-4b-it extracted p… | answered-vs-raw | 70 knowledge-upda… | 65.7% against r… | — | CURRENT |
-| 2475 | a gemma-3-4b-it extractor's attribute key f… | drift-rate | 68 questions citi… | 75.0% filed und… | — | CURRENT |
-| 2516 | `shot-2` on the `--haystack` variant (61,18… | all-evidence-recall | 125 of 133 multi-… | +4.8 | — | CURRENT |
-| 2542 | `shot-3` on the ORACLE variant | all-evidence-recall | 125 of 133 multi-… | +6.4 | — | RETRACTED |
-| 2556 | `extract+forget0` — `gemma3:4b`-extracted f… | prefers-current | 70 knowledge-upda… | 53.0% | — | CURRENT |
-| 2597 | `extract+reconcile` — ADD/UPDATE/DELETE at … | prefers-current | 25 | 75.0% | — | RETRACTED |
-| 2672 | `+sem` — decay ON (the one-knob partner of … | prefers-current | 70 questions (68 … | 72.5% | — | CURRENT |
-| 2715 | `RetrievabilityWeight` = 1 — shipped | recovery@k | 26 buried entries… | 100.0% | **ships** | CURRENT |
-| 2748 | the FIRST `--recover` run — `page@10` repor… | recovery@k | unstated | 'decay deletes … | — | RETRACTED |
-| 2768 | `+forget4` — `RetrievabilityWeight` walked … | prefers-current | 70 questions, of … | 100.0% | — | CURRENT |
-| 2789 | `lyntai`, haystack variant (model-free, k =… | prefers-current | 70 knowledge-upda… | 86.4% | **ships** | CURRENT |
-| 2860 | `lyntai` vs `vector` on LoCoMo, shared-stor… | evidence-hit@k | unstated | −49.5 | — | RETRACTED |
-| 2900 | `lyntai` shipped ranking observed by the `-… | rrf-score-separation | 25 questions, sam… | −29% | **ships** | CURRENT |
-| 2946 | K = 120 (RRF ladder rung), haystack | current@k | 25 questions | 0.0 points | — | RETRACTED |
-| 2972 | K = 60 (shipped) | evidence-hit@k | 200 LoCoMo questi… | 54.5% | **ships** | CURRENT |
-| 3019 | `ReciprocalRankFusionOptions.RelativeFloor … | rrf-score-separation | 995 `Rank` calls,… | 0 candidates cu… | — | CURRENT |
-| 3033 | `shot-1` (single recall, no expansion), Lon… | clean | all 70 questions | 31.4% | **ships** | CURRENT |
-| 3065 | `shot-1` on the 25-question sample of the s… | clean | 25 questions | 40.0% | — | RETRACTED |
-| 3071 | `GraphMemoryOptions.ExpansionRetrievability… | clean | 25 questions | +4.0 | — | RETRACTED |
-| 3151 | `shot-2` on LoCoMo, shared-store run (pre-i… | evidence-hit@k | 200 questions | +6.0 | — | RETRACTED |
-| 3177 | `shot-1` (one-shot recall, shipped `k = 10`… | clean | 70 | 31.4% | — | CURRENT |
-| 3242 | `fill` (`k = 80`, engine's own `CharBudget`… | clean | 70 | 57.1% | — | CURRENT |
-| 3284 | `fill` (`k = 80`) latency in the run that p… | latency | unstated | 14.7 seconds | — | RETRACTED |
-| 3288 | `pool-16` (`GraphMemoryOptions.CandidateMul… | clean | 70 | 58.6% | — | CURRENT |
-| 3328 | `CandidateMultiplier` 4 (shipped) → 16, on … | all-evidence-recall | unstated | −28.0 | — | CURRENT |
-| 3354 | shipped `CandidateMultiplier = 4` (the `lyn… | evidence-hit@k | 200 | 54.5% | **ships** | CURRENT |
-| 3408 | `+sem+rel-only+oracle+pool16` (×16 pool = 3… | evidence-hit@k | unstated | 96.0% | — | CURRENT |
-| 3434 | `+oracle+pool32` (640 candidates, larger th… | evidence-hit@k | unstated | 100.0% | — | RETRACTED |
-| 3447 | `Partition` (shipped) against `+oracle+fuse… | evidence-hit@k | 200 | +2.0 | — | CURRENT |
-| 3473 | `ExpansionRetrievabilityFloor = 0.8`, knowl… | clean | 70q (knowledge-up… | +2.8 | — | CURRENT |
-| 3583 | shipped novelty salience policy at the ship… | miss | 10 seeds × 4 shap… | 0.710 | **ships** | CURRENT |
-| 3622 | `SalienceContext.SimilarCount` on authored … | separability-auc | 5 recurrence / 5 … | AUC = 1.000 | — | CURRENT |
-| 3654 | `recurrence` population mean `SimilarCount`… | similar-count | one probe per pop… | 6.00 | — | RETRACTED |
-| 3675 | `sum` — Σ r(m) — over an unbuilt gist tier,… | regime-picks | 600 replays = 60 … | phase A 300/300… | — | CURRENT |
-| 3706 | `count@θ`, θ = 0.9 read as one of the two p… | regime-picks | 600 replays = 60 … | phase B 300/300… | — | RETRACTED |
-| 3787 | `count@0.9` across `RoutineCount` rungs 3 /… | regime-picks | 2400 replays = 60… | tie 185 → A 175… | — | CURRENT |
-| 3827 | `mean` — Σ r(m)/n — under `bulk` with `Corp… | regime-picks | 2400 replays per … | B 300/300 at se… | — | CURRENT |
-| 3881 | reinforce on **expansion only** (the shippe… | miss | unstated | 0.4429 | — | CURRENT |
-| 3898 | `DsrOptions.ReinforceGain = 0` (shipped) ag… | miss | the fixed corpus … | 0.234 → 0.103 | **ships** | CURRENT |
-| 3908 | `ReciprocalRankFusionOptions.DiagnosticityW… | miss | 20 seeds × 4 shap… | `topical` 0.059… | — | CURRENT |
-| 3920 | shipped novelty-driven salience policy, iso… | miss | unstated (the `ma… | −0.0786 | **ships** | CURRENT |
-| 3963 | a two-character `ILIKE` against a three-cha… | latency | 300k rows, one pa… | 96.6 ms against… | **ships** | CURRENT |
-| 3971 | `shot-2` on the `--haystack` variant, `sing… | all-evidence-recall | 64 of 70 single-s… | +0.0 | — | CURRENT |
-| 4014 | `+sem+rel-only+judge` with `gemma-3-1b-it` … | evidence-hit@k | 200 | 83.0% | — | CURRENT |
-| 4058 | `rerank` — the bench-local `CrossEncoderVer… | latency | 50 writes + 50 re… | 94.5 ms recall … | — | CURRENT |
-| 4157 | `+sem+rel-only+judge` — the SHIPPED `Memory… | token-f1 | 301 questions sam… | −0.0346, CI [−0… | **ships** | CURRENT |
-| 4200 | `+sem+rel-only+judge+enginefuse` — the same… | token-f1 | 301 questions sam… | +0.0295, CI [+0… | — | CURRENT |
-| 4271 | `rerank` — a 468,393,760 B cross-encoder ar… | forced-choice-accuracy | 261 trials x 5 li… | 72.0% vs 71.5% … | — | CURRENT |
-| 4321 | `score-4b` — how often a generative 0-100 s… | forced-choice-accuracy | 261 trials x 5 li… | score-4b ties o… | — | CURRENT |
-| 4374 | `loop-4b` — a 2,489,757,856 B instruct mode… | forced-choice-accuracy | 168 trials x 5 ro… | 86.3% vs 81.0% … | — | CURRENT |
-| 4387 | `loop-1b` — a 806,058,240 B instruct model … | forced-choice-accuracy | 168 trials x 5 ro… | 10.1% at N=3 fa… | — | CURRENT |
-| 4424 | `loop-4b` on 20 requests NO tool in the ros… | false-call-rate | 20 negative reque… | 90-95% shipped;… | **ships** | CURRENT |
-| 4458 | four sub-100 MB GGUF embedders — `all-MiniL… | screen-verdict | 1 known-similar/k… | 4 of 4 HEALTHY;… | — | CURRENT |
-| 4488 | `cosine-minilm` — a 25,008,064 B `all-MiniL… | forced-choice-accuracy | 168 trials x 5 ro… | 78.6% at N=3 an… | — | CURRENT |
-| 4569 | `potion-base-8M` (30,236,760 B, a CPU looku… | evidence-hit@k | 200 | 54.0% against 5… | — | CURRENT |
-| 4614 | the `model2vec`/`potion` static family — a … | forced-choice-accuracy | 168 trials x 5 ro… | potion 52.4-70.… | — | CURRENT |
-| 4646 | subtracting the corpus centroid before cosi… | forced-choice-accuracy | 168 trials x 5 ro… | +8/+6/+3 for th… | — | CURRENT |
-| 4672 | `lyntai-fused-full` against `lyntai-fused` … | token-f1 | 61 questions x 2 … | completeness +7… | **ships** | CURRENT |
-| 4722 | `nomic-embed-text-v1.5` Q8_0 (146,146,432 B… | token-f1 | 61 questions samp… | every arm withi… | — | CURRENT |
-| 4771 | `loop-tool-native` — `qwen2.5-0.5b-instruct… | forced-choice-accuracy | 168 trials x 5 ro… | -2.4 to -9.6 po… | — | CURRENT |
-| 4779 | `qwen2.5-0.5b-instruct` Q4_K_M against `gem… | screen-verdict | 2 models x 3 tool… | qwen 6/6 emit t… | — | CURRENT |
-| 4856 | `loop-tool-native` against `loop-tool`, the… | false-call-rate | 20 negative reque… | 20-30% native a… | — | CURRENT |
-| 4893 | `full` — the shipped recall at k = 10 and t… | clean | 70 questions, hay… | -11.4 at 1,200;… | — | CURRENT |
-| 4949 | `full` — the shipped recall asking for Memo… | clean | 70 questions, hay… | a monotone rise… | — | CURRENT |
-| 4995 | `full` — the shipped recall asking for Memo… | all-evidence-recall | 132 questions, ha… | negative at eve… | — | CURRENT |
-| 5038 | `cosine` — a 333,590,944 B embedder scoring… | forced-choice-accuracy | 168 trials at eac… | 96.4 percent at… | — | CURRENT |
-| 5075 | a pure-CODE reconciler over the SAME model … | drift-rate | 24 eligible facts… | no change in 5 … | — | CURRENT |
-| 5119 | the same three models and fixture through t… | drift-rate | 20-24 eligible fa… | 83.3% to 90.5% … | — | CURRENT |
-| 5146 | a pure-CODE recency rule — carry the PREVIO… | drift-rate | 20-24 eligible fa… | gap 0: 87.0% → … | — | CURRENT |
-| 5176 | a bench-local selective annotator — number … | drift-rate | 4-24 eligible fac… | 0.0% drift at 1… | — | CURRENT |
-| 5219 | an OFFLINE pass over the stored graph — cos… | separability-auc | 32 facts and 48 s… | cosine AUC 0.77… | — | CURRENT |
-| 5265 | per-turn AROUSAL as a predictor of later re… | separability-auc | 5,882 LoCoMo turn… | 0.474 within le… | — | CURRENT |
-| 5302 | the graph engine on SQLite at shipped defau… | latency | 1k / 10k / 100k e… | recall p50 10.4… | **ships** | CURRENT |
-| 5317 | `shipped` and `read-only` at 1k, 1 to 8 wor… | latency | five repeats per … | `shipped` p99 4… | **ships** | CURRENT |
-| 5338 | the same recalls with `SqliteRuntime.Disabl… | latency | 1 to 16 workers; … | 340 → 4,665 rec… | — | CURRENT |
-| 5362 | `shipped` minus `read-only` p50 at 1k / 10k… | latency | five repeats per … | 76% of p50 at 1… | **ships** | CURRENT |
-| 5381 | substring recall by SCANNING — enumerate a … | latency | 1,000 / 10,000 / … | 1,898 ms p50 at… | — | CURRENT |
-| 5404 | the shipped `WriteBackAsync` of the file gr… | latency | 300 repeats per o… | 7.15–7.39 ms p5… | **ships** | CURRENT |
-| 5459 | the keyword store (uncapped) and the graph … | evidence-hit@k | 795 questions ove… | keyword 55/39/6… | **ships** | CURRENT |
-| 5469 | graph engine, reinforcement off, default `R… | miss-decomposition | 795 questions ove… | DecisionRejecte… | — | CURRENT |
-| 5483 | graph engine, reinforcement off, default ra… | miss-decomposition | 795 questions ove… | ArchiveFeature … | — | CURRENT |
-| 5490 | semantic memory alone, and the graph engine… | evidence-hit@k | 795 questions ove… | minilm: semanti… | — | CURRENT |
-| 5505 | AmendmentChange and AmenderOfDecision quest… | prefers-current | 86 amendment-clai… | the amending pa… | — | CURRENT |
-| 5520 | ingest seconds, recall p50 and bytes per en… | latency | one run per cell,… | semantic memory… | **ships** | CURRENT |
-| 5532 | `PostgresMemoryGraphStore` over a pgvector/… | latency | three runs per ar… | linked write (5… | **ships** | CURRENT |
-| 5543 | `semantic-sqlite` (SQLite vector store, `mi… | latency | one run per cell,… | recall p50 1,25… | **ships** | CURRENT |
-| 5558 | the keyword store (`SqliteMemoryStore`) at … | latency | one run per cell,… | ingest at Count… | **ships** | CURRENT |
-| 5631 | A, curated projection (revision-checked end… | single-winner | 20 trials a cell,… | A 20/20 on both… | — | CURRENT |
-| 5644 | A and B, SQLite and files, exact reads (no … | current@k | 869 fields of 99 … | 869/869 exact r… | — | CURRENT |
-| 5664 | the RV28 prototype (`ProfileOverCurated`, D… | case-pass | 42 cases in 9 buc… | projection 42/4… | — | CURRENT |
-| 5714 | graph engine, per-write ageing, default lim… | current@k | 2 corpora (N = 10… | 5/5 at N=100 an… | **ships** | CURRENT |
-| 5727 | IMemoryCandidates.FindUpdatesAsync, lexical… | evidence-hit@k | 70 revised-agains… | k=1 8/70 (11%),… | **ships** | CURRENT |
-| 5735 | IMemoryCandidates.FindUpdatesAsync with the… | evidence-hit@k | 70 revised-agains… | combined list k… | **ships** | CURRENT |
-| 5766 | 48 held-out symptoms, SQLite, wander before… | evidence-hit@k | 48 paired questio… | 39/48 to 39/48 … | — | CURRENT |
-| 5772 | SQLite, wander on the same fixes before and… | evidence-hit@k | 48 paired questio… | 39/48 to 36/48 … | — | CURRENT |
-| 5798 | Dreaming, codex-cli/gpt-6.3-astra on SQLite… | evidence-hit@k | 48 paired symptom… | 39/48 to 30/48 … | — | CURRENT |
-| 5804 | Offline replay of the same 40 Codex proposa… | evidence-hit@k | 48 paired symptom… | 39/48 to 31/48 … | — | CURRENT |
-| 5811 | Dreaming, codex-cli/gpt-6.3-astra with shor… | evidence-hit@k | 48 paired symptom… | 39/48 to 35/48 … | — | CURRENT |
-| 5881 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 204/900 to 271/… | — | CURRENT |
-| 5908 | SQLite lookup of original evidence, five sl… | evidence-hit@k | 270 answerable qu… | 411/810 to 353/… | — | CURRENT |
-| 5934 | Both additions on the frozen SQLite inciden… | evidence-hit@k | 48 paired symptoms | 39/48 to 32/48 … | — | CURRENT |
-| 5978 | SQLite, original lookup with separate refin… | evidence-hit@k | 270 answerable qu… | 411/810 to 411/… | — | CURRENT |
-| 5991 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 202/900 to 191/… | — | CURRENT |
-| 6021 | SQLite, original walk and extra hits and li… | evidence-hit@k | 48 paired symptoms | 39/48 to 39/48 … | — | CURRENT |
-| 6062 | SQLite, substitution and associations with … | evidence-hit@k | 48 paired symptoms | 39/48 to 39/48 … | — | CURRENT |
-| 6098 | LoCoMo, gold answer supported by one afford… | answered-vs-raw | 270 answerable qu… | lookup 288/810 … | — | CURRENT |
-| 6115 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 201/900 to 211/… | — | CURRENT |
-| 6206 | LoCoMo, Qwen2.5-7B reader, originals agains… | answered-vs-raw | 300 paired questi… | 213/900 to 280/… | — | CURRENT |
-| 6223 | LoCoMo, complete answer on one affordable p… | answered-vs-raw | 270 answerable qu… | lookup 279/810 … | — | CURRENT |
-| 6278 | LoCoMo, blinded follow-up on each generatio… | case-pass | 74 dated intuitio… | 18 confirmed, 0… | — | CURRENT |
-| 6295 | conv-49:161, the two adjacent original turn… | case-pass | one controlled ca… | 1/1 restored th… | — | CURRENT |
-| 6329 | LoCoMo, seeded Qwen2.5-7B reader, originals… | answered-vs-raw | 300 paired questi… | 190/900 to 263/… | — | CURRENT |
-| 6354 | LoCoMo, complete answer on one affordable p… | answered-vs-raw | 270 answerable qu… | lookup 282/810 … | — | CURRENT |
-| 6451 | Private memory, Codex reading originals und… | answered-vs-raw | 60 questions per … | 94.83% and 98.1… | — | CURRENT |
-| 6458 | Private memory, the Claude Sonnet 5.5 reade… | answered-vs-raw | 60 questions per … | right per 1k lo… | — | CURRENT |
-| 6551 | Reader arms R1-R3 on the 7a-codex-gen journ… | answered-vs-raw | 60 questions per … | no arm beats th… | — | CURRENT |
-| 6668 | v7 baseline and recipe B each generated thr… | answered-vs-raw | 60 questions per … | generation spre… | — | CURRENT |
-| 6720 | Read arms M (DreamArrangement.Blend: a look… | answered-vs-raw | 60 questions per … | M on wander lea… | — | CURRENT |
-| 6900 | Dreaming replayed as it runs: the base over… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7078 | Dreaming replayed as it runs with a Claude … | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7079 | X with TouchedReview (XT), with Consolidate… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7080 | The originals alone (OR), read from X1's fi… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
-| 7181 | Dreaming replayed as it runs with a Claude … | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7182 | The originals alone (OR2), read again from … | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
-| 7251 | Dreaming replayed as it runs with a DeepSee… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7252 | The same X generated twice by Grok 4.7 at e… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
-| 7253 | The originals alone (OR3), read from XD1's … | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
-| 7342 | The DeepSeek run above with only the effort… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7343 | The same X generated twice by DeepSeek-V4.1… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
-| 7344 | The originals alone (OR4, OR5), read from X… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 321 | shipped limit 10, model-free ranking (each … | miss-decomposition | 140 relevant entr… | 100.0% | **ships** | CURRENT |
+| 337 | `lyntai` (shipped defaults), LoCoMo QA path… | miss-decomposition | 200 stratified qu… | lost at retriev… | **ships** | CURRENT |
+| 361 | `lyntai` (shipped defaults), knowledge-upda… | miss-decomposition | 70 knowledge-upda… | lost at retriev… | **ships** | CURRENT |
+| 367 | `gemma3:4b` judge via `AddMemoryVerificatio… | miss | unstated | 0.2571 | — | CURRENT |
+| 416 | a perfect-oracle judge over a full corpus r… | miss | one full corpus r… | −0.0857 / −0.22… | — | CURRENT |
+| 426 | `gemma3:4b` on the Japanese hard case (one … | screen-verdict | 1 call per model,… | `[3,4]` — answe… | — | CURRENT |
+| 451 | `gemma3:4b` resident as a judge co-tenant o… | vram-resident | unstated | ~4.4 GB residen… | — | CURRENT |
+| 530 | `+sem+rel-only+hl512+rerank` — `bge-reranke… | evidence-hit@k | 200 | +5.0 | — | CURRENT |
+| 546 | `+sem+rel-only+rerank` at the shipped `Head… | evidence-hit@k | 200 | 78.0% | — | RETRACTED |
+| 574 | `lyntai+hl512+rerank` — same `bge-reranker-… | prefers-current | 70 knowledge-upda… | 86.8% (59/68) | — | CURRENT |
+| 606 | `+sem+rel-only+judge+top20` — the same 4B j… | evidence-hit@k | 200 | 71.0% | — | CURRENT |
+| 641 | `LAMAR-600m` Q8_0 (2026-07) as reranker, ag… | evidence-hit@k | 200 | 91.0% | — | CURRENT |
+| 671 | `jina-reranker-v1-tiny-en` Q4_K_M (gpustack… | screen-verdict | 1 query × 4 docum… | 8/8 checks | — | RETRACTED |
+| 679 | the same three GGUFs on `cross-encoder/ms-m… | screen-verdict | 1 query × 2 docum… | control 10/10; … | — | CURRENT |
+| 770 | `cross-encoder/ms-marco-MiniLM-L6-v2`'s own… | screen-verdict | 1 query × 2 docum… | fp32 reproduces… | — | CURRENT |
+| 816 | `ms-marco-MiniLM-L6-v2` int8 and fp32 ONNX … | evidence-hit@k | 200 | +3.0 (both expo… | — | CURRENT <!-- drift-ok: carried from this result's own line --> |
+| 862 | `LAMAR-600m` Q5_K_M on one `llama-server --… | screen-verdict | 6 calls of 4 docu… | 9.42e-3 max dri… | — | CURRENT |
+| 879 | four sub-500 MB GGUF rerankers plus two con… | screen-verdict | per model: 1 quer… | mMiniLMv2 Q8_0 … | — | CURRENT |
+| 926 | the adopter's scoring-verification seam ove… | evidence-hit@k | 240 zh/en questio… | mMiniLMv2 199 f… | — | CURRENT |
+| 946 | an adopting application's own segmentation … | evidence-hit@k | 60 facts written … | mMiniLMv2 with … | — | CURRENT |
+| 984 | D177 configured as close to an adopting app… | evidence-hit@k | 240 questions ove… | BGE found@8 201… | — | CURRENT |
+| 1023 | the shipped `LlmMemoryVerificationPolicy` o… | endorsement-rate | 70 knowledge-upda… | 36.2% | — | CURRENT |
+| 1116 | witness COUNTING as model-free verification… | paired-preference | 70 knowledge-upda… | 32 correct / 27… | — | CURRENT |
+| 1154 | `SalienceWeight = 0` (now the shipped defau… | miss | 10 seeds; 10/10 l… | −0.0530 | **ships** | CURRENT |
+| 1194 | the FIRST VERSION of the same sweep (verdic… | miss | unstated | 5/5 shapes bett… | — | RETRACTED |
+| 1206 | `NW1.5` (shipped `NoveltyWeight = 1.5`) vs … | miss | 30 seeds × 6 shap… | +0.0018 | **ships** | CURRENT |
+| 1244 | `NW0.5` — the best rung under `nomic-embed-… | miss | 30 seeds × 6 shap… | −0.0116 | — | RETRACTED |
+| 1270 | `lyntai` (shipped defaults) | evidence-hit@k | 200 | 54.5% | **ships** | CURRENT |
+| 1343 | `lyntai` (shipped defaults) as FIRST publis… | evidence-hit@k | 200 | 11.0% | — | RETRACTED |
+| 1456 | ranking × walk interaction, `lyntai` → `lyn… | token-f1 | 1,540 | +1.0 | — | CURRENT |
+| 1458 | the same ranking × walk interaction measure… | token-f1 | 100 | +6.7 / +4.2 / +… | — | RETRACTED |
+| 1657 | shipped headline derivation — `MemoryHeadli… | marker-survival | 5,882 LoCoMo turns | 5,882 of 5,882 … | **ships** | CURRENT |
+| 1695 | fixed-slot content contrast `lyntai-2shot` … | token-f1 | 1,540 | +1.1 | — | RETRACTED |
+| 1741 | `lyntai-fused-full` — `lyntai-fused`'s own … | token-f1 | 200 | +11.7 | — | CURRENT |
+| 1791 | `lyntai-fused-full`, multi-hop category cel… | token-f1 | 200 (multi-hop ce… | 38.0 vs 37.8 | — | RETRACTED |
+| 1801 | `lyntai-fused-3shot-full` (three-shot walk … | token-f1 | 1,540 | −0.4 | — | CURRENT |
+| 1840 | `lyntai-fused-api` (fused ranking + `Memory… | token-f1 | 1,540 | −0.4 | — | CURRENT |
+| 1895 | `+sem+rel-only` (best mechanical: semantic … | evidence-hit@k | 1,540 | 82.6% | — | CURRENT |
+| 1929 | `+forget0+oracle` (PERFECT judge, no semant… | evidence-hit@k | 1,540 | 74.6% | — | RETRACTED |
+| 1962 | `+sem+rel-only` (the arm that wins LoCoMo) … | prefers-current | 70 knowledge-upda… | −37.1 | — | CURRENT |
+| 2045 | `+sem+forget2` | evidence-hit@k | 200 | 69.5% | — | CURRENT |
+| 2099 | `+sem+forget0.5` — the top rung of a six-po… | evidence-hit@k | 200 | 80.5% | — | CURRENT |
+| 2144 | `+sem+rel-only+oracle` (a PERFECT judge — a… | evidence-hit@k | 200 | 92.5% | — | CURRENT |
+| 2180 | `+sem+rel-only+judge@40` (depth 40 = 2×) | evidence-hit@k | 200 | 84.0% | — | CURRENT |
+| 2227 | `+sem+rel-only+judge+fuse` (same judge, sam… | evidence-hit@k | 200 | 83.0% | — | CURRENT |
+| 2321 | `+sem+rel-only+judge+budget5` | evidence-hit@k | 200 | 76.5% | — | CURRENT |
+| 2376 | `extract+forget0` — strong-CLI extracted fa… | prefers-current | 70 knowledge-upda… | 52.9% | — | CURRENT |
+| 2457 | `raw+profile` — a gemma-3-4b-it extracted p… | answered-vs-raw | 70 knowledge-upda… | 65.7% against r… | — | CURRENT |
+| 2489 | a gemma-3-4b-it extractor's attribute key f… | drift-rate | 68 questions citi… | 75.0% filed und… | — | CURRENT |
+| 2530 | `shot-2` on the `--haystack` variant (61,18… | all-evidence-recall | 125 of 133 multi-… | +4.8 | — | CURRENT |
+| 2556 | `shot-3` on the ORACLE variant | all-evidence-recall | 125 of 133 multi-… | +6.4 | — | RETRACTED |
+| 2570 | `extract+forget0` — `gemma3:4b`-extracted f… | prefers-current | 70 knowledge-upda… | 53.0% | — | CURRENT |
+| 2611 | `extract+reconcile` — ADD/UPDATE/DELETE at … | prefers-current | 25 | 75.0% | — | RETRACTED |
+| 2686 | `+sem` — decay ON (the one-knob partner of … | prefers-current | 70 questions (68 … | 72.5% | — | CURRENT |
+| 2729 | `RetrievabilityWeight` = 1 — shipped | recovery@k | 26 buried entries… | 100.0% | **ships** | CURRENT |
+| 2762 | the FIRST `--recover` run — `page@10` repor… | recovery@k | unstated | 'decay deletes … | — | RETRACTED |
+| 2782 | `+forget4` — `RetrievabilityWeight` walked … | prefers-current | 70 questions, of … | 100.0% | — | CURRENT |
+| 2803 | `lyntai`, haystack variant (model-free, k =… | prefers-current | 70 knowledge-upda… | 86.4% | **ships** | CURRENT |
+| 2874 | `lyntai` vs `vector` on LoCoMo, shared-stor… | evidence-hit@k | unstated | −49.5 | — | RETRACTED |
+| 2914 | `lyntai` shipped ranking observed by the `-… | rrf-score-separation | 25 questions, sam… | −29% | **ships** | CURRENT |
+| 2960 | K = 120 (RRF ladder rung), haystack | current@k | 25 questions | 0.0 points | — | RETRACTED |
+| 2986 | K = 60 (shipped) | evidence-hit@k | 200 LoCoMo questi… | 54.5% | **ships** | CURRENT |
+| 3033 | `ReciprocalRankFusionOptions.RelativeFloor … | rrf-score-separation | 995 `Rank` calls,… | 0 candidates cu… | — | CURRENT |
+| 3047 | `shot-1` (single recall, no expansion), Lon… | clean | all 70 questions | 31.4% | **ships** | CURRENT |
+| 3079 | `shot-1` on the 25-question sample of the s… | clean | 25 questions | 40.0% | — | RETRACTED |
+| 3085 | `GraphMemoryOptions.ExpansionRetrievability… | clean | 25 questions | +4.0 | — | RETRACTED |
+| 3165 | `shot-2` on LoCoMo, shared-store run (pre-i… | evidence-hit@k | 200 questions | +6.0 | — | RETRACTED |
+| 3191 | `shot-1` (one-shot recall, shipped `k = 10`… | clean | 70 | 31.4% | — | CURRENT |
+| 3256 | `fill` (`k = 80`, engine's own `CharBudget`… | clean | 70 | 57.1% | — | CURRENT |
+| 3298 | `fill` (`k = 80`) latency in the run that p… | latency | unstated | 14.7 seconds | — | RETRACTED |
+| 3302 | `pool-16` (`GraphMemoryOptions.CandidateMul… | clean | 70 | 58.6% | — | CURRENT |
+| 3342 | `CandidateMultiplier` 4 (shipped) → 16, on … | all-evidence-recall | unstated | −28.0 | — | CURRENT |
+| 3368 | shipped `CandidateMultiplier = 4` (the `lyn… | evidence-hit@k | 200 | 54.5% | **ships** | CURRENT |
+| 3422 | `+sem+rel-only+oracle+pool16` (×16 pool = 3… | evidence-hit@k | unstated | 96.0% | — | CURRENT |
+| 3448 | `+oracle+pool32` (640 candidates, larger th… | evidence-hit@k | unstated | 100.0% | — | RETRACTED |
+| 3461 | `Partition` (shipped) against `+oracle+fuse… | evidence-hit@k | 200 | +2.0 | — | CURRENT |
+| 3487 | `ExpansionRetrievabilityFloor = 0.8`, knowl… | clean | 70q (knowledge-up… | +2.8 | — | CURRENT |
+| 3597 | shipped novelty salience policy at the ship… | miss | 10 seeds × 4 shap… | 0.710 | **ships** | CURRENT |
+| 3636 | `SalienceContext.SimilarCount` on authored … | separability-auc | 5 recurrence / 5 … | AUC = 1.000 | — | CURRENT |
+| 3668 | `recurrence` population mean `SimilarCount`… | similar-count | one probe per pop… | 6.00 | — | RETRACTED |
+| 3689 | `sum` — Σ r(m) — over an unbuilt gist tier,… | regime-picks | 600 replays = 60 … | phase A 300/300… | — | CURRENT |
+| 3720 | `count@θ`, θ = 0.9 read as one of the two p… | regime-picks | 600 replays = 60 … | phase B 300/300… | — | RETRACTED |
+| 3801 | `count@0.9` across `RoutineCount` rungs 3 /… | regime-picks | 2400 replays = 60… | tie 185 → A 175… | — | CURRENT |
+| 3841 | `mean` — Σ r(m)/n — under `bulk` with `Corp… | regime-picks | 2400 replays per … | B 300/300 at se… | — | CURRENT |
+| 3895 | reinforce on **expansion only** (the shippe… | miss | unstated | 0.4429 | — | CURRENT |
+| 3912 | `DsrOptions.ReinforceGain = 0` (shipped) ag… | miss | the fixed corpus … | 0.234 → 0.103 | **ships** | CURRENT |
+| 3922 | `ReciprocalRankFusionOptions.DiagnosticityW… | miss | 20 seeds × 4 shap… | `topical` 0.059… | — | CURRENT |
+| 3933 | `ReciprocalRankFusionOptions.DiagnosticityW… | miss | 8 seeds × 2 graph… | `topical` 0.913… | — | CURRENT |
+| 3946 | shipped novelty-driven salience policy, iso… | miss | unstated (the `ma… | −0.0786 | **ships** | CURRENT |
+| 3989 | a two-character `ILIKE` against a three-cha… | latency | 300k rows, one pa… | 96.6 ms against… | **ships** | CURRENT |
+| 3997 | `shot-2` on the `--haystack` variant, `sing… | all-evidence-recall | 64 of 70 single-s… | +0.0 | — | CURRENT |
+| 4040 | `+sem+rel-only+judge` with `gemma-3-1b-it` … | evidence-hit@k | 200 | 83.0% | — | CURRENT |
+| 4084 | `rerank` — the bench-local `CrossEncoderVer… | latency | 50 writes + 50 re… | 94.5 ms recall … | — | CURRENT |
+| 4183 | `+sem+rel-only+judge` — the SHIPPED `Memory… | token-f1 | 301 questions sam… | −0.0346, CI [−0… | **ships** | CURRENT |
+| 4226 | `+sem+rel-only+judge+enginefuse` — the same… | token-f1 | 301 questions sam… | +0.0295, CI [+0… | — | CURRENT |
+| 4297 | `rerank` — a 468,393,760 B cross-encoder ar… | forced-choice-accuracy | 261 trials x 5 li… | 72.0% vs 71.5% … | — | CURRENT |
+| 4347 | `score-4b` — how often a generative 0-100 s… | forced-choice-accuracy | 261 trials x 5 li… | score-4b ties o… | — | CURRENT |
+| 4400 | `loop-4b` — a 2,489,757,856 B instruct mode… | forced-choice-accuracy | 168 trials x 5 ro… | 86.3% vs 81.0% … | — | CURRENT |
+| 4413 | `loop-1b` — a 806,058,240 B instruct model … | forced-choice-accuracy | 168 trials x 5 ro… | 10.1% at N=3 fa… | — | CURRENT |
+| 4450 | `loop-4b` on 20 requests NO tool in the ros… | false-call-rate | 20 negative reque… | 90-95% shipped;… | **ships** | CURRENT |
+| 4484 | four sub-100 MB GGUF embedders — `all-MiniL… | screen-verdict | 1 known-similar/k… | 4 of 4 HEALTHY;… | — | CURRENT |
+| 4514 | `cosine-minilm` — a 25,008,064 B `all-MiniL… | forced-choice-accuracy | 168 trials x 5 ro… | 78.6% at N=3 an… | — | CURRENT |
+| 4595 | `potion-base-8M` (30,236,760 B, a CPU looku… | evidence-hit@k | 200 | 54.0% against 5… | — | CURRENT |
+| 4640 | the `model2vec`/`potion` static family — a … | forced-choice-accuracy | 168 trials x 5 ro… | potion 52.4-70.… | — | CURRENT |
+| 4672 | subtracting the corpus centroid before cosi… | forced-choice-accuracy | 168 trials x 5 ro… | +8/+6/+3 for th… | — | CURRENT |
+| 4698 | `lyntai-fused-full` against `lyntai-fused` … | token-f1 | 61 questions x 2 … | completeness +7… | **ships** | CURRENT |
+| 4748 | `nomic-embed-text-v1.5` Q8_0 (146,146,432 B… | token-f1 | 61 questions samp… | every arm withi… | — | CURRENT |
+| 4797 | `loop-tool-native` — `qwen2.5-0.5b-instruct… | forced-choice-accuracy | 168 trials x 5 ro… | -2.4 to -9.6 po… | — | CURRENT |
+| 4805 | `qwen2.5-0.5b-instruct` Q4_K_M against `gem… | screen-verdict | 2 models x 3 tool… | qwen 6/6 emit t… | — | CURRENT |
+| 4882 | `loop-tool-native` against `loop-tool`, the… | false-call-rate | 20 negative reque… | 20-30% native a… | — | CURRENT |
+| 4919 | `full` — the shipped recall at k = 10 and t… | clean | 70 questions, hay… | -11.4 at 1,200;… | — | CURRENT |
+| 4975 | `full` — the shipped recall asking for Memo… | clean | 70 questions, hay… | a monotone rise… | — | CURRENT |
+| 5021 | `full` — the shipped recall asking for Memo… | all-evidence-recall | 132 questions, ha… | negative at eve… | — | CURRENT |
+| 5064 | `cosine` — a 333,590,944 B embedder scoring… | forced-choice-accuracy | 168 trials at eac… | 96.4 percent at… | — | CURRENT |
+| 5101 | a pure-CODE reconciler over the SAME model … | drift-rate | 24 eligible facts… | no change in 5 … | — | CURRENT |
+| 5145 | the same three models and fixture through t… | drift-rate | 20-24 eligible fa… | 83.3% to 90.5% … | — | CURRENT |
+| 5172 | a pure-CODE recency rule — carry the PREVIO… | drift-rate | 20-24 eligible fa… | gap 0: 87.0% → … | — | CURRENT |
+| 5202 | a bench-local selective annotator — number … | drift-rate | 4-24 eligible fac… | 0.0% drift at 1… | — | CURRENT |
+| 5245 | an OFFLINE pass over the stored graph — cos… | separability-auc | 32 facts and 48 s… | cosine AUC 0.77… | — | CURRENT |
+| 5291 | per-turn AROUSAL as a predictor of later re… | separability-auc | 5,882 LoCoMo turn… | 0.474 within le… | — | CURRENT |
+| 5328 | a fixed list of 'pending' words against cac… | separability-auc | 13 followed-up tu… | pending words 0… | — | CURRENT |
+| 5344 | the graph engine on SQLite at shipped defau… | latency | 1k / 10k / 100k e… | recall p50 10.4… | **ships** | CURRENT |
+| 5359 | `shipped` and `read-only` at 1k, 1 to 8 wor… | latency | five repeats per … | `shipped` p99 4… | **ships** | CURRENT |
+| 5380 | the same recalls with `SqliteRuntime.Disabl… | latency | 1 to 16 workers; … | 340 → 4,665 rec… | — | CURRENT |
+| 5404 | `shipped` minus `read-only` p50 at 1k / 10k… | latency | five repeats per … | 76% of p50 at 1… | **ships** | CURRENT |
+| 5423 | substring recall by SCANNING — enumerate a … | latency | 1,000 / 10,000 / … | 1,898 ms p50 at… | — | CURRENT |
+| 5446 | the shipped `WriteBackAsync` of the file gr… | latency | 300 repeats per o… | 7.15–7.39 ms p5… | **ships** | CURRENT |
+| 5501 | the keyword store (uncapped) and the graph … | evidence-hit@k | 795 questions ove… | keyword 55/39/6… | **ships** | CURRENT |
+| 5511 | graph engine, reinforcement off, default `R… | miss-decomposition | 795 questions ove… | DecisionRejecte… | — | CURRENT |
+| 5525 | graph engine, reinforcement off, default ra… | miss-decomposition | 795 questions ove… | ArchiveFeature … | — | CURRENT |
+| 5532 | semantic memory alone, and the graph engine… | evidence-hit@k | 795 questions ove… | minilm: semanti… | — | CURRENT |
+| 5547 | AmendmentChange and AmenderOfDecision quest… | prefers-current | 86 amendment-clai… | the amending pa… | — | CURRENT |
+| 5562 | ingest seconds, recall p50 and bytes per en… | latency | one run per cell,… | semantic memory… | **ships** | CURRENT |
+| 5574 | `PostgresMemoryGraphStore` over a pgvector/… | latency | three runs per ar… | linked write (5… | **ships** | CURRENT |
+| 5585 | `semantic-sqlite` (SQLite vector store, `mi… | latency | one run per cell,… | recall p50 1,25… | **ships** | CURRENT |
+| 5600 | the keyword store (`SqliteMemoryStore`) at … | latency | one run per cell,… | ingest at Count… | **ships** | CURRENT |
+| 5673 | A, curated projection (revision-checked end… | single-winner | 20 trials a cell,… | A 20/20 on both… | — | CURRENT |
+| 5686 | A and B, SQLite and files, exact reads (no … | current@k | 869 fields of 99 … | 869/869 exact r… | — | CURRENT |
+| 5706 | the RV28 prototype (`ProfileOverCurated`, D… | case-pass | 42 cases in 9 buc… | projection 42/4… | — | CURRENT |
+| 5756 | graph engine, per-write ageing, default lim… | current@k | 2 corpora (N = 10… | 5/5 at N=100 an… | **ships** | CURRENT |
+| 5769 | IMemoryCandidates.FindUpdatesAsync, lexical… | evidence-hit@k | 70 revised-agains… | k=1 8/70 (11%),… | **ships** | CURRENT |
+| 5777 | IMemoryCandidates.FindUpdatesAsync with the… | evidence-hit@k | 70 revised-agains… | combined list k… | **ships** | CURRENT |
+| 5808 | 48 held-out symptoms, SQLite, wander before… | evidence-hit@k | 48 paired questio… | 39/48 to 39/48 … | — | CURRENT |
+| 5814 | SQLite, wander on the same fixes before and… | evidence-hit@k | 48 paired questio… | 39/48 to 36/48 … | — | CURRENT |
+| 5840 | Dreaming, codex-cli/gpt-6.3-astra on SQLite… | evidence-hit@k | 48 paired symptom… | 39/48 to 30/48 … | — | CURRENT |
+| 5846 | Offline replay of the same 40 Codex proposa… | evidence-hit@k | 48 paired symptom… | 39/48 to 31/48 … | — | CURRENT |
+| 5853 | Dreaming, codex-cli/gpt-6.3-astra with shor… | evidence-hit@k | 48 paired symptom… | 39/48 to 35/48 … | — | CURRENT |
+| 5923 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 204/900 to 271/… | — | CURRENT |
+| 5950 | SQLite lookup of original evidence, five sl… | evidence-hit@k | 270 answerable qu… | 411/810 to 353/… | — | CURRENT |
+| 5976 | Both additions on the frozen SQLite inciden… | evidence-hit@k | 48 paired symptoms | 39/48 to 32/48 … | — | CURRENT |
+| 6020 | SQLite, original lookup with separate refin… | evidence-hit@k | 270 answerable qu… | 411/810 to 411/… | — | CURRENT |
+| 6033 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 202/900 to 191/… | — | CURRENT |
+| 6063 | SQLite, original walk and extra hits and li… | evidence-hit@k | 48 paired symptoms | 39/48 to 39/48 … | — | CURRENT |
+| 6104 | SQLite, substitution and associations with … | evidence-hit@k | 48 paired symptoms | 39/48 to 39/48 … | — | CURRENT |
+| 6140 | LoCoMo, gold answer supported by one afford… | answered-vs-raw | 270 answerable qu… | lookup 288/810 … | — | CURRENT |
+| 6157 | LoCoMo, fresh Qwen2.5-7B reader, originals … | answered-vs-raw | 300 paired questi… | 201/900 to 211/… | — | CURRENT |
+| 6248 | LoCoMo, Qwen2.5-7B reader, originals agains… | answered-vs-raw | 300 paired questi… | 213/900 to 280/… | — | CURRENT |
+| 6265 | LoCoMo, complete answer on one affordable p… | answered-vs-raw | 270 answerable qu… | lookup 279/810 … | — | CURRENT |
+| 6320 | LoCoMo, blinded follow-up on each generatio… | case-pass | 74 dated intuitio… | 18 confirmed, 0… | — | CURRENT |
+| 6337 | conv-49:161, the two adjacent original turn… | case-pass | one controlled ca… | 1/1 restored th… | — | CURRENT |
+| 6371 | LoCoMo, seeded Qwen2.5-7B reader, originals… | answered-vs-raw | 300 paired questi… | 190/900 to 263/… | — | CURRENT |
+| 6396 | LoCoMo, complete answer on one affordable p… | answered-vs-raw | 270 answerable qu… | lookup 282/810 … | — | CURRENT |
+| 6493 | Private memory, Codex reading originals und… | answered-vs-raw | 60 questions per … | 94.83% and 98.1… | — | CURRENT |
+| 6500 | Private memory, the Claude Sonnet 5.5 reade… | answered-vs-raw | 60 questions per … | right per 1k lo… | — | CURRENT |
+| 6593 | Reader arms R1-R3 on the 7a-codex-gen journ… | answered-vs-raw | 60 questions per … | no arm beats th… | — | CURRENT |
+| 6710 | v7 baseline and recipe B each generated thr… | answered-vs-raw | 60 questions per … | generation spre… | — | CURRENT |
+| 6762 | Read arms M (DreamArrangement.Blend: a look… | answered-vs-raw | 60 questions per … | M on wander lea… | — | CURRENT |
+| 6942 | Dreaming replayed as it runs: the base over… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7120 | Dreaming replayed as it runs with a Claude … | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7121 | X with TouchedReview (XT), with Consolidate… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7122 | The originals alone (OR), read from X1's fi… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 7223 | Dreaming replayed as it runs with a Claude … | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7224 | The originals alone (OR2), read again from … | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 7293 | Dreaming replayed as it runs with a DeepSee… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7294 | The same X generated twice by Grok 4.7 at e… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 7295 | The originals alone (OR3), read from XD1's … | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 7384 | The DeepSeek run above with only the effort… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7385 | The same X generated twice by DeepSeek-V4.1… | answered-vs-raw | 60 questions per … | final pooled ri… | — | CURRENT |
+| 7386 | The originals alone (OR4, OR5), read from X… | answered-vs-raw | 60 questions per … | pooled right pe… | — | CURRENT |
+| 7472 | memory-divergent over this repository's own… | divergent-read | 105 paired questi… | no option was p… | — | CURRENT |
+| 7473 | The wander lens as it ships, on the same tw… | divergent-read | 105 questions on … | first page 71.4… | **ships** | CURRENT |
+| 7474 | memory-locomo --retrieval on two conversati… | evidence-hit@k | 79 paired questio… | +sem 69.6% to 7… | — | SUPERSEDED by L7542 |
+| 7475 | The engine's own read at d866fb678, before … | evidence-hit@k | 79 paired questio… | no page changed… | **ships** | SUPERSEDED by L7540 |
+| 7476 | The same two trees under memory-sweep --see… | miss | 192 paired rows: … | no row's hit or… | — | SUPERSEDED by L7541 |
+| 7540 | The engine's own read at d866fb678, before … | evidence-hit@k | 1,536 paired ques… | no page changed… | **ships** | CURRENT |
+| 7541 | The same two trees under memory-sweep --see… | miss | 1,440 paired rows… | no row's hit or… | — | CURRENT |
+| 7542 | memory-locomo --retrieval with hub-correcti… | evidence-hit@k | 1,536 paired ques… | +sem 70.3% to 7… | — | CURRENT |
+| 7543 | The same with mutual-nearest=5, then with m… | evidence-hit@k | 1,536 paired ques… | mutual-nearest:… | — | CURRENT |
+| 7544 | memory-divergent --conversation 1 to 10, al… | divergent-read | 1,531 paired ques… | no option is pr… | — | CURRENT |
+| 7545 | The wander lens as it ships, on the same te… | divergent-read | 1,531 questions | first page 52.7… | **ships** | CURRENT |
+| 7606 | PostgresMemoryGraphStore as it was at 1e5a8… | latency | 79,990 entries in… | neighbours of 2… | **ships** | CURRENT |
 | archive 29 | shipped salience vs a `SalienceOff` control… | miss | 30 seeds × 6 shap… | +0.0384 | — | RETRACTED |
 | archive 134 | `+sem+rel-only` (semantic seeds on, `Retrie… | evidence-hit@k | 200 | 63.5% | — | SUPERSEDED by archive L225 |
 | archive 215 | `+forget0+oracle` (PERFECT judge) multi-hop… | evidence-hit@k | 200 | 16 points | — | RETRACTED |
-| archive 225 | `+sem+rel-only` under per-source seed fusio… | evidence-hit@k | 200 | 83.0% | — | SUPERSEDED by L1881 |
+| archive 225 | `+sem+rel-only` under per-source seed fusio… | evidence-hit@k | 200 | 83.0% | — | SUPERSEDED by L1895 |
 | archive 299 | `lyntai-fused-3shot-full` (+ the walk, 39.7… | token-f1 | 200 | +0.9 | — | RETRACTED |
-| archive 342 | `+sem+rel-only+judge` (gemma3:4b, shipped `… | evidence-hit@k | 200 | 72.5% | — | SUPERSEDED by L2166 |
+| archive 342 | `+sem+rel-only+judge` (gemma3:4b, shipped `… | evidence-hit@k | 200 | 72.5% | — | SUPERSEDED by L2180 |
 | archive 417 | the first `memory-decision` grid — gold tak… | forced-choice-accuracy | 200 trials x 5 li… | rerank 53.5% at… | — | RETRACTED |
 | archive 425 | the same grid's generative tie counts, take… | forced-choice-accuracy | 200 trials x 5 li… | score-4b 100/20… | — | RETRACTED |
 | archive 438 | the SHIPPED `LlmMemoryAnnotationPolicy` aga… | drift-rate | 24 eligible facts… | 41.7% to 87.5%;… | — | RETRACTED |
-| archive 480 | the projection over curated memory (D224, `… | case-pass | 42 cases in 9 buc… | projection 40/4… | — | SUPERSEDED by L5664 |
-| archive 562 | graph engine on the in-process store, per-w… | current@k | 4 corpora (N = 0,… | 5/5 at N=0 and … | **ships** | SUPERSEDED by L5714 |
+| archive 480 | the projection over curated memory (D224, `… | case-pass | 42 cases in 9 buc… | projection 40/4… | — | SUPERSEDED by L5706 |
+| archive 562 | graph engine on the in-process store, per-w… | current@k | 4 corpora (N = 0,… | 5/5 at N=0 and … | **ships** | SUPERSEDED by L5756 |
 
 <!-- results:end -->
 
@@ -3914,8 +3928,20 @@ errors.
 
 Most edges here come from CO-ACTIVATION, so a node's degree also measures how often it was useful, and a
 degree penalty penalises exactly what a caller keeps coming back to — a confound written into the sweep's
-own `NOT swept` block before the run. **D62** keeps the knob at 0 and states the bar for re-proposing it: an
-annotation-dominated graph, measured.
+own `NOT swept` block before the run. **D62** keeps the knob at 0; the next section measures the graph it is argued for.
+
+### The fan effect helps a graph whose edges are shared subjects (`memory-fan --subjects`, 2026-12-24) <!-- result: id=fan-subject-graphs-n8 arm="`ReciprocalRankFusionOptions.DiagnosticityWeight` at 0 / 0.5 / 1 / 2 over two graphs with no co-recall edge: every entry under its family's subject, and the noise alone under one" metric=miss n="8 seeds × 2 graphs, the baseline shape" value="`topical` 0.913 → 0.700 → 0.403 → 0.366, and 1.000 → 0.825 → 0.375 → 0.375" ships=no status=CURRENT -->
+
+`node devtools/dev.mjs memory-fan --subjects`, 109 s, taken on uncommitted code (`1e5a8ad8b+dirty`). `CoRecallCap` is 0, ten links a
+subject, and a subject is the entry's family in the corpus, so no annotator can be wrong. Miss over all questions, weights 0 / 0.5 / 1 / 2:
+
+- every entry under its family: `0.313 → 0.241 → 0.146 → 0.361`. Weight 1 missed less on 8 of 8 seeds and weight 2 more on 8 of 8,
+  since `critical-rare` went `0.111 → 0.088 → 0.062 → 0.472`;
+- the noise alone under one subject: `0.366 → 0.317 → 0.193 → 0.193`, less on 8 of 8 at every weight.
+
+**What it decides.** That the option has a use, so it stays (**D62**), and that its default stays 0. **What it does not show**: a real annotator's
+subjects, a graph that mixes both kinds of edge, or real text. The weight 0 miss is this high because ten links a subject pull whole
+families onto the page; the shipped three pull fewer.
 
 ### Salience does not preferentially preserve junk <!-- result: id=salience-junk-isolated-effect arm="shipped novelty-driven salience policy, isolated salience effect on junk that can reach a recall (`NeutralSaliencePolicy` is the opt-out)" metric=miss n="unstated (the `many-candidates` cost is a single-seed replay)" value="−0.0786" ships=yes status=CURRENT -->
 
@@ -5260,7 +5286,7 @@ vectors; every edge reads back symmetric. A second run reproduced every pre-regi
 about a MODEL-driven pass that reads a window and names connections: that is annotation with more context,
 and the drift record above says subject linking is bound to the model rather than to code. One embedder,
 unprefixed (the bench-wide caveat `locomo-qa-second-embedder` records), synthetic, 48 pairs a
-language — read directions. `ships=no`; nothing changed, and **D168** records the refusal.
+language — read directions. `ships=no`; nothing changed, and **D168** records the refusal and what would reopen it. The bench is deleted; `git show 1e5a8ad8b:bench/Lyntai.Benchmarks/MemoryConsolidationSweep.cs` reads it back, and its fixture still runs under `memory-annotation-drift`. <!-- link-ok: the deleted bench -->
 
 ### REFUTED: arousal does not predict what gets asked about later — within length it sits at chance, and its raw signal is LENGTH (`memory-affect`, 2026-09-23) <!-- result: id=affect-arousal-predicts-evidence arm="per-turn AROUSAL as a predictor of later relevance — `gemma-3-4b-it` Q4_K_M rating 1-9 on `llama-server` (its own port) and the NRC-VAD v2.1 lexicon — LoCoMo turns cited as evidence against the rest, within length quartiles" metric=separability-auc n="5,882 LoCoMo turns, 1,424 cited as evidence by 1,540 category 1-4 questions" value="0.474 within length quartiles (raw 0.544; length alone 0.724)" ships=no status=CURRENT -->
 
@@ -5297,7 +5323,23 @@ model.
 workload whose later relevance is itself emotional — a companion asking how the user felt about something —
 is not measured, and nothing here has ground truth for query-less recall, which is the half of Ombre's
 mechanism that bypasses a query. English only; one model rater. `ships=no`; **D169** records the refusal,
-and both mechanisms remain expressible through seams that already exist.
+and both mechanisms remain expressible through seams that already exist. The bench is deleted; `git show 1e5a8ad8b:bench/Lyntai.Benchmarks/MemoryAffectSweep.cs` reads it back, and `LYNTAI_LOCOMO_PATH` and `LYNTAI_NRC_VAD_PATH` name its data. <!-- link-ok: the deleted bench -->
+
+### BAR MISSED: neither feeling nor "pending" words pick out what a later session asks after (13 follow-ups, 2026-12-24) <!-- result: id=unprompted-follow-up-signal arm="a fixed list of 'pending' words against cached per-turn arousal (`gemma-3-4b-it` Q4_K_M, the 2026-09-23 ratings), each separating the LoCoMo turn the other speaker later asked after unprompted from that speaker's other turns in the same session" metric=separability-auc n="13 followed-up turns, 6 to 14 others each" value="pending words 0.550, arousal 0.449, length 0.600, position 0.496; pending over arousal 7 to 4, p = 0.549" ships=no status=CURRENT -->
+
+The record above prices feeling against FACT questions and says so. This asks the nearer question on the same dialogues: when one
+speaker opens a later session by asking how something the OTHER said turned out, what marked the earlier turn? **Pre-registered**,
+before any signal was computed: "state, not feeling" is supported only if the pending words lead arousal by 0.10 AUC **and** a sign test
+over the turns gives p < 0.05. The first held (0.101) and the second did not, so **the bar is missed**.
+
+Each AUC is taken within the turn's own session and averaged. The pool was widened once, also before any signal was computed, because the first rule left
+about 12. Nothing was dropped after scoring.
+
+**What follows, and no more.** Neither signal is fit to INFER that something is unsettled. That is why **D415** has it stated, and the
+missed bar is a reason against inferring, never evidence that stating works. **What this does NOT say**: 13 turns can miss a real
+difference. One annotator, the agent that wrote D415, chose the turns without seeing their arousal but knowing the hypothesis. The dialogues were written by a model, in English, and
+the word list is crude. No model was called and nothing here reads a feature. The turns, as conversation and LoCoMo dialogue id: 30 D1:20,
+D3:10, D15:3; 41 D1:14; 43 D2:2, D6:6; 44 D4:17; 48 D18:9, D22:10; 50 D9:9, D15:10, D18:12, D24:17.
 
 ### Scale: a default recall is WRITER-BOUND, and pure reads scale only without SQLite's allocation statistics (`memory-scale`, 2026-08-26 to 2026-09-08) <!-- result: id=scale-graph-sqlite-sequential arm="the graph engine on SQLite at shipped defaults, sequential — `node devtools/dev.mjs memory-scale` at 1k / 10k / 100k" metric=latency n="1k / 10k / 100k entries, hit-rate control 1.000 in every cell" value="recall p50 10.4 → 18.5 → 42.0 ms, p99 77 ms at 100k; writes 210–260/s at every size" ships=yes status=CURRENT -->
 
@@ -5398,10 +5440,10 @@ exactly 1% must match — a first run whose filler vocabulary overlapped the que
 rerun before being read.
 
 **What this does NOT say.** The cache was warm (the files had just been written) and this machine runs a
-real-time antivirus scanner, so a cold cache or another machine differs in magnitude; nothing makes the scan
-twenty times cheaper. One writer, no contention. `ships=no`: the scanning arm is refused.
+real-time antivirus scanner, so a cold cache or another machine differs in magnitude; nothing makes the scan twenty times
+cheaper. One writer, no contention. `ships=no`: the scanning arm is refused, and its bench is deleted; `git show 1e5a8ad8b:bench/Lyntai.Benchmarks/FileSystemScanSweep.cs` reads it back. <!-- link-ok: deleted with the arm it measured -->
 
-### A recall writes back to the file graph store in two appends — 7.15–7.39 ms p50, under a third of ten rewrites (`storage-scan --writes`, 2026-09-24) <!-- result: id=storage-writes-recall-writeback arm="the shipped `WriteBackAsync` of the file graph store for one recall — 10 touches, 10 co-activated pairs, 10 review rows over 1,000 memories, two journal appends — against an atomic rewrite of a ~600 B record and a flushed 20-line append" metric=latency n="300 repeats per operation, two runs, one writer, the OS file cache warm, real-time antivirus on" value="7.15–7.39 ms p50 against a pre-registered bar of 21.53–22.02 ms, a third of ten rewrites at 6.46–6.61 ms p50; a flushed append 3.13–3.17 ms" ships=yes status=CURRENT -->
+### A recall writes back to the file graph store in two appends — 7.15–7.39 ms p50, under a third of ten rewrites (`storage-writes`, 2026-09-24) <!-- result: id=storage-writes-recall-writeback arm="the shipped `WriteBackAsync` of the file graph store for one recall — 10 touches, 10 co-activated pairs, 10 review rows over 1,000 memories, two journal appends — against an atomic rewrite of a ~600 B record and a flushed 20-line append" metric=latency n="300 repeats per operation, two runs, one writer, the OS file cache warm, real-time antivirus on" value="7.15–7.39 ms p50 against a pre-registered bar of 21.53–22.02 ms, a third of ten rewrites at 6.46–6.61 ms p50; a flushed append 3.13–3.17 ms" ships=yes status=CURRENT -->
 
 Not a memory-ENGINE figure: it decided the layout of the file-system backend's graph store (**D174**;
 `docs/task-archive.md` Part 282). One recall writes back ten touches, twenty directed edges and ten review
@@ -5426,7 +5468,7 @@ run — DERIVED from `GraphJournal.NeedsCompaction`, not counted: the 1,000 upse
 each write-back 30, so it trips at write-backs 70 and 287 — and two samples of 300 can reach the maximum but
 not the p50 or p90. The review-log trim never fires at the shipped cap of 10,000, so neither steady-state
 compaction nor the trim's rewrite is in the p50.
-`node devtools/dev.mjs storage-scan --writes` reproduces it.
+`node devtools/dev.mjs storage-writes` reproduces it (the command was `storage-scan --writes` when it was measured).
 
 ### A real record set far larger than this repository's own: where the engines miss, and why (`memory-corpus`, 2026-10-28) <!-- result-free: the setup the six results below share -->
 
@@ -7424,3 +7466,209 @@ Reading:
   originals by more than the readings' noise, so dreaming stays opt-in.
 - Not measured: `gpt-6.3-astra` against a same-session originals reading; `high` against `max` in one session; and
   whether the dreams' links help an agent find new associations, since the panel scores answers per page token only.
+
+### The lens work's own read, and each default-off option, at a small scale (2026-12-23)
+
+**Measured.** <!-- result: id=divergent-options-docs-n176 arm="memory-divergent over this repository's own docs (DECISIONS.md, FIXES.md, task-archive.md), all-MiniLM-L6-v2 in process, two disjoint slices of 500 entries; each default-off option of a walk against the same walk without it: hub correction 10, kind shares, mutual-nearest 5, max-incoming 5, walked-edge strengthening" metric=divergent-read n="105 paired questions on slice A, 71 on slice B; first page 5, walk to 25" value="no option was proposed on by both slices: hub correction and strengthening KeepOff twice, kind shares and both hub limits ProposeOn on A and Undecided on B" ships=no status=CURRENT -->
+<!-- result: id=divergent-wander-docs-n176 arm="The wander lens as it ships, on the same two slices, the app linking each record to the decisions it cites" metric=divergent-read n="105 questions on slice A, 71 on slice B" value="first page 71.4% and 78.9%; reached 18.5 and 18.8 entries, cosine above the store's +0.051 and +0.040, overlap with pure cosine 14.1% and 13.3%, new records per entry 0.54 and 0.43, on hubs 9.8% and 12.7%" ships=yes status=CURRENT -->
+<!-- result: id=locomo-read-options-n79 arm="memory-locomo --retrieval on two conversations, all-MiniLM-L6-v2 in process, with one option on for the whole run: hub-correction=10, mutual-nearest=5, max-incoming=5" metric=evidence-hit@k n="79 paired questions; arms +sem, lyntai and vector, the last a control no option reaches" value="+sem 69.6% to 70.9%, 67.1% and 67.1% (p 1.000, 0.500, 0.500); lyntai 60.8% to 60.8%, 59.5% and 60.8%" ships=no status=CURRENT -->
+<!-- result: id=lens-before-after-locomo-n79 arm="The engine's own read at d866fb678, before the lens work, against the working tree after it, both under the later instruments: memory-locomo --retrieval, two conversations, all-MiniLM-L6-v2 in process" metric=evidence-hit@k n="79 paired questions on each of three arms" value="no page changed in any arm: +sem 69.6%, lyntai 60.8%, vector 67.1% on both sides" ships=yes status=CURRENT -->
+<!-- result: id=lens-before-after-sweep-n12 arm="The same two trees under memory-sweep --seeds 2, its four ranking and forgetting arms" metric=miss n="192 paired rows: 2 seeds, 6 shapes, 4 classes, 4 arms" value="no row's hit or score differs" ships=no status=CURRENT -->
+**What these runs decide: nothing about a default.** They show that the instruments measure what they name on a real embedder and
+real text, and they bound nothing smaller than what is written below. The runs `TASKS.md` Part 538 asks for are larger, and are the next section.
+
+**What ran.** `all-MiniLM-L6-v2` (a 256-token window) in the bench's own process, through `Lyntai.Providers.Onnx`. The walk's corpus is
+the three records in `docs`, 964 of them, cut into entries; slice A is entries 1–500 and slice B 501–1000, so no entry is in both. Each
+fix's symptom, decision's rejected line and archived feature asks for its own record. An app edge links a record to each decision it
+names. 56 of A's inputs and 33 of B's were longer than the window and were embedded by their head. LoCoMo is its first two conversations.
+Every run was taken on uncommitted code (`1e5a8ad8b+dirty`).
+
+```
+node devtools/dev.mjs memory-divergent --dir docs --chunks 500             # slice A, corpus a90c265c09d3
+node devtools/dev.mjs memory-divergent --dir docs --chunks 500 --skip 500  # slice B, corpus 03dfe11d994e
+node devtools/dev.mjs memory-locomo --retrieval --no-judge --no-rerank --arms "lyntai,+sem,vector" --n 80 [--with <option>]
+```
+
+The corpus is this repository's own record, so it changes with every entry added: the entry `docs/FIXES.md` gained for this work already gives
+slice A another id. The three files as they were read are kept, untracked, in `devtools/_bench-data/docs-2026-12-23`; `--dir` on that copy
+gives both ids above and every walk again.
+
+**Each option on a walk.** "Further" is what the option was meant to do, and an interval that crosses zero is left out.
+
+| Option, against its pair | Walks that differ (A, B) | Slice A (105) | Slice B (71) | The rule, A / B |
+|---|---|---|---|---|
+| hub correction 10, `wander` | 71, 45 | nothing resolved | nothing resolved; first page lost 1 | KeepOff / KeepOff |
+| kind shares, `wander` | 96, 68 | ground per entry +0.033 [0.019, 0.046] | ground +0.045 [0.024, 0.066], but cosine +0.005 [0.001, 0.009] and hubs +0.012 [0.002, 0.023] nearer | ProposeOn / Undecided |
+| mutual-nearest 5, every kind walked | 42, 61 | hubs −0.011 [−0.022, −0.001] | hubs −0.039 [−0.063, −0.016], but ground −0.030 [−0.045, −0.014] | ProposeOn / Undecided |
+| max-incoming 5, every kind walked | 73, 62 | hubs −0.029 [−0.041, −0.016], cosine −0.005, overlap −0.013 | hubs −0.062 [−0.086, −0.039], cosine −0.007, overlap −0.016, but ground −0.043 [−0.063, −0.023] | ProposeOn / Undecided |
+| strengthening, `wander` after a history | 85, 47 | nothing resolved | nothing resolved | KeepOff / KeepOff |
+
+Walking every kind rather than `wander`'s own set (no option, a reference arm) finds more new ground per entry (+0.055 and +0.118) and stays
+nearer on every other measure: cosine +0.024 and +0.029, hubs +0.068 and +0.146.
+
+**Each option on an ordinary recall** (LoCoMo, 79 pairs):
+
+| Option | `+sem` | `lyntai` | `vector`, the control |
+|---|---|---|---|
+| hub-correction=10 | 69.6% → 70.9%, +1 / −0, 77 pages changed | no page changed | no page changed |
+| mutual-nearest=5 | 69.6% → 67.1%, +0 / −2, 79 pages changed | 60.8% → 59.5%, +0 / −1, 79 pages changed | no page changed |
+| max-incoming=5 | 69.6% → 67.1%, +0 / −2, 79 pages changed | 60.8% → 60.8%, 79 pages changed | no page changed |
+
+**Before and after the lens work.** Not one page of 237 differs between `d866fb678` and today, and neither does one of `memory-sweep`'s 192
+rows. The two builds are not one build read twice: the older `Lyntai.Core` holds none of the lens or option types.
+
+**Controls.** Both slices run again from the kept copy, in a later build, give every arm's store and every reading as before (105 and 71 questions, 8
+arms), and LoCoMo run twice gives the same page on all 237 rows. An arm
+gets a verdict only when its store or its walks were seen to carry its option (`docs/GATES.md`, the paired runs).
+
+Reading:
+
+- No option was proposed on by both slices, so nothing here moves a default. How sure that none helps: not at all. 71 and 105 questions cannot
+  resolve a change of a few points, and slice B's first page could still have fallen by 2.4% to 5.2% unseen (A's by 1.8%).
+- The two hub limits did what they are named for on both slices: fewer arrivals on hubs. The price showed on B, where the walk also found less
+  new ground.
+- Both limits cut `resembles` edges, which `wander` never walks. Their verdict is about a lens that walks every kind.
+- Kind shares also shorten the walk (18.5 → 16.4 and 18.8 → 16.2 entries), and a shorter walk repeats itself less, so part of its gain per
+  entry may be the length.
+- The limits were first tried at 10, where `mutual-nearest` refused 0 of 542 links and `max-incoming` 4. They were set to 5, the
+  number of neighbours a write looks at, after slice A had been read at 5 and at 3; slice B was read once, at 5.
+- Not measured here: any text that is not English, a second embedder, and what a person makes of the entries a walk brings back. The full LoCoMo
+  sample, 30 seeds of `memory-sweep` and a walk over LoCoMo were measured a day later, in the section below.
+
+### The lens work's own read, and each default-off option, at full scale (2026-12-24)
+
+**Measured.** <!-- result: id=lens-before-after-locomo-n1536 arm="The engine's own read at d866fb678, before the lens work, against the working tree after it, both under the later instruments: memory-locomo --retrieval, all ten conversations, all-MiniLM-L6-v2 in process" metric=evidence-hit@k n="1,536 paired questions on each of three arms" value="no page changed in any arm: +sem 70.3%, lyntai 64.3%, vector 64.5% on both sides" ships=yes status=CURRENT supersedes=lens-before-after-locomo-n79 -->
+<!-- result: id=lens-before-after-sweep-30-seeds arm="The same two trees under memory-sweep --seeds 30 --live-only, its two ranking arms" metric=miss n="1,440 paired rows: 30 seeds, 6 shapes, 4 classes, 2 arms" value="no row's hit or score differs" ships=no status=CURRENT supersedes=lens-before-after-sweep-n12 -->
+<!-- result: id=locomo-hub-correction-n1536 arm="memory-locomo --retrieval with hub-correction=10 on for the whole run, against the same run without it, all-MiniLM-L6-v2 in process" metric=evidence-hit@k n="1,536 paired questions" value="+sem 70.3% to 70.6%, lost 9 gained 13, p 0.523, +0.26 points (-0.35 to +0.87), 1,514 pages changed; lyntai: no page changed" ships=no status=CURRENT supersedes=locomo-read-options-n79 -->
+<!-- result: id=locomo-hub-limits-n1536 arm="The same with mutual-nearest=5, then with max-incoming=5" metric=evidence-hit@k n="1,536 paired questions" value="mutual-nearest: +sem 70.3% to 66.5% (p below 0.0001), lyntai 64.3% to 61.4% (p below 0.0001); max-incoming: +sem 70.3% to 68.4% (p below 0.0001), lyntai 64.3% to 63.5% (p 0.019)" ships=no status=CURRENT -->
+<!-- result: id=divergent-options-locomo-n1531 arm="memory-divergent --conversation 1 to 10, all-MiniLM-L6-v2 in process, no app links: each default-off option of a walk against the same walk without it" metric=divergent-read n="1,531 paired questions in ten slices, nine of them above 100; first page 5, walk to 25" value="no option is proposed: hub correction KeepOff in 10 of 10 slices; kind shares walk nearer in 10 of 10 and lose the evidence on 21 questions, gaining none; both hub limits find fewer new sessions in 10 of 10; strengthening KeepOff in 9 of 10" ships=no status=CURRENT -->
+<!-- result: id=divergent-wander-locomo-n1531 arm="The wander lens as it ships, on the same ten slices" metric=divergent-read n="1,531 questions" value="first page 52.7%; first page or walk holds the evidence on 69.8%; reached 15.7 entries, cosine above the store's +0.034, overlap with pure cosine 10.2%, new sessions per entry 0.04, on hubs 9.9%" ships=yes status=CURRENT -->
+**What these runs decide.** The lens work left the engine's own read as it was, so **D394** and **D384** stand. Each of the four options
+stays off: the two hub limits because an ordinary recall loses by them, kind shares because a walk does, and hub correction and
+strengthening because nothing measured moved for the better. No default changes.
+
+**What ran.** Every run took the current tree (`1e5a8ad8b+dirty`) or a copy of `d866fb678` under today's bench files. The large runs were cut
+with `--shard` and joined by `bench-compare`, which refuses a side with a part missing. Rows are in the gitignored
+`devtools/_bench-results/`; `local/orbit-memory.md` lists the files.
+
+```
+node devtools/dev.mjs memory-locomo --retrieval --no-judge --no-rerank --arms "lyntai,+sem,vector" --n 1540 --shard <i>/3 [--with <option>]
+node devtools/dev.mjs memory-sweep --seeds 30 --live-only --shard <i>/10
+node devtools/dev.mjs memory-divergent --conversation <1..10>       # then --pool <the ten .json files>
+```
+
+**Each option on an ordinary recall** (LoCoMo, 1,536 pairs; intervals in points):
+
+| Option | `+sem` | `lyntai` | `vector`, the control |
+|---|---|---|---|
+| hub-correction=10 | 70.3% → 70.6%, lost 9, gained 13, p = 0.523, +0.26 [−0.35, +0.87] | no page changed | no page changed |
+| mutual-nearest=5 | 70.3% → 66.5%, lost 65, gained 7, p < 0.0001, −3.77 [−4.84, −2.70] | 64.3% → 61.4%, lost 61, gained 16, p < 0.0001, −2.93 [−4.04, −1.81] | no page changed |
+| max-incoming=5 | 70.3% → 68.4%, lost 34, gained 5, p < 0.0001, −1.89 [−2.69, −1.09] | 64.3% → 63.5%, lost 20, gained 7, p = 0.019, −0.85 [−1.52, −0.17] | no page changed |
+
+On `+sem`, `mutual-nearest` loses more than it gains in all ten conversations and `max-incoming` in nine, the tenth level.
+
+**Each option on a walk** (ten conversations pooled, 1,531 pairs). "Holds the evidence" counts a question whose evidence turn is on the first page or
+anywhere in the walk; it was counted from the saved walks after the runs, so the instrument's own rule does not read it.
+
+| Option, against its pair | Cosine | Overlap with cosine | New sessions per entry | On hubs | Holds the evidence | Verdict by slice |
+|---|---|---|---|---|---|---|
+| hub correction 10, `wander` | −0.001, unresolved | 0.000, unresolved | −0.001, unresolved | −0.001, unresolved | 69.8% → 69.6%, lost 25, gained 22 | KeepOff 10 |
+| kind shares, `wander` | +0.008, nearer | +0.013, nearer | +0.002, unresolved | −0.003, further | 69.8% → 68.5%, lost 21, gained 0, p < 0.0001 | KeepOff 9, Undecided 1 |
+| mutual-nearest 5, every kind walked | −0.026, further | −0.046, further | −0.086, nearer | −0.040, further | 71.5% → 71.5%, lost 65, gained 65 | Undecided 10 |
+| max-incoming 5, every kind walked | −0.033, further | −0.069, further | −0.117, nearer | −0.077, further | 71.5% → 71.1%, lost 58, gained 52 | Undecided 10 |
+| strengthening, `wander` after a history | 0.000, unresolved | −0.001, unresolved | +0.001, further | +0.002, nearer | 73.3% → 73.3%, lost 3, gained 3 | KeepOff 9, ProposeOn 1 |
+
+No first page fell past noise in any row: the largest drop left open is 1.1%, for hub correction.
+
+Reading:
+
+- **The small runs pointed the wrong way.** Kind shares and both hub limits read ProposeOn on 105 questions of slice A; none does over 1,531.
+- **Kind shares buy their "further" by walking less** (15.7 → 11.4 entries), and what they leave out held the evidence 21 times.
+- **A hub limit does what it is named for and costs what it should not**: fewer hubs, but fewer new sessions in every slice, and an
+  ordinary recall that loses 0.9 to 3.8 points. It removes about two thirds of the `resembles` links (64,368 → 22,054 and 22,792).
+- **Without app links `wander` reads the turns around a hit and little else**: 0.04 new sessions per entry, since the only edges it walks are
+  `precedes` and `follows`. On this repository's record, where records cite each other, it was 0.43 to 0.54 new records. Walking every kind
+  meets 0.37, at three times the cosine lift. That describes the lens; it proposes nothing, because no reader judged the entries.
+- **What the numbers do not carry.** The questions sit in ten conversations, and McNemar and the pooled intervals treat them as independent; the counts by
+  conversation are the check on that. `lyntai` under `max-incoming` (p = 0.019) would not survive a correction for the six tests here.
+  Each limit was tried at 5 alone and hub correction at 10 alone.
+- Not measured: text that is not English, a second embedder, other values of the options, whether an answering model gains or loses, and what a
+  person makes of the entries.
+
+**The cost these runs exposed.** The same sweep took about 100 CPU-seconds a part against about 70 before the lens work. Three SQLite reads visited every entry of the
+task; with the join order fixed (`docs/FIXES.md`, 2026-12-24) three parts took 74, 65 and 72, and all 1,536 LoCoMo pages, the 432 sweep rows of those parts
+and the walks of one docs slice came out as before. The neighbour query alone, on one LoCoMo conversation's store padded to 20,369 entries, a
+frontier of 20 (median of 25): 64.3 ms before the fix, 2.8 ms after, 3.6 ms before the lens work. That one was timed in Node's SQLite 3.54.1, not
+through the library.
+
+### What a memory read costs on Postgres, before and after its plans were read (2026-12-24)
+
+**Measured.** <!-- result: id=postgres-memory-read-plans arm="PostgresMemoryGraphStore as it was at 1e5a8ad8b+dirty against the same store with D416, each on its own schema, PostgreSQL 16.14 in a throwaway local container, default settings, warm cache" metric=latency n="79,990 entries in 1,543 tasks, 627,148 edges, 119,983 subjects; up to 5 runs a cell, median, and each delete once" value="neighbours of 20 entries in a task the statistics had not seen: 48.7 to 1.7 ms, 44,387 to 1,379 pages; the entry before a new one in a quiet task, fresh statistics: 10.3 to 0.1 ms, 3,093 to 41 pages; one delete: 16.7 to 6.7 ms, 1,530 to 45 pages" ships=yes status=CURRENT -->
+**What it decides.** Postgres had the whole-task reads SQLite had, for a different reason, and four other kinds of statement with the same fault. The
+statements and their indexes changed (**D416**); the rows they return did not.
+
+**What ran.** `EXPLAIN (ANALYZE, BUFFERS)` of the store's own statements with their real parameters, taken by `auto_explain` from the store's connection, so no
+SQL was copied. Tasks hold 10, 500, 10,000 and 20,000 entries; five entries are hubs of about 2,000 links, the median has 8. Four states of the
+statistics, because a plan is chosen from them: **fresh** (`ANALYZE` just run); **new task** (fresh, then a task and an engine of 3,800 entries each arrive,
+below the point where autoanalyze runs); **old** (`ANALYZE` run before most tasks were written); **none** (never analysed). The program is not in this
+repository; `PostgresMemoryReadCostTests` holds the finding.
+
+Pages read, and median milliseconds of up to five runs (a delete ran once), before → after. The "new task" column of the first row reads the new task; its other rows read the same tasks as the
+other columns.
+
+| Read | Fresh | New task | Old | None |
+|---|---|---|---|---|
+| neighbours of 20 ordinary entries, 20,000-entry task | 1,137 → 1,113 (1.7 → 2.3 ms) | 44,387 → 1,379 (48.7 → 1.7) | 252,200 → 1,113 (216 → 2.8) | 1,212,772 → 1,074 (258 → 60) |
+| the same in a 500-entry task | 1,081 → 1,002 (1.1 → 1.8) | 1,081 → 1,002 (1.2 → 1.9) | 6,373 → 1,002 (7.1 → 2.2) | 31,083 → 944 (9.4 → 86) |
+| 5 hubs and 15 ordinary entries | 5,360 → 23,612 (41 → 39) | 5,360 → 23,612 (35 → 47) | 252,212 → 23,634 (313 → 58) | 1,222,761 → 23,571 (333 → 96) |
+| typed links among 5 hubs and 20 entries | 392 → 392 (2.0 → 2.3) | 392 → 392 (1.7 → 2.4) | 136,885 → 394 (127 → 1.9) | over 8 s → 5,763 (1.4) |
+| the entry before a new one, quiet task, one scope | 3,094 → 41 (10.7 → 0.2) | 3,512 → 41 (11.4 → 0.2) | 3,094 → 41 (14.2 → 0.2) | 407 → 42 (0.8 → 0.2) |
+| the same with no scope | 3,093 → 41 (10.3 → 0.1) | 3,511 → 41 (14.1 → 0.1) | 3,093 → 41 (14.3 → 0.1) | 7,451 → 42 (4.8 → 0.2) |
+| the same by a thread few tasks share | 417 → 47 (0.7 → 0.1) | 417 → 47 (1.0 → 0.1) | 62,170 → 47 (45 → 0.1) | 1,184,482 → 48 (1,002 → 0.2) |
+| the same by a value half the entries share | 1,284 → 41 (12 → 0.1) | 1,284 → 41 (14 → 0.1) | 3,857 → 41 (32 → 0.1) | over 8 s → 42 (0.1) |
+| delete one entry | 1,530 → 45 (16.7 → 6.7) | 1,530 → 45 (20.2 → 3.1) | 1,030 → 48 (25.1 → 5.6) | 1,029 → 47 (28.4 → 5.6) |
+| subjects of a 10-entry task | 1,545 → 26 (7.8 → 0.1) | 1,545 → 26 (14.7 → 0.1) | 805 → 26 (5.6 → 0.2) | 805 → 26 (4.8 → 0.1) |
+
+In the new engine itself, a read by id went from 2,133 pages to 70 and reinforcing ten entries from 20,812 (21 ms) to 72 (0.6 ms).
+
+**The plans.** What each kept starting from, and what it starts from now:
+
+| Statement | Before | After |
+|---|---|---|
+| neighbours, typed links | index scan of the node table by `(engine, task_key, scope)`, one row expected and the whole task read, then an edge lookup for each | the frontier's edges by the edge key, then the node key for each entry reached |
+| the entry before another | backward scan of the node key, discarding other tasks' rows until one fits | one backward step in an index that ends in the id |
+| the same by a metadata value | the value's entries in every task, newest first, each checked for the task | one backward step in an index led by the engine and task |
+| a read, touch, end or delete by id | with an unseen engine, the scope index over the whole engine | the node key |
+| the cascade of a deleted entry | sequential scan of the subject table | index on `node_id` |
+| a task's known subjects | every subject of the engine | index led by the task |
+
+Reading:
+
+- **Fresh statistics hide most of it.** The neighbour read was sound there, and that is the state a test database or a quick look has. The state a
+  growing store is in is "new task".
+- **One row got dearer.** Hub-heavy frontiers read more pages in about the same time while statistics are fresh.
+- **On a database never analysed a neighbour read can still take 60 to 270 ms, and a small one that took 0.4 ms takes 106**: Postgres compiles the statement (`jit`)
+  because it expects thousands of links for each entry. With `jit=off` those reads take 0.6 to 33 ms and the small one 0.2. It ends with the first `ANALYZE`,
+  which autoanalyze runs by itself.
+- **A read of a whole task still costs the task**: its newest or matching entries, 27 and 48 ms at 20,000 entries on both sides.
+- **The rows are the same**: 18 shapes of read, over 400 frontier entries, gave one digest from both stores.
+- Not measured: a cold cache, writers at the same time, another Postgres version, partitioned tables, more than 80,000 entries, and a remote server. The
+  machine was in use by other work, so pages are the finding and milliseconds its scale.
+
+**The metadata lookup was changed a second time, the same day.** The first form of **D416** kept the index on key and value alone and read 106,091 pages
+(50 ms) for the shared value above. Four spellings of the pick on one database of the same shape, fresh statistics, pages and median ms of five runs:
+
+| Task and value | First form | Started at the task's newest entry | The two orders taking turns | Index led by the engine and task |
+|---|---|---|---|---|
+| gone quiet, value shared | 106,072 (36) | 17 (0.1) | 30 (0.1) | 10 (0.1) |
+| new, value shared | 121,218 (40) | 7 (0.0) | 17 (0.1) | 3 (0.0) |
+| 20,000 entries and active, thread left 19,950 entries ago, value shared | 103,764 (33) | 103,771 (32) | 214,172 (225) | 10 (0.1) |
+| the same task, value only others have | 104,047 (32) | 104,054 (32) | 214,755 (223) | 3 (0.0) |
+| 500 entries, value only others have | 104,269 (38) | 104,131 (32) | 8,402 (11) | 3 (0.0) |
+| 10 entries, value only others have | 104,269 (41) | 84,197 (36) | 187 (0.4) | 3 (0.0) |
+| 20,000 entries, 20 of them with a value nobody else has | 10 (0.1) | 17 (0.1) | 13 (0.1) | 10 (0.1) |
+| 20,000 entries, value shared, none in the scope asked | 121,218 (38) | 120,214 (38) | 3,922 (7.8) | 31,157 (18) |
+
+The last form shipped. Through the store it reads 3 to 64 pages for every row but the last, whatever the statistics, and gives the same entry each time; the
+last still checks the task's own 10,000 entries of that value, 30,737 pages and 16 ms, which no shipped policy asks. It costs a write about 7% (5,000 entries of two pairs, 232 ms against 218),
+and the whole migration 2.0 s on this database, 1.3 of them for this index.

@@ -102,7 +102,7 @@ Storage.Sqlite  Providers.ClaudeCli  Providers.OpenAiCompatible  Providers.Exten
 ```
 No adapter references another adapter. Consumers compose via DI.
 *(2026-09-25: same shape, today's names — every adapter in `src/` project-references `Lyntai.Core` and
-nothing else, `Lyntai.Generation` included, and the `Lyntai` bundle is the only project that references
+nothing else, and the `Lyntai` bundle is the only project that references
 several, which is what makes its membership a budget. The `src/*/*.csproj` files are the roster.)*
 
 ## 4. Fork decisions (locked)
@@ -259,8 +259,7 @@ bridging is `AddBridgeProvider("id", (req, ct) => …)`, a lambda that costs the
 **D147**). Today's registration story: `AddProvider(factory, declares)` is the one generic door every backend
 comes through (**D152**); `AddHttpProvider` serves any OpenAI-shaped endpoint and `AddOllamaProvider`
 Ollama's native wire (**D160**); vendor presets name their backend — `AddOpenAiProvider`, `AddLlamaProvider`,
-`AddOnnxProvider`, the CLI pair; a media backend registers through the same `AddProvider` plus
-`AddMediaRouting()` (**D156**). This file sits in the prose gates' historical exemption, so the block above
+`AddOnnxProvider`, the CLI pair. This file sits in the prose gates' historical exemption, so the block above
 is no longer compiled — read it as history, not as API.)*
 
 **Storage feature toggles** — `UseSqliteStorage(path, StorageFeature.Score | …)` (and the Postgres twin)
@@ -268,74 +267,13 @@ select which storage domains to wire: a disabled feature registers no store AND 
 selective migration; default `All`). Lyntai still OWNS the tables it creates — this just avoids unused
 `lyntai_*` tables for domains the app doesn't use.
 
-### 5.6 Generation — a second domain in `Lyntai.Core` (added 2026-08-04, not in the v0.1 design)
+### 5.6 Media generation — left the library (added 2026-08-04, retired 2026-12-24)
 
-*Added here because this document is read first and otherwise never introduces the largest post-1.0 domain —
-it only forward-references it in §6. This is the routing entry, not a restatement: the reasoning is
-`docs/DECISIONS.md` **D24** (generation is a platform in its own domain, coupled to the LLM side only through
-tools), **D31** (a verdict for "never set up", in both domains) and **D36** (the translation between the two
-verdict taxonomies). The plan of record is untracked (`docs/superpowers/INDEX.md`).*
-
-```csharp
-public interface IGenerationProvider : Lyntai.Inference.IProviderIdentity {
-    new string Id { get; }                            // "openai-images" | "a1111" | "local-diffusion" | …
-    GenerationCapabilities Capabilities { get; }      // read by the router BEFORE spending anything
-    Task<GenerationProbeResult> ProbeAsync(CancellationToken ct = default);   // no-cost; never generates
-    Task<GenerationResult> GenerateAsync(GenerationRequest request, CancellationToken ct = default);
-}
-```
-
-- **One capability-aware seam for image/video/audio/3d, with THREE delivery modes**, because real backends
-  genuinely differ: inline (`IGenerationProvider`), async job (`IGenerationJobProvider` — submit → poll →
-  fetch, universal for video), and streaming (`IGenerationStreamProvider`, TTS). A backend that cannot do
-  something simply does not implement that interface and callers pattern-match over the registered
-  collection — the same optional-capability shape Core already uses for `IProviderAuth` /
-  `IProviderVersionInstaller`, rather than one fat interface whose methods throw.
-- **`ProbeAsync` never generates.** The generate-and-discard check it replaces bills a real generation to
-  answer a setup question. A backend that genuinely cannot be checked without generating reports
-  `Available: false` with the reason.
-- **A submit whose deadline expires is `QueuedOperation.Inconclusive`, and is never re-submitted** — the
-  work may have been accepted, so a retry double-bills the host (`Inconclusive` shipped in 2.2.0). The operation id is checkpointed BEFORE the first poll, so a crash
-  resumes the render already running instead of paying for a second one.
-- **The CONTRACTS are in `Lyntai.Core`** (namespaces `Lyntai.Generation` + `.Routing`/`.Jobs`/`.Tools`); the
-  BACKENDS are the separate `Lyntai.Generation` package (namespace `Lyntai.Generation.Providers`). **Both
-  carry the FULL SemVer promise** — the package held an exemption from 2.0.1 and 3.0 withdrew it once each of
-  its three named reasons closed (**D70**; **D67**, **D69**). The namespace-vs-package distinction outlives
-  the exemption and is still worth knowing, because it is what the exemption was repeatedly mistaken for.
-- **The router has a door per delivery mode, and the third one is 3.0** (**D67**). `IGenerationRouter` gained
-  `StreamAsync` — a required member, so a hand-written router must add it. Before that the capability
-  pre-filter was only ever asked about `Inline` and `Job`, so a backend advertising `GenerationDelivery.Stream`
-  was **unreachable through the platform**: `IGenerationStreamProvider` was a `Lyntai.Core` contract about to
-  freeze under the full SemVer promise having never been exercised. **Two of its invariants are INHERITED
-  from the LLM router rather than invented** (§6, D4): fallback stops at the first chunk carrying real data,
-  and only real data commits — a metadata-only opening chunk must not. They transfer because the failure
-  they prevent is identical, splicing two responses into one stream, whether the bytes are tokens or audio.
-  **One is this door's own: exactly one terminal chunk, guaranteed by the ROUTER**, so a backend whose stream
-  simply stops gets it closed here and never has to be careful about closing its own. What stays inferred is
-  narrower than a blanket caveat: not the chunk HANDLING, which is measured, but the chunk SHAPE — whether
-  data-then-terminal is the decomposition a real TTS wire format wants.
-- **The coupling to the LLM side is five `ITool`s** (`AddGenerationTools()`), and that is the *entire* coupling
-  (D24) — the tool loop and an MCP-hosted CLI agent both drive media through the same five.
-
-*(2026-09-19: this subsection's SHAPES are the 2026-08-04 seed, and the seam has since INVERTED — read
-`src/Lyntai.Core/Inference/**` as the contract. There is ONE provider seam, `IModelProvider`, whose optional
-operations are DEFAULTED members answering `Unsupported`: capability is DATA — `ProviderCapabilities`, whose
-`Produces` list is the axis every router selects on — not a type hierarchy, so "does not implement the
-interface" is no longer how a backend declines (**D125–D130**). An interface exists only where the SIGNATURE
-differs: `IProviderCall<TRequest,TResponse>` is the generic call seam (**D153**), `IVectorProvider` /
-`IScoreProvider` close it for vectors and scores, the media call is `GenerateAsync(MediaRequest) →
-MediaResponse` on the base seam, and the queued door is `IMediaJobProvider`. The `Generation*` call shapes
-were renamed `Media*` and moved beside the text/vector/score shapes in `Lyntai.Inference` (**D154**); there
-is no `.Routing` namespace — both routers live flat in `Lyntai.Inference` — and Core's `Lyntai.Generation`
-holds what RUNS a generation (`.Jobs`, `.Tools`). The three delivery modes survive as
-`ProviderOperation.Complete`/`Stream`/`Queued` — data, not marker interfaces — and the D36 verdict
-translation was deleted with the second taxonomy (**D136**). A BYO backend registers with
-`AddProvider(factory, declares)` + `AddMediaRouting()` (**D156**).)*
-
-*(2026-09-25: `Inconclusive` covers every submit whose outcome is UNKNOWN, not only an expired deadline — a
-connection dropped after the request may have left the process, or a 2xx answer carrying no operation id,
-is one too. A backend that catches its own submit exception reports it through
-`QueuedOperation.FromThrownSubmit`, so the router never buys a render twice (`docs/DECISIONS.md` **D64**).)*
+*(2026-12-24: image, video, audio and 3D generation was a second domain here, with contracts in `Lyntai.Core` and
+backends in a package of its own. It is retired with nothing in its place (`docs/DECISIONS.md` **D422**): an agent
+reaches such a service through a tool, over MCP or in process. What it taught that outlives it is stated where it
+applies: one capability-aware seam per provider (**D126**, **D127**), and an outcome nobody knows is never bought twice
+(**D64**).)*
 
 ### 5.7.0 What the memory engine is FOR — the objective optimization work is allowed to move (added 2026-08-12)
 
@@ -562,7 +500,7 @@ public interface IMemoryEngine {
 - **A blend IS an engine.** `CompositeMemoryEngine` implements the same interface as its members, so nothing
   branches on whether a caller holds one engine or five. Optional abilities are separate interfaces —
   `IExpandableMemory`, `ILinkableMemory`, `IForgettableMemory` and (3.0, **D72**) `IPrunableMemory` — never
-  guessed by type-testing (the same optional-capability shape as §5.6, and the regression it prevents is
+  guessed by type-testing (the optional-capability shape Core uses elsewhere, and the regression it prevents is
   pinned by a test).
   <br>**Two of them ROUTE and two FAN OUT, and the argument is the addressing, not taste** (**D63**, **D72**;
   3.0 — through 2.5.x every one of them routed). `ExpandAsync`/`LinkAsync` take a `MemoryRef`, which names
@@ -944,7 +882,7 @@ count, a cooldown-key scope, and a sole-candidate exemption — overridable via 
 consumer's route — `lyntai.route.<consumer>` (the default `RouteKeyPrefix`) = `provider:model[, …]`, read through
 `IModelRoutingStore.GetRouteAsync` by the router once per call and once per capability probe, and by the
 response cache once per call — REPLACES the candidates the call was given, on both doors, for TEXT calls only
-(embeds, reranks and media under the same consumer keep their own). An entry's model is its own, else the
+(embeds and reranks under the same consumer keep their own). An entry's model is its own, else the
 request's, else the backend's default — never the consumer's configured default — and a request model no entry
 can serve is a warning on each call. The router's own text providers bound it: a route naming none of them, or
 a store that throws, leaves the given candidates in force with a warning, and the unusable entries of a
@@ -963,7 +901,7 @@ else `Failed`.)*
 **CLI hygiene** (Sonora and a private app): `UseShellExecute=false`, `ArgumentList` only (never a shell —
 prompts carry newlines + metacharacters), prompt over **stdin** by default (a backend may declare a trailing
 argument instead — `ICliBackend.PromptDelivery`), **BOM-less UTF-8** both directions, resolved-path cache
-(`where.exe`/`which`, prefer `.cmd`/`.exe`/`.ps1`), `Kill(entireProcessTree:true)` on cancel or timeout, an
+(`where.exe`/`which`, prefer `.cmd`/`.exe`/`.ps1`), the child and all it started ended on cancel or timeout (**D424**), an
 **inactivity** timeout (never one wall clock over the call) under an absolute `MaxProviderTimeout` backstop.
 Cheap utility calls run from a **neutral cwd** (no project config loaded).
 *(2026-08-04, names updated for D154/D159: the spawn half lives once in `ProcessRunner`
@@ -971,7 +909,7 @@ Cheap utility calls run from a **neutral cwd** (no project config loaded).
 `CliProviderEngine` (`Lyntai.Inference.Cli`); a new CLI backend is an `ICliBackend`, never a second copy —
 D21/D22.)*
 *(2026-09-19: the runner seam gained a BINARY stream — `IProcessRunner.StreamBytesAsync`, raw byte chunks
-for a child whose stdout is data (piper's PCM), under the same clocks and kill discipline; its default body
+for a child whose stdout is data, under the same clocks and kill discipline; its default body
 REFUSES rather than degrading, because binary cannot pass through the buffered member's string-typed
 stdout — D165.)*
 *(2026-09-30: the neutral cwd is a directory the PROCESS owns under temp, never the shared temp directory itself,
@@ -992,6 +930,9 @@ retry on parse failure, else `Failed` verdict.
 > punctuation, so only the model can supply it. `JsonExtract.IsValid` stays STRICT for the same reason —
 > `StructureScorer` uses it to GRADE whether a model emitted well-formed JSON, and a lenient grader would
 > score malformed output as perfect.
+
+*(2026-12-24: the media router the amendment below describes, and its policy, left with **D422**. It stays as the
+record of why an action is a policy's and a verdict's meaning is shared.)*
 
 > **Amendment (2026-08-04, verdict-translation half 2026-08-05): the generation router (§5.6) has its own
 > policy, and it is deliberately NOT identical to the rules above.** `GenerationRoutingPolicy` maps the media
@@ -1082,7 +1023,8 @@ runs for the duration of a CLI call.)*
 
 > **Amendment (2026-08-17): the 3.0 contract changes, and where each is stated in full.** The memory ones are
 > in §5.7 and the generation ones in §5.6, both edited in place — this block carries only what those sections
-> do not own, plus the index. The reasoning is `docs/DECISIONS.md`.
+> do not own, plus the index. The reasoning is `docs/DECISIONS.md`. *(2026-12-24: every generation item in this block
+> left with **D422**.)*
 >
 > **`IJobStore` gains three required members** — `TryAcquireSlotAsync`, `ReleaseSlotAsync`,
 > `HeartbeatSlotsAsync` (**D73**) — closing §9's last durable-jobs deferral. `JobOptions.GlobalMaxConcurrency`

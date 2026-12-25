@@ -1,10 +1,17 @@
 using Lyntai.Inference;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net.Http.Json;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Lyntai.Memory;
 using Lyntai.Memory.Salience;
+using Lyntai.Processes;
+using Lyntai.Providers.Onnx;
+using Lyntai.Text;
+using Microsoft.ML.OnnxRuntime;
 
 namespace Lyntai.Benchmarks;
 
@@ -61,6 +68,19 @@ internal static class SweepDoubles
         ?? Environment.GetEnvironmentVariable("LYNTAI_OLLAMA_URL")
         ?? "http://localhost:8080";
 
+    /// <summary>Environment variable naming an ONNX export to embed with IN PROCESS, for a machine with a model on disk and no
+    /// server to start. Named, it wins over <see cref="UrlVariable"/>, and an unreadable one refuses rather than falling back.</summary>
+    internal const string OnnxDirectoryVariable = "LYNTAI_ONNX_EMBED_MODEL_DIR";
+
+    /// <summary>Where the vectors came from, for a header: the URL, or that no server was involved.</summary>
+    internal static string Endpoint => _inProcess ? "in process" : BaseUrl;
+
+    private static bool _inProcess;
+
+    /// <summary>Inputs an embedder saw only the head of, process-wide, whichever backend cut them. A run that does not report it
+    /// claims to have embedded text it did not.</summary>
+    internal static int TruncatedInputs => OpenAiCompatibleVectorProvider.Truncated + InProcessVectorProvider.Truncated;
+
     /// <summary>Names a non-standard endpoint in a run's own output, so a figure carries the deviation
     /// rather than a reader having to notice a port number.
     /// <para><b>Written because the rule was broken the day it was made.</b> llama.cpp is this
@@ -87,6 +107,9 @@ internal static class SweepDoubles
     /// <param name="sweep">The sweep's own name, so the refusal says which run stopped.</param>
     internal static async Task<CachingVectorProvider?> TryRealVectorProviderAsync(HttpClient http, string sweep)
     {
+        if (Environment.GetEnvironmentVariable(OnnxDirectoryVariable) is { Length: > 0 } directory)
+            return TryInProcess(directory, sweep);
+
         var model = Model;
         var baseUrl = BaseUrl;
         var real = new OpenAiCompatibleVectorProvider(http, baseUrl, model);
@@ -114,7 +137,160 @@ internal static class SweepDoubles
         Console.Error.WriteLine($"    - llama.cpp:   llama-server -m <model.gguf> --embedding   (the standard here)");
         Console.Error.WriteLine($"    - Ollama:      ollama pull {model}   (then set {UrlVariable})");
         Console.Error.WriteLine($"  Point it with {UrlVariable}, and name the model with {ModelVariable}.");
+        Console.Error.WriteLine($"  Or embed in process, with no server: {OnnxDirectoryVariable}=<a directory holding an ONNX export>.");
         return null;
+    }
+
+    private static CachingVectorProvider? TryInProcess(string directory, string sweep)
+    {
+        try
+        {
+            var local = new InProcessVectorProvider(directory);
+            (_served, _inProcess) = (Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), true);
+            Console.WriteLine($"{sweep}: vector backend {_served}, in process, {local.Kept} vector(s) kept from earlier runs");
+            return new CachingVectorProvider(local);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or ArgumentException
+                                       or OnnxRuntimeException)
+        {
+            Console.Error.WriteLine($"{sweep}: ✗ {OnnxDirectoryVariable} names no model this can embed with: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The library's own ONNX backend over a model on disk, counting the texts its window cut and keeping every vector
+    /// it makes under <c>devtools/_embed-cache</c>. <b>Kept because the runtime, not the model, is the cost</b>: its native start
+    /// took 103 s here before a byte of a 90 MB model was read, once a process, so a run whose texts are all kept starts none.
+    /// A kept vector is keyed by the model's files, the embedding code and the text's hash; the text itself is never written.</summary>
+    internal sealed class InProcessVectorProvider : IVectorProvider
+    {
+        private static int _truncated;
+        private readonly Lazy<(OnnxProvider Model, Func<string, int> Tokens)> _loaded;
+        private readonly ConcurrentDictionary<string, (float[] Vector, bool Cut)> _kept = new(StringComparer.Ordinal);
+        private readonly string _file;
+        private readonly Lock _writing = new();
+
+        internal InProcessVectorProvider(string directory)
+        {
+            _loaded = new(() => (OneThreadACall(OnnxProvider.FromDirectory(directory), directory), Tokenizer(directory)));
+            _file = Path.Combine("devtools", "_embed-cache", $"{Identity(directory)}.txt");
+            if (!File.Exists(_file)) return;
+            foreach (var parts in File.ReadLines(_file).Select(l => l.Split(' ')))
+                // a run killed as it wrote leaves half a line, which is simply not kept
+                if (parts is [var key, "0" or "1", var data, "."])
+                    _kept[key] = (MemoryMarshal.Cast<byte, float>(Convert.FromBase64String(data)).ToArray(), parts[1] == "1");
+        }
+
+        internal static int Truncated => Volatile.Read(ref _truncated);
+
+        /// <summary>Vectors read back from earlier runs.</summary>
+        internal int Kept => _kept.Count;
+
+        public string Id => "bench-onnx-embed";
+
+        public ProviderCapabilities Capabilities { get; } = new()
+        {
+            Accepts = [ProviderKinds.Text],
+            Produces = [ProviderKinds.Vector],
+            Operations = [ProviderOperation.Complete],
+        };
+
+        public async Task<VectorResponse> CallAsync(VectorRequest request, CancellationToken ct = default)
+        {
+            var vectors = new List<float[]>(request.Texts.Count);
+            foreach (var text in request.Texts)
+            {
+                var key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+                if (!_kept.TryGetValue(key, out var kept))
+                {
+                    var (model, tokens) = _loaded.Value;
+                    // the two special tokens take their places in the window
+                    kept = ((await model.EmbedAsync(text, ct).ConfigureAwait(false)), tokens(text) > model.MaxTokens - 2);
+                    if (_kept.TryAdd(key, kept)) Keep(key, kept.Vector, kept.Cut);
+                }
+
+                if (kept.Cut) Interlocked.Increment(ref _truncated);
+                vectors.Add(kept.Vector);
+            }
+
+            return VectorResponse.Success(vectors);
+        }
+
+        private void Keep(string key, float[] vector, bool cut)
+        {
+            var line = $"{key} {(cut ? 1 : 0)} {Convert.ToBase64String(MemoryMarshal.AsBytes(vector.AsSpan()))} .\n";
+            lock (_writing)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+                for (var waited = 0; ; waited++)
+                {
+                    try
+                    {
+                        File.AppendAllText(_file, line);
+                        return;
+                    }
+                    // another run is adding its own line: an append holds the file for that long and no longer
+                    catch (IOException) when (waited < 1000) { Thread.Sleep(5); }
+                }
+            }
+        }
+
+        /// <summary>The backend with its session opened for one thread a call. The runtime's default takes every physical core and
+        /// spins between calls, which burnt 400 ms of CPU a short text here and slowed whatever else the machine was building;
+        /// <see cref="WarmAsync"/> runs several texts at once instead. The library has no option for it, hence the field.</summary>
+        private static OnnxProvider OneThreadACall(OnnxProvider provider, string directory)
+        {
+            var field = typeof(OnnxProvider).GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
+                .Single(f => f.FieldType == typeof(InferenceSession));
+            using var options = new SessionOptions { IntraOpNumThreads = 1, InterOpNumThreads = 1 };
+            options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+            var opened = (InferenceSession)field.GetValue(provider)!;
+            field.SetValue(provider, new InferenceSession(ModelFile(directory), options));
+            opened.Dispose();
+            return provider;
+        }
+
+        private static string ModelFile(string directory) =>
+            new[] { Path.Combine("onnx", "model.onnx"), "model.onnx" }.Select(f => Path.Combine(directory, f)).FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException($"no onnx/model.onnx or model.onnx in '{directory}'.");
+
+        internal static Func<string, int> Tokenizer(string directory)
+        {
+            // the same choice of tokenizer file the backend makes, so the count is of the ids it would have fed
+            if (!File.Exists(Path.Combine(directory, "vocab.txt")))
+            {
+                var pieces = SentencePieceTokenizer.FromModelDirectory(directory);
+                return text => pieces.EncodeToIds(text).Count;
+            }
+
+            var words = WordPieceTokenizer.FromModelDirectory(directory);
+            return text => words.EncodeToIds(text).Count;
+        }
+
+        /// <summary>The source an embedding is computed by, hashed when the bench is built (<c>Lyntai.Benchmarks.csproj</c>,
+        /// <c>HashEmbeddingCode</c>). Never the assemblies' own build ids: those move with the folder a build ran in and with
+        /// every unrelated edit to Core, and each move threw away every vector kept.</summary>
+        private static string EmbeddingCode => typeof(SweepDoubles).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "EmbeddingCode").Value is { Length: >= 40 } code ? code
+            : throw new InvalidOperationException("this build carries no hash of its embedding code, so its vectors cannot be kept.");
+
+        /// <summary>What a vector depends on besides its text. Read from the files, so a directory that holds no model refuses here.</summary>
+        private static string Identity(string directory)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            hash.AppendData(Encoding.UTF8.GetBytes(EmbeddingCode));
+            hash.AppendData(Encoding.UTF8.GetBytes(typeof(InferenceSession).Assembly.FullName!));
+            var model = ModelFile(directory);
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+                         .Where(f => f == model || !f.EndsWith(".onnx", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+            {
+                hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(directory, file)));
+                using var stream = File.OpenRead(file);
+                hash.AppendData(SHA256.HashData(stream));
+            }
+
+            return $"{Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)))}-{Convert.ToHexStringLower(hash.GetHashAndReset())[..12]}";
+        }
     }
 
     /// <summary>Environment variable naming EXTRA vector backends to score with, as <c>label=url</c> pairs
@@ -414,6 +590,11 @@ internal static class SweepDoubles
             Operations = [ProviderOperation.Complete],
         };
 
+        /// <summary>Embeds the texts a few at a time, so what follows reads them from the cache in any order it likes.</summary>
+        public Task WarmAsync(IEnumerable<string> texts, int atOnce = 4) =>
+            Parallel.ForEachAsync(texts.Distinct(StringComparer.Ordinal), new ParallelOptions { MaxDegreeOfParallelism = atOnce },
+                async (text, ct) => await EmbedAsync([text], ct));
+
         private readonly ConcurrentDictionary<string, Task<float[]>> _cache = new(StringComparer.Ordinal);
         private int _hits;
         private int _misses;
@@ -516,26 +697,17 @@ internal static class SweepDoubles
             try { return await AskAsync("Reply with exactly: 1") is { Length: > 0 }; }
             catch (System.ComponentModel.Win32Exception) { return false; }
             catch (InvalidOperationException) { return false; }
+            catch (ProcessTimeoutException) { return false; }
         }
 
         public async Task<string?> AskAsync(string prompt, CancellationToken ct = default, int maxTokens = 4)
         {
-            var psi = new ProcessStartInfo(exe)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            psi.ArgumentList.Add("-p");
-            psi.ArgumentList.Add(prompt);
-
-            using var p = Process.Start(psi);
-            if (p is null) return null;
-            var stdout = await p.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-            await p.WaitForExitAsync(ct).ConfigureAwait(false);
+            // through Core's runner, which closes the child's input, reads both its streams and ends it at the limit; a child left
+            // the bench's own input can wait on it for as long as the bench runs
+            var result = await new ProcessRunner().RunAsync(exe, ["-p", prompt], maxDuration: TimeSpan.FromMinutes(10), ct: ct)
+                .ConfigureAwait(false);
             // A non-zero exit with output is still an answer worth reading; an empty one never is.
-            return string.IsNullOrWhiteSpace(stdout) ? null : stdout.Trim();
+            return string.IsNullOrWhiteSpace(result.StdOut) ? null : result.StdOut.Trim();
         }
     }
 

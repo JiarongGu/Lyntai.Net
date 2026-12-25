@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lyntai.Benchmarks;
 
 /// <summary>
-/// <c>storage-scan --writes</c> — what one recall's write-back costs the file-system graph store, against the
+/// <c>storage-writes</c> — what one recall's write-back costs the file-system graph store, against the
 /// layout it rejected (<c>docs/DECISIONS.md</c> D174): rewriting each recalled memory's file.
 /// <para>Times three things, 300 repeats each: one atomic rewrite of a ~600-byte record (temp file, flush to
 /// disk, rename — what every record write does); one 20-line append flushed to disk; and the SHIPPED store's
@@ -19,15 +19,15 @@ internal static class FileSystemWriteSweep
 {
     private const int Repeats = 300;
 
-    public static int Run(string[] args)
+    public static int Run()
     {
         var root = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "devtools", "_storage-scan", "writes"));
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "devtools", "_storage-writes"));
         if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         Directory.CreateDirectory(root);
 
         Console.WriteLine();
-        Console.WriteLine("storage-scan --writes — what a recall's write-back costs the file graph store");
+        Console.WriteLine("storage-writes — what a recall's write-back costs the file graph store");
         Console.WriteLine($"  root  {root}");
         Console.WriteLine("  bar   PRE-REGISTERED: shipped write-back p50 <= (10 atomic rewrites' p50) / 3");
         Console.WriteLine();

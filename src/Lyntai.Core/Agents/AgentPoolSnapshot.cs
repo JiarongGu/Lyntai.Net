@@ -15,7 +15,7 @@ namespace Lyntai.Agents;
 /// <param name="ReleasedAt">When a stated moment, a probe time or a clear released it; null while it blocks.</param>
 /// <param name="LeaseUntil">When the attempt admitted under it must report, or null while none is in flight.</param>
 /// <param name="LeaseToken">The token that owns that attempt.</param>
-public sealed record AgentHoldEntry(
+internal sealed record AgentHoldEntry(
     string Id, long Revision, string Scope, AgentRestriction Restriction, DateTimeOffset ObservedAt,
     DateTimeOffset? ReleasedAt, DateTimeOffset? LeaseUntil, string? LeaseToken);
 
@@ -25,7 +25,7 @@ public sealed record AgentHoldEntry(
 /// <para>A host that persists it writes <see cref="Holds"/> and <see cref="RetiredRevisions"/> and reads them back through
 /// <see cref="Create"/>. Dropping <see cref="RetiredRevisions"/> loses the guarantee that a clear naming an older
 /// revision matches nothing against a hold recreated after its removal.</para></summary>
-public sealed class AgentPoolSnapshot
+internal sealed class AgentPoolSnapshot
 {
     /// <summary>A pool that holds nothing and has retired nothing.</summary>
     public static AgentPoolSnapshot Empty { get; } = new(
@@ -90,7 +90,7 @@ public sealed class AgentPoolSnapshot
 /// <param name="AttemptLease">How long an attempt admitted under a released hold may run before another is admitted.</param>
 /// <param name="UnknownProbeAfter">How long after its observation an unknown recovery is released, or null when only the
 /// host can.</param>
-public readonly record struct AgentPoolTiming(TimeSpan AttemptLease, TimeSpan? UnknownProbeAfter)
+internal readonly record struct AgentPoolTiming(TimeSpan AttemptLease, TimeSpan? UnknownProbeAfter)
 {
     /// <summary>The bounds <paramref name="options"/> states.</summary>
     public static AgentPoolTiming From(AgentPoolOptions options)
@@ -104,25 +104,25 @@ public readonly record struct AgentPoolTiming(TimeSpan AttemptLease, TimeSpan? U
 /// <typeparam name="T">The outcome's type.</typeparam>
 /// <param name="Snapshot">The state after the event; the same instance when nothing changed.</param>
 /// <param name="Outcome">What the event did.</param>
-public readonly record struct AgentPoolStep<T>(AgentPoolSnapshot Snapshot, T Outcome);
+internal readonly record struct AgentPoolStep<T>(AgentPoolSnapshot Snapshot, T Outcome);
 
 /// <summary>An attempt's claim on one hold: the revision it saw when it was admitted.</summary>
 /// <param name="HoldId">The hold's id.</param>
 /// <param name="Revision">The revision it was admitted under.</param>
-public readonly record struct AgentLease(string HoldId, long Revision);
+internal readonly record struct AgentLease(string HoldId, long Revision);
 
 /// <summary>Whether a seat is permitted: every covering hold must be released and free of an attempt.</summary>
 /// <param name="Permitted">True when no covering hold blocks.</param>
 /// <param name="Probing">The covering holds that are released, so the seat is permitted for one attempt under them.</param>
 /// <param name="ReadyAt">When not permitted: the latest moment among the covering holds, or null when one of them waits
 /// on the host. Null when permitted.</param>
-public sealed record AgentSeatAdmission(bool Permitted, IReadOnlyList<AgentHoldEntry> Probing, DateTimeOffset? ReadyAt);
+internal sealed record AgentSeatAdmission(bool Permitted, IReadOnlyList<AgentHoldEntry> Probing, DateTimeOffset? ReadyAt);
 
 /// <summary>A seat taken against the state as it stands.</summary>
 /// <param name="Permitted">False when a covering hold blocks, and then nothing was leased.</param>
 /// <param name="Leases">The holds the attempt is leased under, empty when the seat was free of holds.</param>
 /// <param name="ReadyAt">When not permitted: as <see cref="AgentSeatAdmission.ReadyAt"/>.</param>
-public sealed record AgentSeatTaken(bool Permitted, IReadOnlyList<AgentLease> Leases, DateTimeOffset? ReadyAt)
+internal sealed record AgentSeatTaken(bool Permitted, IReadOnlyList<AgentLease> Leases, DateTimeOffset? ReadyAt)
 {
     /// <summary>True when the seat was taken under at least one released hold, so the attempt is a probe.</summary>
     public bool IsProbe => Permitted && Leases.Count > 0;
@@ -140,10 +140,10 @@ public sealed record AgentSeatTaken(bool Permitted, IReadOnlyList<AgentLease> Le
 /// <param name="Answers">The recovery kinds this evidence answers, which the host names: a reading of an allowance's room
 /// answers <see cref="RecoveryKind.ResetAt"/> (the pool names no other for a reading), and no reading answers an owner
 /// action or a service's <see cref="RecoveryKind.RetryNotBefore"/> unless the host says so.</param>
-public sealed record AgentPoolEvidence(
+internal sealed record AgentPoolEvidence(
     string HoldId, long Revision, string SubjectKey, DateTimeOffset MeasuredAt, IReadOnlyCollection<RecoveryKind> Answers);
 
 /// <summary>What a failure restricts and where: a hold to take, in the scope that covers it.</summary>
 /// <param name="Scope">The canonical key of what it covers.</param>
 /// <param name="Restriction">What the failure stated, or the bare restriction a limit or an access failure implies.</param>
-public sealed record AgentHoldRequest(string Scope, AgentRestriction Restriction);
+internal sealed record AgentHoldRequest(string Scope, AgentRestriction Restriction);

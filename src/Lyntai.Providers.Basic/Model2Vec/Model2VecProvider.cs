@@ -81,7 +81,7 @@ public sealed class Model2VecProvider : IVectorProvider
     public string Id { get; }
 
     /// <summary>Text in, VECTORS out — which is the whole of what makes this a vector backend. Producing only
-    /// <see cref="ProviderKinds.Vector"/> is how it tells a router never to send it a chat or a render;
+    /// <see cref="ProviderKinds.Vector"/> is how it tells a router never to send it a chat;
     /// every method it does not implement keeps <see cref="IModelProvider"/>'s default "I do not serve
     /// that" body, so declining costs no code.</summary>
     public ProviderCapabilities Capabilities { get; } = new()

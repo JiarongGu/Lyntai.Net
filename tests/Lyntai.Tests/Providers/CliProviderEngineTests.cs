@@ -344,6 +344,19 @@ public class CliProviderEngineTests
         Assert.Equal(new TextUsage(7, 3, CostUsd: 0.02), chunks[^1].Usage);
     }
 
+    [Fact] // the result line was printed, so the turn was billed, whatever the process did next
+    public async Task A_process_fault_after_the_result_line_keeps_its_usage_on_the_error_chunk()
+    {
+        var runner = new FakeProcessRunner(["result:"], new ProcessRunException("fake", 1, "boom"));
+
+        var chunks = new List<TextChunk>();
+        await foreach (var c in Engine(runner, new FakeCliBackend()).StreamAsync(Ask()))
+            chunks.Add(c);
+
+        Assert.Equal(TextChunkKind.Error, chunks[^1].Kind);
+        Assert.Equal(new TextUsage(1, 2), chunks[^1].Usage);
+    }
+
     [Fact] // a result line that billed and said nothing is still a failure, and still billed
     public async Task An_empty_result_that_reported_usage_fails_with_it_on_both_paths()
     {
@@ -519,6 +532,8 @@ public class CliProviderEngineTests
             inner.StreamLinesAsync(command, args, stdin, inactivityTimeout, maxDuration, workingDirectory, environment, ct);
 
         public bool CommandExists(string command) => inner.CommandExists(command);
+
+        public string ResolveWorkingDirectory(string? requested) => inner.ResolveWorkingDirectory(requested);
     }
 
     private sealed class ProbeAnsweringRunner(bool answer) : IProcessRunner

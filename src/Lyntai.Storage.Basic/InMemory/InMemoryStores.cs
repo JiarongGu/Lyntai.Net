@@ -129,11 +129,12 @@ public sealed class InMemoryScoreStore : IScoreStore
 
     public Task SaveAsync(string sessionId, IReadOnlyList<ScoredResult> results, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         lock (_lock)
         {
             if (!_bySession.TryGetValue(sessionId, out var list)) _bySession[sessionId] = list = [];
             // upsert on (session, scorer): re-scoring REPLACES that scorer's row (matches the SQL stores)
-            foreach (var r in results)
+            foreach (var r in results.Select(Utf8Text.Scrub))
             {
                 var i = list.FindIndex(e => e.ScorerId == r.ScorerId);
                 if (i >= 0) list[i] = r; else list.Add(r);
@@ -144,6 +145,7 @@ public sealed class InMemoryScoreStore : IScoreStore
 
     public Task<IReadOnlyList<ScoredResult>> GetAsync(string sessionId, CancellationToken ct = default)
     {
+        sessionId = Utf8Text.Scrub(sessionId);
         lock (_lock)
         {
             IReadOnlyList<ScoredResult> result = _bySession.TryGetValue(sessionId, out var list) ? [.. list] : [];
@@ -159,8 +161,8 @@ public sealed class InMemoryScoreStore : IScoreStore
             [
                 .. _bySession.Values.SelectMany(l => l)
                     .GroupBy(r => r.ScorerId, StringComparer.Ordinal)
-                    .OrderBy(g => g.Key, StringComparer.Ordinal)
-                    .Select(g => new ScorerAggregate(g.Key, g.Select(r => r.ScorerName).Max(StringComparer.Ordinal)!, g.Average(r => r.Score), g.Count())),
+                    .OrderBy(g => g.Key, Utf8Ordinal.Instance)
+                    .Select(g => new ScorerAggregate(g.Key, g.Select(r => r.ScorerName).Max(Utf8Ordinal.Instance)!, g.Average(r => r.Score), g.Count())),
             ];
             return Task.FromResult(agg);
         }
@@ -174,7 +176,7 @@ public sealed class InMemoryScoreStore : IScoreStore
             [
                 .. _bySession
                     .SelectMany(kv => kv.Value.Select(r => new ScoreExportEntry(kv.Key, r.ScorerId, r.Score)))
-                    .OrderBy(r => r.SessionId, StringComparer.Ordinal).ThenBy(r => r.ScorerId, StringComparer.Ordinal),
+                    .OrderBy(r => r.SessionId, Utf8Ordinal.Instance).ThenBy(r => r.ScorerId, Utf8Ordinal.Instance),
             ];
             return Task.FromResult(rows);
         }
@@ -188,12 +190,13 @@ public sealed class InMemoryTraceStore : ITraceStore
 
     public Task SaveAsync(RunTrace trace, CancellationToken ct = default)
     {
-        _bySession[trace.SessionId] = trace with { Steps = TraceOrdinals.Stored(trace.Steps) };
+        trace = Utf8Text.Scrub(trace with { Steps = TraceOrdinals.Stored(trace.Steps) });
+        _bySession[trace.SessionId] = trace;
         return Task.CompletedTask;
     }
 
     public Task<RunTrace?> GetAsync(string sessionId, CancellationToken ct = default) =>
-        Task.FromResult(_bySession.GetValueOrDefault(sessionId));
+        Task.FromResult(_bySession.GetValueOrDefault(Utf8Text.Scrub(sessionId)));
 }
 
 /// <summary>In-memory <see cref="IPromptVersionStore"/> (history + rollback, monotonic versions).</summary>

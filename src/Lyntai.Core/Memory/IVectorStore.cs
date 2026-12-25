@@ -6,6 +6,8 @@ namespace Lyntai.Memory;
 /// <see cref="InMemoryVectorStore"/> (brute-force) is the default; register your own <see cref="IVectorStore"/>
 /// before wiring embeddings to back it with pgvector / sqlite-vec / a dedicated vector DB — the recall
 /// logic doesn't change. Collections scope vectors (semantic memory uses one per task+scope).
+/// <para>A lone surrogate or a U+0000 in a collection, an id or a payload is stored as U+FFFD, and a collection or an id
+/// given with one finds what was stored from it: a payload is a memory's text, and Postgres refuses both.</para>
 /// </summary>
 public interface IVectorStore
 {

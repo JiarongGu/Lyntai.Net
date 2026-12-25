@@ -24,8 +24,8 @@ public interface IReservingUsageTracker : IUsageTracker
     /// atomic step. Call it exactly once per reservation: an expired or already-released hold still records
     /// <paramref name="actual"/>.</summary>
     /// <param name="reservation">What <see cref="ReserveAsync"/> granted.</param>
-    /// <param name="actual">What the call spent; null records nothing — it failed, was cancelled, or reported no
-    /// usage.</param>
+    /// <param name="actual">What the call spent, a cancelled one's reported attempts included; null records nothing —
+    /// no backend reported any usage.</param>
     /// <param name="ct">Cancellation. The budget decorators pass none, so a cancelled call still releases.</param>
     ValueTask ReconcileAsync(UsageReservation reservation, ProviderUsage? actual, CancellationToken ct = default);
 }

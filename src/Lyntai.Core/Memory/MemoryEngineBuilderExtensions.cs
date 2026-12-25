@@ -173,22 +173,25 @@ public static class MemoryEngineBuilderExtensions
     /// <param name="expandLens">The lens <c>{prefix}_expand</c> reads through; null is the engine's own read.</param>
     /// <param name="lookupTool">Also register <c>{prefix}_lookup</c>: a recall through <see cref="MemoryLenses.Lookup"/> that
     /// changes nothing and gives each item's vector similarity, so a model can tell "nothing close".</param>
+    /// <param name="showMetadata">The metadata keys told beside each item that has them, such as who said it and where the original is.
+    /// Null shows none: an entry's metadata is the host's, and may hold what a model should not read.</param>
     public static LyntaiBuilder AddMemoryTools(this LyntaiBuilder builder, string name, string taskKey,
         string? scope = null, string? prefix = null, string? recallLens = null, string? expandLens = null,
-        bool lookupTool = false)
+        bool lookupTool = false, IReadOnlyList<string>? showMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(taskKey);
 
+        IReadOnlyList<string>? shown = showMetadata is null ? null : [.. showMetadata];
         var resolved = prefix ?? MemoryTools.ToolPrefix(name);
         builder.Services.AddSingleton<Lyntai.Agents.ITool>(sp => MemoryTools.Recall(
-            sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope, recallLens));
+            sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope, recallLens, shown));
         builder.Services.AddSingleton<Lyntai.Agents.ITool>(sp => MemoryTools.Expand(
-            sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope, expandLens));
+            sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope, expandLens, shown));
         if (lookupTool)
             builder.Services.AddSingleton<Lyntai.Agents.ITool>(sp => MemoryTools.Lookup(
-                sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope));
+                sp.GetRequiredService<IMemoryEngineFactory>().Get(name), resolved, taskKey, scope, shown));
         return builder;
     }
 

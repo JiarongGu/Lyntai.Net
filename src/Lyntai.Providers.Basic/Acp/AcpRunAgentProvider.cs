@@ -19,6 +19,6 @@ internal sealed class AcpRunAgentProvider(AgentProvider inner, AcpAgentSession s
         if (KeptRuns.Admit(descriptor, doorId, options) is { } refused) return Task.FromResult(AcpAgentRun.AlreadyOver(refused));
 
         var door = descriptor.Doors.Single(d => string.Equals(d.Id, doorId, StringComparison.Ordinal));
-        return session.OpenRunAsync(options, run, door.SupportFor(AgentAbilities.QueuedWords) == AgentSupport.Supported, ct);
+        return session.OpenAdmittedAsync(options, run, door.SupportFor(AgentAbilities.QueuedWords) == AgentSupport.Supported, ct);
     }
 }

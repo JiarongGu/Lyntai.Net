@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using Lyntai.Dreaming;
 using Lyntai.Inference;
 using Lyntai.Memory;
@@ -30,9 +29,7 @@ internal static class MemoryDreamBench
             throw new ArgumentException($"Set {SweepDoubles.ChatModelVariable} for {provider}.");
 
         var markdown = File.ReadAllText(file);
-        // This log writes bold leads as paragraphs. The shared record reader takes field bullets.
-        var normalized = Regex.Replace(markdown, @"(?m)^\*\*([^*\r\n]+?)\.\*\* ", "- **$1:** ");
-        var records = RecordParser.Fixes(normalized)
+        var records = RecordParser.Fixes(RecordParser.LeadsAsFields(markdown))
             .Where(r => new[] { "symptom", "root", "fix" }.All(label => r.Sections.Any(s => s.Label == label)))
             .Take(48).Reverse().ToList();
         var questions = QuestionBuilder.Build(records, records.Count, seed: 1);

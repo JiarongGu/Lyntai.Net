@@ -1,5 +1,6 @@
 using Lyntai.Agents;
 using Lyntai.Inference;
+using Lyntai.Processes;
 using Lyntai.Providers.ClaudeCli;
 using Lyntai.Tests.Fakes;
 using Lyntai.Tests.Inference;
@@ -7,10 +8,10 @@ using Lyntai.Tests.Inference;
 namespace Lyntai.Tests.Providers;
 
 /// <summary>What the claude door says about a failed turn, read from its own fields before any sentence.
-/// <b>The captures are SOURCE-DERIVED</b>, not recorded from a run: the CLI's limit and 529 results were read in
+/// <b>The captures are SOURCE-DERIVED</b> unless a test says REAL: the CLI's limit and 529 results were read in
 /// its shipped code and the SDK's declarations (<c>api_error_status</c>, the assistant message's <c>error</c>, a
-/// <c>rejected</c> <c>rate_limit_event</c>), and no limit was met on a real turn. The 2.1.287 frames that
-/// were recorded are all <c>allowed</c>.</summary>
+/// <c>rejected</c> <c>rate_limit_event</c>). One limit met on a real turn is recorded, by a host on 2.1.346
+/// (<see cref="RecordedLimit"/>); no frame after a rejection has been.</summary>
 public class ClaudeAgentFailureTests
 {
     private const string Init = """{"type":"system","subtype":"init","session_id":"s-1","model":"m"}""";
@@ -62,6 +63,37 @@ public class ClaudeAgentFailureTests
         Assert.Equal(RestrictionSubject.Account, failure.Restriction.Subject);
         Assert.Equal(RecoveryKind.ResetAt, failure.Restriction.Recovery.Kind);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(ResetsAt), failure.Restriction.Recovery.At);
+    }
+
+    /// <summary>REAL: what claude 2.1.346 wrote for a turn its account's limit refused, from a host's record, which had cut the
+    /// words to <c>[redacted]</c>; the ids are cut here. The frame names no window, and the process then exited 1.</summary>
+    private static readonly string[] RecordedLimit =
+    [
+        """{"type":"command_lifecycle","session_id":"s-1"}""",
+        """{"type":"system","subtype":"init","session_id":"s-1","model":"claude-sonnet-5-5","claude_code_version":"2.1.346"}""",
+        """{"type":"system","subtype":"status","status":"requesting","session_id":"s-1"}""",
+        """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1797660000,"overageStatus":"rejected"},"session_id":"s-1"}""",
+        """{"type":"assistant","message":{"id":"m-1","model":"\u003Csynthetic\u003E","role":"assistant","type":"message","usage":{"input_tokens":0,"output_tokens":0},"content":[{"type":"text","text":"[redacted]"}]},"parent_tool_use_id":null,"session_id":"s-1","error":"rate_limit","api_error_status":429}""",
+        """{"session_id":"s-1","usage":{"input_tokens":0,"output_tokens":0},"terminal_reason":"api_error","is_error":true,"subtype":"success","api_error_status":429,"result":"[redacted]","type":"result","queued_turn_count":0}""",
+        """{"type":"command_lifecycle","session_id":"s-1"}""",
+    ];
+
+    [Fact]
+    public async Task A_recorded_limit_ends_the_turn_once_with_the_reset_its_frame_states()
+    {
+        var runner = new FakeProcessRunner(RecordedLimit, new ProcessRunException("claude", 1, ""));
+        var session = new ClaudeAgentSession(runner, new LyntaiOptions(), logger: null, command: "claude", environment: null, time: FixedLocalClock.Wednesday);
+
+        var events = await session.StreamAsync(new AgentSessionOptions { Prompt = "hi" }).ToListAsync();
+
+        var at = DateTimeOffset.FromUnixTimeSeconds(1797660000);
+        var ended = Assert.Single(events.OfType<SessionEnded>());   // the exit code after it is no second ending
+        Assert.Equal((ProviderVerdict.RateLimited, true, "s-1"), (ended.Verdict, ended.IsError, ended.SessionId));
+        Assert.Equal((AgentFailureKind.Limit, "claude.rate_limit_event.rejected"), (ended.Failure!.Kind, ended.Failure.By));
+        var restriction = ended.Failure.Restriction!;
+        Assert.Equal((RestrictionCause.Quota, RestrictionSubject.Account, null), (restriction.Cause, restriction.Subject, restriction.Window));
+        Assert.Equal((RecoveryKind.ResetAt, (DateTimeOffset?)at), (restriction.Recovery.Kind, restriction.Recovery.At));
+        Assert.Equal("rejected", Assert.Single(events.OfType<AgentAllowanceReport>()).Status);
     }
 
     [Fact] // the window and scope are the frame's own words, beside the moment it states

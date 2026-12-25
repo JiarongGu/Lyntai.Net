@@ -462,11 +462,10 @@ public class MemoryWalkLaterStepFaultTests
     {
         var engine = await TwoKindsAsync();
 
-        var steps = await engine.WalkAsync(new MemoryQuery("t", "s", "pipeline", Limit: 1), new MemoryWalkOptions
-        {
-            MaxItems = 7, Lens = MemoryLenses.Wander,
-            KindShares = new Dictionary<string, double> { ["many-of"] = 0.5, ["few-of"] = 0.5 },
-        }).ToListAsync();
+        // the bench's cap, over the engine through its public reads
+        var capped = new Lyntai.Benchmarks.KindShares(engine, new Dictionary<string, double> { ["many-of"] = 0.5, ["few-of"] = 0.5 }, 7);
+        var steps = await capped.WalkAsync(new MemoryQuery("t", "s", "pipeline", Limit: 1),
+            new MemoryWalkOptions { MaxItems = 7, Lens = MemoryLenses.Wander }).ToListAsync();
 
         Assert.Equal(new Dictionary<string, int> { ["many-of"] = 3, ["few-of"] = 3 }, KindsHeld(steps));
         Assert.Null(steps[^1].Items[0].Reach);   // the hit is held whatever the shares

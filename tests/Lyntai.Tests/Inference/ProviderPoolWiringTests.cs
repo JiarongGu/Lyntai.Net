@@ -6,7 +6,7 @@ using static Lyntai.Tests.Fakes.TestTimeouts;
 namespace Lyntai.Tests.Inference;
 
 /// <summary>The DI wiring: the pool, its two strategies and the admission table reach the container, and the
-/// router factories that consume them resolve for BOTH domains.
+/// router factories that consume them resolve.
 ///
 /// <para>The property these tests exist to protect is the one the seam was built for — swapping reuse for
 /// rebuild-every-call is a REGISTRATION change with no edit at any call site. Everything else here guards
@@ -14,7 +14,7 @@ namespace Lyntai.Tests.Inference;
 /// without them.</para></summary>
 public class ProviderPoolWiringTests
 {
-    private static ProviderKey Key(string value) => ProviderKey.For("a1111").With("v", value).Build();
+    private static ProviderKey Key(string value) => ProviderKey.For("openai").With("v", value).Build();
 
     private static ServiceProvider Provider(Action<LyntaiBuilder> configure)
     {
@@ -35,8 +35,8 @@ public class ProviderPoolWiringTests
     public void The_default_pool_reuses()
     {
         var pool = PoolFrom(_ => { });
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
-        var second = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
+        var second = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
 
         Assert.Same(first, second);
     }
@@ -46,8 +46,8 @@ public class ProviderPoolWiringTests
     public void UseTransientProviders_switches_the_strategy_with_no_call_site_change()
     {
         var pool = PoolFrom(b => b.UseTransientProviders());
-        var first = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
-        var second = pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
+        var first = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
+        var second = pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
 
         Assert.NotSame(first, second);
     }
@@ -62,19 +62,15 @@ public class ProviderPoolWiringTests
 
         static int BackendsBuiltOverThreeCalls(Action<LyntaiBuilder> configure)
         {
-            using var sp = Provider(b =>
-            {
-                configure(b);
-                b.AddProvider(_ => new FakeGenerationProvider { Id = "unused" }).AddMediaRouting();
-            });
-            var factory = sp.GetRequiredService<IMediaRouterFactory>();
+            using var sp = Provider(configure);
+            var factory = sp.GetRequiredService<ITextRouterFactory>();
 
             var built = 0;
             for (var i = 0; i < 3; i++)
                 factory.For([new ProviderRegistration<IModelProvider>(Key("a"), () =>
                 {
                     built++;
-                    return new FakeGenerationProvider { Id = "a1111" };
+                    return new FakeTextProvider("openai");
                 })]);
 
             return built;
@@ -85,8 +81,8 @@ public class ProviderPoolWiringTests
     public void UseProviderPool_carries_its_bounds()
     {
         var pool = PoolFrom(b => b.UseProviderPool(new ProviderPoolOptions { MaxEntries = 1 }));
-        pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
-        pool.GetOrAdd(Key("b"), () => new FakeGenerationProvider { Id = "a1111" });
+        pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("openai"));
 
         Assert.Equal(1, pool.Statistics.Live);
     }
@@ -101,8 +97,8 @@ public class ProviderPoolWiringTests
         var pool = PoolFrom(b => b
             .UseProviderPool(new ProviderPoolOptions { MaxEntries = 1 })
             .UseProviderPool());
-        pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
-        pool.GetOrAdd(Key("b"), () => new FakeGenerationProvider { Id = "a1111" });
+        pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("openai"));
 
         Assert.Equal(1, pool.Statistics.Live);
     }
@@ -115,8 +111,8 @@ public class ProviderPoolWiringTests
         var pool = PoolFrom(b => b
             .UseProviderPool()
             .UseProviderPool(new ProviderPoolOptions { MaxEntries = 1 }));
-        pool.GetOrAdd(Key("a"), () => new FakeGenerationProvider { Id = "a1111" });
-        pool.GetOrAdd(Key("b"), () => new FakeGenerationProvider { Id = "a1111" });
+        pool.GetOrAdd(Key("a"), () => new FakeTextProvider("openai"));
+        pool.GetOrAdd(Key("b"), () => new FakeTextProvider("openai"));
 
         Assert.Equal(1, pool.Statistics.Live);
     }
@@ -130,7 +126,7 @@ public class ProviderPoolWiringTests
                     sp.GetRequiredService<IProviderPool<IModelProvider>>());
     }
 
-    // Registered as an OPEN generic, so the chat seam gets a pool from the same registration — and a
+    // Registered as an OPEN generic, so every provider seam gets a pool from the same registration — and a
     // concrete backend type would be a DIFFERENT pool no router ever consults, which is why nothing
     // registers one.
     [Fact]
@@ -145,22 +141,22 @@ public class ProviderPoolWiringTests
     public void A_host_registered_pool_wins()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<IProviderPool<IModelProvider>>(new TransientProviderPool<IModelProvider>());
-        services.AddLyntai(_ => { });
+        var hostOwned = new BoundedProviderPool<IModelProvider>();
+        services.AddSingleton<IProviderPool<IModelProvider>>(hostOwned);
+        services.AddLyntai(b => b.UseTransientProviders());   // even beside a Use* call, which replaces only the open generic
 
         using var sp = services.BuildServiceProvider();
-        Assert.IsType<TransientProviderPool<IModelProvider>>(sp.GetRequiredService<IProviderPool<IModelProvider>>());
+        Assert.Same(hostOwned, sp.GetRequiredService<IProviderPool<IModelProvider>>());
     }
 
     // A Use* method runs inside the configure callback, BEFORE AddLyntai's own TryAdd defaults — so the
     // host's choice is already there and the default is a no-op. Order INSIDE the callback must not matter
-    // either: a generation Add* also seeds the default pool, so the swap has to replace rather than TryAdd.
+    // either: an earlier Use* has already seeded a pool, so the swap has to replace rather than TryAdd.
     [Fact]
-    public void The_strategy_survives_a_generation_registration_made_before_it()
+    public void The_strategy_survives_a_pool_registration_made_before_it()
     {
         using var sp = Provider(b => b
-            .AddProvider(_ => new FakeGenerationProvider { Id = "a1111" })
-            .AddMediaRouting()
+            .UseProviderPool()
             .UseTransientProviders());
 
         Assert.IsType<TransientProviderPool<IModelProvider>>(sp.GetRequiredService<IProviderPool<IModelProvider>>());
@@ -171,9 +167,9 @@ public class ProviderPoolWiringTests
     [Fact]
     public async Task The_configured_admission_limit_is_the_one_enforced()
     {
-        using var sp = Provider(b => b.ConfigureProviderAdmission(o => o.BySlot["local-diffusion"] = 1));
+        using var sp = Provider(b => b.ConfigureProviderAdmission(o => o.BySlot["local-engine"] = 1));
         var admission = sp.GetRequiredService<ProviderAdmission>();
-        var key = ProviderKey.For("local-diffusion").With("v", "a").Build();
+        var key = ProviderKey.For("local-engine").With("v", "a").Build();
 
         var first = await admission.EnterAsync(key);
         var second = admission.EnterAsync(key);
@@ -188,11 +184,11 @@ public class ProviderPoolWiringTests
     public async Task Admission_configuration_accumulates_across_calls()
     {
         using var sp = Provider(b => b
-            .ConfigureProviderAdmission(o => o.BySlot["local-diffusion"] = 1)
-            .ConfigureProviderAdmission(o => o.BySlot["sd-cli"] = 1));
+            .ConfigureProviderAdmission(o => o.BySlot["local-engine"] = 1)
+            .ConfigureProviderAdmission(o => o.BySlot["other-engine"] = 1));
         var admission = sp.GetRequiredService<ProviderAdmission>();
 
-        foreach (var slot in new[] { "local-diffusion", "sd-cli" })
+        foreach (var slot in new[] { "local-engine", "other-engine" })
         {
             var key = ProviderKey.For(slot).With("v", "a").Build();
             var held = await admission.EnterAsync(key);
@@ -213,15 +209,15 @@ public class ProviderPoolWiringTests
         var services = new ServiceCollection();
         services.AddSingleton(_ => new ProviderAdmissionOptions { Default = 3 });
         services.AddLyntai(b => b
-            .ConfigureProviderAdmission(o => o.BySlot["local-diffusion"] = 1)
-            .ConfigureProviderAdmission(o => o.BySlot["sd-cli"] = 2));
+            .ConfigureProviderAdmission(o => o.BySlot["local-engine"] = 1)
+            .ConfigureProviderAdmission(o => o.BySlot["other-engine"] = 2));
         using var sp = services.BuildServiceProvider();
 
         var options = sp.GetRequiredService<ProviderAdmissionOptions>();
 
         Assert.Equal(3, options.Default);
-        Assert.Equal(1, options.BySlot["local-diffusion"]);
-        Assert.Equal(2, options.BySlot["sd-cli"]);
+        Assert.Equal(1, options.BySlot["local-engine"]);
+        Assert.Equal(2, options.BySlot["other-engine"]);
         Assert.Same(options, sp.GetRequiredService<ProviderAdmissionOptions>());   // still ONE singleton
     }
 
@@ -237,11 +233,11 @@ public class ProviderPoolWiringTests
         var hostOwned = new ProviderAdmissionOptions { Default = 5 };
         var byInstance = new ServiceCollection();
         byInstance.AddSingleton(hostOwned);
-        byInstance.AddLyntai(b => b.ConfigureProviderAdmission(o => o.BySlot["a1111"] = 1));
+        byInstance.AddLyntai(b => b.ConfigureProviderAdmission(o => o.BySlot["openai"] = 1));
         using var inPlace = byInstance.BuildServiceProvider();
 
         Assert.Same(hostOwned, inPlace.GetRequiredService<ProviderAdmissionOptions>());
-        Assert.Equal(1, hostOwned.BySlot["a1111"]);
+        Assert.Equal(1, hostOwned.BySlot["openai"]);
     }
 
     // Admission left unconfigured must stay unlimited — the default table is registered for everyone.
@@ -250,7 +246,7 @@ public class ProviderPoolWiringTests
     {
         using var sp = Provider(_ => { });
         var admission = sp.GetRequiredService<ProviderAdmission>();
-        var key = ProviderKey.For("a1111").With("v", "a").Build();
+        var key = ProviderKey.For("openai").With("v", "a").Build();
 
         var first = await admission.EnterAsync(key);
         var second = admission.EnterAsync(key);
@@ -260,23 +256,23 @@ public class ProviderPoolWiringTests
         (await second).Dispose();
     }
 
-    // Admission binds to the router factories' POOLED overloads only; the CONTAINER-composed IMediaRouter
-    // is built through the INSTANCE overload and is handed no admission at all, so a configured limit does not
-    // bound it. Four doc sites say so — pinned here so the single-deployment case is a
+    // Admission binds to the router factories' POOLED overloads only; the CONTAINER-composed ITextRouter
+    // is built over the registered instances and is handed no admission at all, so a configured limit does not
+    // bound it. The doc sites say so — pinned here so the single-deployment case is a
     // decision on record rather than an assumption, and so a change that starts gating the container path
     // arrives as a red test instead of a host whose concurrency silently halved.
     [Fact]
     public async Task The_container_composed_router_is_not_bounded_by_configured_admission()
     {
-        var backend = new GatedGenerationProvider { Id = "a1111" };
+        var backend = new GatedTextProvider("openai");
         using var sp = Provider(b => b
-            .ConfigureProviderAdmission(o => o.BySlot["a1111"] = 1)
-            .AddProvider(_ => backend).AddMediaRouting());
-        var router = sp.GetRequiredService<IMediaRouter>();
-        var request = new MediaRequest { Kind = ProviderKinds.Image, Prompt = "a cat" };
+            .ConfigureProviderAdmission(o => o.BySlot["openai"] = 1)
+            .AddProvider(_ => backend));
+        var router = sp.GetRequiredService<ITextRouter>();
+        var request = new TextRequest { Messages = [TextMessage.User("hi")] };
 
-        var first = router.GenerateAsync([new ProviderCandidate("a1111")], request);
-        var second = router.GenerateAsync([new ProviderCandidate("a1111")], request);
+        var first = router.CompleteAsync([new ProviderCandidate("openai")], request);
+        var second = router.CompleteAsync([new ProviderCandidate("openai")], request);
 
         // bounded deliberately: were the container path gated, the second call would never reach the backend
         // and an unbounded await here would hang the whole run rather than failing it (see GateWait)
@@ -284,8 +280,8 @@ public class ProviderPoolWiringTests
         Assert.Equal(0, sp.GetRequiredService<ProviderAdmission>().GateCount);   // no gate was ever taken
 
         backend.Release();
-        Assert.True((await first.WaitAsync(GateWait)).IsOk);
-        Assert.True((await second.WaitAsync(GateWait)).IsOk);
+        Assert.Equal(ProviderVerdict.Ok, (await first.WaitAsync(GateWait)).Verdict);
+        Assert.Equal(ProviderVerdict.Ok, (await second.WaitAsync(GateWait)).Verdict);
     }
 
     // ── the IProviderAdmission SEAM ───────────────────────────────────────────────────────────────────
@@ -339,25 +335,6 @@ public class ProviderPoolWiringTests
     }
 
     [Fact]
-    public async Task The_generation_factory_routes_through_a_host_registered_admission()
-    {
-        var admission = new RecordingAdmission();
-        using var sp = ProviderWithHostAdmission(admission,
-            b => b.AddProvider(_ => new FakeGenerationProvider { Id = "unused" }).AddMediaRouting());
-        var key = Key("a");
-
-        var router = sp.GetRequiredService<IMediaRouterFactory>().For([
-            new ProviderRegistration<IModelProvider>(key, () => new FakeGenerationProvider { Id = "a1111" })]);
-        var result = await router.GenerateAsync([new ProviderCandidate("a1111")],
-            new MediaRequest { Kind = ProviderKinds.Image, Prompt = "a cat" });
-
-        Assert.True(result.IsOk);
-        Assert.Equal(key, Assert.Single(admission.Entered));
-        Assert.Equal(1, admission.Released);
-    }
-
-    // The chat factory is registered even for an app with no generation domain at all.
-    [Fact]
     public async Task The_text_factory_routes_over_a_pooled_configuration()
     {
         using var sp = Provider(_ => { });
@@ -378,15 +355,15 @@ public class ProviderPoolWiringTests
     [Fact]
     public async Task An_app_that_opts_into_nothing_still_routes_over_its_registered_backends()
     {
-        var backend = new FakeGenerationProvider { Id = "a1111" };
-        using var sp = Provider(b => b.AddProvider(_ => backend).AddMediaRouting());
+        var backend = new FakeTextProvider("openai");
+        using var sp = Provider(b => b.AddProvider(_ => backend));
 
-        var result = await sp.GetRequiredService<IMediaRouter>().GenerateAsync(
-            [new ProviderCandidate("a1111")],
-            new MediaRequest { Kind = ProviderKinds.Image, Prompt = "a cat" });
+        var reply = await sp.GetRequiredService<ITextRouter>().CompleteAsync(
+            [new ProviderCandidate("openai")],
+            new TextRequest { Messages = [TextMessage.User("hi")] });
 
-        Assert.True(result.IsOk);
-        Assert.Equal(1, backend.GenerateCalls);
+        Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
+        Assert.Single(backend.Calls);
         Assert.Equal(0, sp.GetRequiredService<IProviderPool<IModelProvider>>().Statistics.Created);
     }
 }

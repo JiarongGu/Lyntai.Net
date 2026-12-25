@@ -7,7 +7,7 @@ namespace Lyntai.Inference;
 /// implements the interface instead — see it for why that seam exists.
 ///
 /// <para>Limits are declared per SLOT because capacity is a property of the backend kind ("a local engine
-/// renders one image at a time"), and enforced per KEY because the contended resource belongs to a
+/// answers one call at a time"), and enforced per KEY because the contended resource belongs to a
 /// configuration. That split is what produces the behaviour worth having: two consumers pointing at the
 /// same self-hosted engine share its capacity, while two tenants on different hosted endpoints never
 /// throttle each other.</para>
@@ -165,7 +165,7 @@ public sealed class ProviderAdmissionOptions
     public int Default { get; set; }
 
     /// <summary>Per-slot limits — the one that matters in practice is a locally-run engine, where several
-    /// simultaneous renders contend for one CPU or GPU.
+    /// simultaneous calls contend for one CPU or GPU.
     ///
     /// <para>Backed by a concurrent dictionary, because <see cref="ProviderAdmission"/> looks a slot up
     /// lock-free on every call: without it, changing an entry while calls are in flight — which the type

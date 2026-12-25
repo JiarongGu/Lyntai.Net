@@ -10,7 +10,7 @@ namespace Lyntai.Providers.Ollama;
 /// surface is a different wire and a different provider: pass a <c>/v1</c> base to <c>AddHttpProvider</c>.
 ///
 /// <para><b>Its own provider class because its wire is its own</b> (<c>docs/DECISIONS.md</c> <b>D160</b>) —
-/// the same rule that gives each CLI backend and each media backend its own class. The rules every HTTP
+/// the same rule that gives each CLI backend its own class. The rules every HTTP
 /// chat backend shares (status→verdict, the retry-once, the inactivity clock, exactly one terminal chunk)
 /// live once in the internal engine both this class and <see cref="HttpModelProvider"/> compose.</para>
 ///

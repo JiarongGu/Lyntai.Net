@@ -32,8 +32,7 @@ function fixture(files, { git = false } = {}) {
 }
 
 /** Every root the D14 predicate walks, so a fixture exercises the files it adds rather than a missing root. */
-const WIRE_ROOTS = ['src/Lyntai.Core/Inference', 'src/Lyntai.Core/Generation', 'src/Lyntai.Generation',
-  'src/Lyntai.Providers.Basic', 'src/Lyntai.Providers.LlamaSharp'];
+const WIRE_ROOTS = ['src/Lyntai.Core/Inference', 'src/Lyntai.Providers.Basic', 'src/Lyntai.Providers.LlamaSharp'];
 const wire = (files) => fixture({
   ...Object.fromEntries(WIRE_ROOTS.map((root) => [`${root}/Placeholder.cs`, '// nothing here'])),
   ...files,
@@ -94,7 +93,7 @@ describe('silentAotOptOuts (D7)', () => {
   });
 
   it('IGNORES a commented-out TEMPLATE, which is what the first run got wrong', () => {
-    // Lyntai.Generation.csproj carries exactly this: an example inside <!-- --> showing what to write IF
+    // One shipped csproj carried exactly this: an example inside <!-- --> showing what to write IF
     // the package ever needs to opt out. A naive scan reports a package that does not opt out as silent.
     const r = fixture(proj('<Project>\n<!--\n  If this package drags a reflection-heavy dependency it must\n'
       + '  opt out rather than inherit the claim:\n'
@@ -257,7 +256,7 @@ describe('wireJsonSerializerUses (D14)', () => {
   it('skips bin/obj, which hold copies of the sources own XML docs', () => {
     const r = wire({
       '.gitignore': 'bin/\nobj/\n',
-      'src/Lyntai.Generation/bin/Release/Lyntai.Generation.cs': 'JsonSerializer.Deserialize<T>(s);',
+      'src/Lyntai.Providers.Basic/bin/Release/Lyntai.Providers.Basic.cs': 'JsonSerializer.Deserialize<T>(s);',
     });
     assert.deepEqual(wireJsonSerializerUses(r), []);
   });

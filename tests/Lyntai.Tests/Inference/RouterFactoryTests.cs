@@ -8,33 +8,40 @@ namespace Lyntai.Tests.Inference;
 /// the bookkeeping it routes against — the dead-host tracker, the limiter, the ledger, the admission table —
 /// is injected once and shared by every router handed out.
 ///
-/// <para>That split is the whole point. A consumer that hand-builds a router per render also rebuilds its
-/// tracker per render, so a failing backend can never actually be benched; the tests below pin both halves,
+/// <para>That split is the whole point. A consumer that hand-builds a router per call also rebuilds its
+/// tracker per call, so a failing backend can never actually be benched; the tests below pin both halves,
 /// and the instance overload pins that an app which never touches the pool keys on the provider id.</para></summary>
 public class RouterFactoryTests
 {
-    private static MediaRequest Request() => new() { Kind = ProviderKinds.Image, Prompt = "a cat" };
+    private static TextRequest Request() => new() { Messages = [TextMessage.User("hi")] };
 
-    private static ProviderKey Key(string value, string slot = "a1111") =>
+    private static ProviderKey Key(string value, string slot = "openai") =>
         ProviderKey.For(slot).With("v", value).Build();
 
-    // every remaining constructor parameter is optional: no policy, no governance, no admission
-    private static MediaRouterFactory Factory(
+    // every remaining constructor parameter is optional: no logging, no live routes, no admission
+    private static TextRouterFactory Factory(
         IProviderPool<IModelProvider> pool, DeadHostTracker? tracker = null) =>
-        new(pool, tracker ?? new DeadHostTracker());
+        new(pool, tracker ?? new DeadHostTracker(), new LyntaiOptions());
+
+    private static FakeTextProvider Failing(ProviderVerdict verdict, int times = 1)
+    {
+        var provider = new FakeTextProvider("openai");
+        for (var i = 0; i < times; i++) provider.Replies.Enqueue(new TextResponse("nope", verdict));
+        return provider;
+    }
 
     [Fact]
     public async Task The_pooled_overload_routes_over_the_pooled_instance()
     {
         var pool = new BoundedProviderPool<IModelProvider>();
         var factory = Factory(pool);
-        var backend = new FakeGenerationProvider { Id = "a1111" };
+        var backend = new FakeTextProvider("openai");
 
         var router = factory.For([new ProviderRegistration<IModelProvider>(Key("a"), () => backend)]);
-        var result = await router.GenerateAsync([new ProviderCandidate("a1111")], Request());
+        var reply = await router.CompleteAsync([new ProviderCandidate("openai")], Request());
 
-        Assert.True(result.IsOk);
-        Assert.Equal(1, backend.GenerateCalls);
+        Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
+        Assert.Single(backend.Calls);
         Assert.Equal(1, pool.Statistics.Created);   // a single registration is not tripped by the duplicate check
     }
 
@@ -49,7 +56,7 @@ public class RouterFactoryTests
             factory.For([new ProviderRegistration<IModelProvider>(Key("a"), () =>
             {
                 built++;
-                return new FakeGenerationProvider { Id = "a1111" };
+                return new FakeTextProvider("openai");
             })]);
 
         Assert.Equal(1, built);
@@ -63,16 +70,16 @@ public class RouterFactoryTests
         var tracker = new DeadHostTracker(threshold: 2);
         var factory = Factory(pool, tracker);
 
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.Failed);
+        var failing = Failing(ProviderVerdict.Failed, times: 2);
 
         for (var i = 0; i < 2; i++)
         {
+            Assert.False(tracker.IsDead(Key("a").ToString()));   // one strike short, so the second call is what benches
             var router = factory.For([new ProviderRegistration<IModelProvider>(Key("a"), () => failing)]);
-            await router.GenerateAsync([new ProviderCandidate("a1111")], Request());
+            await router.CompleteAsync([new ProviderCandidate("openai")], Request());
         }
 
-        Assert.True(tracker.IsDead($"generation::{Key("a")}"));
+        Assert.True(tracker.IsDead(Key("a").ToString()));
     }
 
     // Two configurations of one id must bench independently.
@@ -83,14 +90,14 @@ public class RouterFactoryTests
         var tracker = new DeadHostTracker(threshold: 1);
         var factory = Factory(pool, tracker);
 
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.RateLimited);
+        var failing = Failing(ProviderVerdict.RateLimited);
 
         var router = factory.For([new ProviderRegistration<IModelProvider>(Key("cfg-a"), () => failing)]);
-        await router.GenerateAsync([new ProviderCandidate("a1111")], Request());
+        await router.CompleteAsync([new ProviderCandidate("openai")], Request());
 
-        Assert.True(tracker.IsDead($"generation::{Key("cfg-a")}"));
-        Assert.False(tracker.IsDead($"generation::{Key("cfg-b")}"));
+        Assert.True(tracker.IsDead(Key("cfg-a").ToString()));
+        Assert.False(tracker.IsDead(Key("cfg-b").ToString()));
+        Assert.False(tracker.IsDead("openai"));       // never the bare id when a configuration is known
     }
 
     // The container-composed path: keyed on the id, no pool involved.
@@ -99,15 +106,11 @@ public class RouterFactoryTests
     {
         var pool = new BoundedProviderPool<IModelProvider>();
         var tracker = new DeadHostTracker(threshold: 1);
-        var factory = Factory(pool, tracker);
 
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.RateLimited);
+        var router = Factory(pool, tracker).For([(IModelProvider)Failing(ProviderVerdict.RateLimited)]);
+        await router.CompleteAsync([new ProviderCandidate("openai")], Request());
 
-        var router = factory.For([(IModelProvider)failing]);
-        await router.GenerateAsync([new ProviderCandidate("a1111")], Request());
-
-        Assert.True(tracker.IsDead("generation::a1111"));
+        Assert.True(tracker.IsDead("openai"));
         Assert.Equal(0, pool.Statistics.Created);
     }
 
@@ -123,11 +126,11 @@ public class RouterFactoryTests
         var factory = Factory(pool);
 
         var error = Assert.Throws<ArgumentException>(() => factory.For([
-            new ProviderRegistration<IModelProvider>(Key("cfg-a"), () => new FakeGenerationProvider { Id = "a1111" }),
-            new ProviderRegistration<IModelProvider>(Key("cfg-b"), () => new FakeGenerationProvider { Id = "a1111" }),
+            new ProviderRegistration<IModelProvider>(Key("cfg-a"), () => new FakeTextProvider("openai")),
+            new ProviderRegistration<IModelProvider>(Key("cfg-b"), () => new FakeTextProvider("openai")),
         ]));
 
-        Assert.Contains("a1111", error.Message);
+        Assert.Contains("openai", error.Message);
         Assert.Equal("providers", error.ParamName);
         Assert.Equal(0, pool.Statistics.Created);   // rejected before anything was built or pooled
     }
@@ -137,12 +140,15 @@ public class RouterFactoryTests
     [Fact]
     public void Slots_differing_only_in_case_are_the_same_backend_and_throw()
     {
-        var factory = Factory(new BoundedProviderPool<IModelProvider>());
+        var pool = new BoundedProviderPool<IModelProvider>();
 
-        Assert.Throws<ArgumentException>(() => factory.For([
-            new ProviderRegistration<IModelProvider>(Key("cfg-a", "a1111"), () => new FakeGenerationProvider { Id = "a1111" }),
-            new ProviderRegistration<IModelProvider>(Key("cfg-b", "A1111"), () => new FakeGenerationProvider { Id = "A1111" }),
+        var error = Assert.Throws<ArgumentException>(() => Factory(pool).For([
+            new ProviderRegistration<IModelProvider>(Key("cfg-a", "openai"), () => new FakeTextProvider("openai")),
+            new ProviderRegistration<IModelProvider>(Key("cfg-b", "OpenAI"), () => new FakeTextProvider("OpenAI")),
         ]));
+
+        Assert.Contains("OpenAI", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, pool.Statistics.Created);
     }
 
     [Fact]
@@ -150,18 +156,18 @@ public class RouterFactoryTests
     {
         var pool = new BoundedProviderPool<IModelProvider>();
         var factory = Factory(pool);
-        var primary = new FakeGenerationProvider { Id = "a1111" };
-        var secondary = new FakeGenerationProvider { Id = "comfyui" };
+        var primary = new FakeTextProvider("openai");
+        var secondary = new FakeTextProvider("ollama");
 
         var router = factory.For([
-            new ProviderRegistration<IModelProvider>(Key("cfg", "a1111"), () => primary),
-            new ProviderRegistration<IModelProvider>(Key("cfg", "comfyui"), () => secondary),
+            new ProviderRegistration<IModelProvider>(Key("cfg", "openai"), () => primary),
+            new ProviderRegistration<IModelProvider>(Key("cfg", "ollama"), () => secondary),
         ]);
-        var result = await router.GenerateAsync([new ProviderCandidate("comfyui")], Request());
+        var reply = await router.CompleteAsync([new ProviderCandidate("ollama")], Request());
 
-        Assert.True(result.IsOk);
-        Assert.Equal(1, secondary.GenerateCalls);
-        Assert.Equal(0, primary.GenerateCalls);
+        Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
+        Assert.Single(secondary.Calls);
+        Assert.Empty(primary.Calls);
         Assert.Equal(2, pool.Statistics.Created);
     }
 
@@ -171,71 +177,53 @@ public class RouterFactoryTests
     [Fact]
     public async Task The_instance_overload_is_not_subject_to_the_duplicate_check()
     {
-        var first = new FakeGenerationProvider { Id = "a1111" };
-        var second = new FakeGenerationProvider { Id = "a1111" };
+        var first = new FakeTextProvider("openai");
+        var second = new FakeTextProvider("openai");
 
         var router = Factory(new BoundedProviderPool<IModelProvider>()).For([first, (IModelProvider)second]);
-        var result = await router.GenerateAsync([new ProviderCandidate("a1111")], Request());
+        var reply = await router.CompleteAsync([new ProviderCandidate("openai")], Request());
 
-        Assert.True(result.IsOk);
-        Assert.Equal(1, first.GenerateCalls);
-        Assert.Equal(0, second.GenerateCalls);
-    }
-
-    // The same guard on the text side. The router's id lookup is case-insensitive and first-wins, so "openai"
-    // and "OpenAI" would collapse to one entry and the second would be silently unreachable; the factory
-    // rejects the pair up front so the shadowing is loud.
-    [Fact]
-    public void The_text_factory_rejects_two_registrations_sharing_a_slot()
-    {
-        var pool = new BoundedProviderPool<IModelProvider>();
-        var factory = LlmFactory(pool, new DeadHostTracker());
-
-        var error = Assert.Throws<ArgumentException>(() => factory.For([
-            new ProviderRegistration<IModelProvider>(
-                ProviderKey.For("openai").With("tenant", "a").Build(), () => new FakeTextProvider("openai")),
-            new ProviderRegistration<IModelProvider>(
-                ProviderKey.For("OpenAI").With("tenant", "b").Build(), () => new FakeTextProvider("OpenAI")),
-        ]));
-
-        Assert.Contains("OpenAI", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(0, pool.Statistics.Created);
+        Assert.Equal(ProviderVerdict.Ok, reply.Verdict);
+        Assert.Single(first.Calls);
+        Assert.Empty(second.Calls);
     }
 
     // ---- the container-composed path -------------------------------------------------------------------
 
-    // The decorator order the factory owns is load-bearing: the limiter sits INSIDE the budget, so a
+    // The front door's decorator order is load-bearing: the limiter sits INSIDE the budget, so a
     // call refused for spend never consumes a permit. With only one permit available, the discriminator is
     // the verdict of the second call — Refused if the budget is outermost, RateLimited if the order flipped.
     [Fact]
     public async Task The_rate_limiter_sits_inside_the_budget_so_a_refused_call_keeps_its_permit()
     {
-        var backend = new FakeGenerationProvider { Id = "hosted", CostUsd = 5.0 };
+        var backend = new FakeTextProvider("hosted");
+        backend.Replies.Enqueue(new TextResponse("ok", ProviderVerdict.Ok, new TextUsage(1, 1, CostUsd: 5.0)));
         var services = new ServiceCollection();
         services.AddLyntai(cfg => cfg
             .AddProvider(_ => backend)
-            .AddMediaUsageBudget(budget => budget.MaxCostUsd = 1.0)
-            .AddMediaRateLimit(limits =>
+            .UseDefaultCandidates("hosted")
+            .AddUsageBudget(budget => budget.MaxCostUsd = 1.0)
+            .AddRateLimit(limits =>
             {
                 limits.PermitsPerSecond = 1;      // one permit, and no refill inside a test's microseconds
                 limits.Burst = 1;
                 limits.MaxWait = TimeSpan.Zero;   // over the rate = refused immediately, never queued
             }));
         using var sp = services.BuildServiceProvider();
-        var router = sp.GetRequiredService<IMediaRouter>();
+        var client = sp.GetRequiredService<ITextClient>();
 
-        var first = await router.GenerateAsync([new ProviderCandidate("hosted")], Request());
-        var second = await router.GenerateAsync([new ProviderCandidate("hosted")], Request());
+        var first = await client.CompleteAsync(Request());
+        var second = await client.CompleteAsync(Request());
 
-        Assert.True(first.IsOk);                                     // spent the only permit, and 5.0
+        Assert.Equal(ProviderVerdict.Ok, first.Verdict);           // spent the only permit, and 5.0
         Assert.Equal(ProviderVerdict.Refused, second.Verdict);     // NOT RateLimited — the budget refused first
         Assert.Contains("cost budget", second.Detail);
-        Assert.Equal(1, backend.GenerateCalls);
+        Assert.Single(backend.Calls);
     }
 
-    // EnsureRouter runs inside the configure callback, BEFORE AddLyntai registers the options-built tracker.
-    // A TryAddSingleton<DeadHostTracker>() there would win and silently swap in the defaults, discarding the
-    // configured threshold, cooldown and logger for BOTH domains — with no other test noticing.
+    // An Add* runs inside the configure callback, BEFORE AddLyntai registers the options-built tracker. A
+    // TryAddSingleton<DeadHostTracker>() in one would win and silently swap in the defaults, discarding the
+    // configured threshold, cooldown and logger for every kind — with no other test noticing.
     [Fact]
     public void The_shared_tracker_still_comes_from_LyntaiOptions()
     {
@@ -243,7 +231,7 @@ public class RouterFactoryTests
         services.AddLyntai(cfg =>
         {
             cfg.Options.DeadHostThreshold = 1;   // the default is 3
-            cfg.AddProvider(_ => new FakeGenerationProvider { Id = "hosted" });
+            cfg.AddProvider(_ => new FakeTextProvider("hosted"));
         });
         using var sp = services.BuildServiceProvider();
 
@@ -251,47 +239,5 @@ public class RouterFactoryTests
         tracker.RecordFailure("hosted");
 
         Assert.True(tracker.IsDead("hosted"));   // one failure benches only at the CONFIGURED threshold
-    }
-
-    // ---- the LLM factory ------------------------------------------------------------------------------
-
-    private static TextRouterFactory LlmFactory(IProviderPool<IModelProvider> pool, DeadHostTracker tracker) =>
-        new(pool, tracker, new LyntaiOptions());
-
-    private static TextRequest Prompt() => new() { Messages = [TextMessage.User("hi")] };
-
-    [Fact]
-    public async Task The_text_pooled_overload_routes_over_the_pooled_instance_and_benches_its_configuration()
-    {
-        var pool = new BoundedProviderPool<IModelProvider>();
-        var tracker = new DeadHostTracker(threshold: 1);
-        var key = ProviderKey.For("openai").With("tenant", "a").Build();
-
-        var provider = new FakeTextProvider("openai");
-        provider.Replies.Enqueue(new TextResponse("nope", ProviderVerdict.RateLimited));
-
-        var router = LlmFactory(pool, tracker)
-            .For([new ProviderRegistration<IModelProvider>(key, () => provider)]);
-        await router.CompleteAsync([new ProviderCandidate("openai")], Prompt());
-
-        Assert.Single(provider.Calls);
-        Assert.True(tracker.IsDead(key.ToString()));
-        Assert.False(tracker.IsDead("openai"));       // never the bare id when a configuration is known
-    }
-
-    [Fact]
-    public async Task The_text_instance_overload_keys_cooldown_on_the_provider_id()
-    {
-        var pool = new BoundedProviderPool<IModelProvider>();
-        var tracker = new DeadHostTracker(threshold: 1);
-
-        var provider = new FakeTextProvider("openai");
-        provider.Replies.Enqueue(new TextResponse("nope", ProviderVerdict.RateLimited));
-
-        var router = LlmFactory(pool, tracker).For([(IModelProvider)provider]);
-        await router.CompleteAsync([new ProviderCandidate("openai")], Prompt());
-
-        Assert.True(tracker.IsDead("openai"));
-        Assert.Equal(0, pool.Statistics.Created);
     }
 }

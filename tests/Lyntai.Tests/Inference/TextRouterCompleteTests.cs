@@ -191,8 +191,7 @@ public class TextRouterCompleteTests
     public async Task An_unconfigured_candidate_is_skipped_blamelessly()
     {
         // a consumer who LISTS a backend they have not configured must not have it benched on cooldown for a
-        // fact the router knew before calling: NotConfigured advances with no penalty and no cooldown — as the
-        // generation router does (MediaRoutingPolicy).
+        // fact the router knew before calling: NotConfigured advances with no penalty and no cooldown.
         var tracker = new DeadHostTracker(threshold: 1, TimeSpan.FromMinutes(5), () => DateTimeOffset.UtcNow);
         var unset = new FakeTextProvider("unset");
         unset.Replies.Enqueue(new TextResponse("", ProviderVerdict.NotConfigured, Detail: "no api key"));
@@ -209,8 +208,7 @@ public class TextRouterCompleteTests
     public async Task A_real_failure_is_reported_over_a_later_unconfigured_candidate()
     {
         // the masking trap a blameless verdict introduces: told "not configured", a caller goes and sets up
-        // a key — while the backend they HAD configured is the one that is down. MediaRouter
-        // guards this ("aren't faults worth reporting over a real failure"); the LLM router must too.
+        // a key — while the backend they HAD configured is the one that is down.
         var down = new FakeTextProvider("down");
         down.Replies.Enqueue(new TextResponse("", ProviderVerdict.Failed, Detail: "connection refused"));
         var unset = new FakeTextProvider("unset");
@@ -229,10 +227,10 @@ public class TextRouterCompleteTests
         // either. ONLY eligibility is at stake here — with a single real failure in the set, this test cannot
         // and does not say which substantive failure wins when there are several.
         //
-        // That invariant — the LAST substantive failure wins, unlike MediaRouter's first — is held by
+        // That invariant — the LAST substantive failure wins — is held by
         // `All_failed_returns_the_last_error` (above) and its streaming twin
         // `TextRouterStreamTests.All_candidates_fail_pre_content_yields_last_error`. Those two are the ONLY
-        // guard against a well-meant harmonisation of the two routers; they are not redundant with this one,
+        // guard against a well-meant change to first-wins; they are not redundant with this one,
         // and deleting either would let last-wins silently become first-wins with every test still green.
         var unset = new FakeTextProvider("unset");
         unset.Replies.Enqueue(new TextResponse("", ProviderVerdict.NotConfigured, Detail: "no api key"));

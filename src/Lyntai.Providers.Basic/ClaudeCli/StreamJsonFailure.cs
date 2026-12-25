@@ -75,60 +75,8 @@ internal static class StreamJsonFailure
     public static AgentFailure Read(int? status, string? category, RejectedLimit? rejected, string? text, TimeProvider time)
     {
         var sentence = ProviderVerdictClassifier.ReadAgentFailure(text, time);
-        return Merge([FromRejection(rejected), FromStatus(status), FromCategory(category)], sentence, "claude.result");
+        return AgentFailureReading.Merge([FromRejection(rejected), FromStatus(status), FromCategory(category)], sentence, "claude.result");
     }
-
-    /// <summary>The most severe reading among a door's fields (limit, then access, then transient, then fatal), else
-    /// the sentence, else fatal; a sentence that agrees with the field's kind fills what the field left open and
-    /// never overrides it. Shared with the protocol door, which reads the same categories off an error's
-    /// <c>data</c>.</summary>
-    /// <param name="readings">What each of the door's fields read as; null for a field that said nothing.</param>
-    /// <param name="sentence">The door's words read as a failure, or null.</param>
-    /// <param name="unreadBy">The <see cref="AgentFailure.By"/> of a failure no field and no sentence read.</param>
-    internal static AgentFailure Merge(IEnumerable<AgentFailure?> readings, AgentFailure? sentence, string unreadBy)
-    {
-        var fields = readings
-            .OfType<AgentFailure>()
-            .OrderBy(f => Rank(f.Kind))
-            .ThenBy(f => f.Restriction is null ? 1 : 0)
-            .ToList();
-        if (fields.Count == 0)
-            return sentence is { } s ? s with { By = $"{unreadBy}:{s.By}" } : new AgentFailure(AgentFailureKind.Fatal, unreadBy);
-
-        var field = fields[0];
-        if (field.Kind == AgentFailureKind.Access)
-        {
-            // the field's reading and the words' stay apart: the first field that stated one, and what a sentence that
-            // reads as access implies
-            var stated = fields.Where(f => f.Kind == AgentFailureKind.Access).Select(f => f.AccessReadings?.ByField).FirstOrDefault(r => r is not null);
-            var implied = sentence is { Kind: AgentFailureKind.Access } ? sentence.AccessReadings?.ByWords : null;
-            field = field with { AccessReadings = new AgentAccessReadings(stated, implied) };
-        }
-
-        if (sentence is null || sentence.Kind != field.Kind || sentence.Restriction is not { } said) return field;
-
-        // the sentence agrees with the field's kind, so it may fill what the field left open — never override it
-        var held = field.Restriction;
-        return field with
-        {
-            Restriction = new AgentRestriction(
-                held is { Cause: not RestrictionCause.Unknown } ? held.Cause : said.Cause,
-                held is { Subject: not RestrictionSubject.Unknown } ? held.Subject : said.Subject,
-                held is { Recovery.Kind: not RecoveryKind.Unknown } ? held.Recovery : said.Recovery)
-            {
-                Window = held?.Window,
-                Scope = held?.Scope,
-            },
-        };
-    }
-
-    private static int Rank(AgentFailureKind kind) => kind switch
-    {
-        AgentFailureKind.Limit => 0,
-        AgentFailureKind.Access => 1,
-        AgentFailureKind.Transient => 2,
-        _ => 3,
-    };
 
     internal static AgentFailure? FromRejection(RejectedLimit? r) => r is null ? null : new AgentFailure(AgentFailureKind.Limit, "claude.rate_limit_event.rejected")
     {
@@ -150,8 +98,8 @@ internal static class StreamJsonFailure
         {
             null => null,
             429 => new AgentFailure(AgentFailureKind.Limit, by) { Restriction = Open() },
-            401 => Access(by, AccessReason.CredentialRefused),
-            403 => Access(by),
+            401 => AgentFailureReading.Access(by, AccessReason.CredentialRefused),
+            403 => AgentFailureReading.Access(by),
             529 => new AgentFailure(AgentFailureKind.Transient, by)
                 { Restriction = new(RestrictionCause.Capacity, RestrictionSubject.Endpoint, RestrictionRecovery.Unknown) },
             408 or 500 or 502 or 503 or 504 => new AgentFailure(AgentFailureKind.Transient, by),
@@ -170,27 +118,15 @@ internal static class StreamJsonFailure
             "billing_error" => new AgentFailure(AgentFailureKind.Limit, by)
                 { Restriction = new(RestrictionCause.Credit, RestrictionSubject.Account, RestrictionRecovery.OwnerActionFor(OwnerActionReason.Refill)) },
             "authentication_failed" or "oauth_org_not_allowed" or "account_on_hold" or "verification_required"
-                or "cloud_credential_error" => Access(by),
+                or "cloud_credential_error" => AgentFailureReading.Access(by),
             "overloaded" => new AgentFailure(AgentFailureKind.Transient, by)
                 { Restriction = new(RestrictionCause.Capacity, RestrictionSubject.Endpoint, RestrictionRecovery.Unknown) },
             "server_error" => new AgentFailure(AgentFailureKind.Transient, by),
-            "model_not_found" => ModelRefused(by),
+            "model_not_found" => AgentFailureReading.ModelRefused(by),
             "invalid_request" or "max_output_tokens" => new AgentFailure(AgentFailureKind.Fatal, by),
             _ => null,   // "unknown" and anything new say nothing, so the sentence may
         };
     }
-
-    /// <summary>A model the agent will not run: fatal, and held against the one model on the one account — the pool
-    /// skips that seat and nothing wider — until a person acts on it, since waiting does not help.</summary>
-    internal static AgentFailure ModelRefused(string by) => new(AgentFailureKind.Fatal, by)
-    {
-        Restriction = new AgentRestriction(RestrictionCause.Unknown, RestrictionSubject.Model, RestrictionRecovery.OwnerActionFor(OwnerActionReason.Configure)),
-    };
-
-    /// <summary>An access failure a field decided. <paramref name="stated"/> is what that field says of the action;
-    /// no Claude category states one, since a failed authentication is a sign-in or a refusal alike.</summary>
-    internal static AgentFailure Access(string by, AccessReason? stated = null) =>
-        new(AgentFailureKind.Access, by) { AccessReadings = new AgentAccessReadings(stated, null) };
 
     private static AgentRestriction Open() => new(RestrictionCause.Unknown, RestrictionSubject.Unknown, RestrictionRecovery.Unknown);
 }

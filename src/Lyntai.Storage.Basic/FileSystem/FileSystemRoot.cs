@@ -9,7 +9,7 @@ namespace Lyntai.Storage.FileSystem;
 /// The directory every store of one wiring writes under, OWNED by this process for its lifetime.
 ///
 /// <para><b>Why ownership.</b> A scan-per-read store misses the recall contract's cost by an order of
-/// magnitude (<c>storage-scan</c>), so each store holds its records in memory and writes through; that view
+/// magnitude (<c>docs/DECISIONS.md</c> D171), so each store holds its records in memory and writes through; that view
 /// is coherent only while nothing else writes the directory. An exclusive lock file enforces it — a second
 /// owner fails at construction rather than serving stale reads.</para>
 ///

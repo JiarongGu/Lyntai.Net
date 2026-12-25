@@ -4,17 +4,27 @@ using static Lyntai.Tests.Fakes.TestTimeouts;
 
 namespace Lyntai.Tests.Inference;
 
-/// <summary>Both routers key dead-host cooldown — and, for the generation side, concurrency admission — on the
-/// CONFIGURATION a provider is running under rather than on its id, so that several configurations of one
-/// backend can be live at once without one tenant's rate limit benching every other tenant.
+/// <summary>The text router keys dead-host cooldown and concurrency admission on the CONFIGURATION a provider is
+/// running under rather than on its id, so that several configurations of one backend can be live at once without
+/// one tenant's rate limit benching every other tenant.
 ///
 /// <para>The default (no delegate) path is asserted first and deliberately: an app that never opts in
 /// benches by provider id.</para></summary>
 public class RouterCooldownKeyTests
 {
-    private static MediaRequest Request() => new() { Kind = ProviderKinds.Image, Prompt = "a cat" };
+    private static TextRequest Request() => new() { Messages = [TextMessage.User("hi")] };
 
-    private static MediaRequest VideoRequest() => new() { Kind = ProviderKinds.Video, Prompt = "a cat" };
+    private static FakeTextProvider Failing(ProviderVerdict verdict, string id = "openai")
+    {
+        var provider = new FakeTextProvider(id);
+        provider.Replies.Enqueue(new TextResponse("nope", verdict));
+        return provider;
+    }
+
+    private static TextRouter Router(
+        IModelProvider provider, DeadHostTracker tracker, Func<IModelProvider, ProviderKey?>? configuration = null,
+        IProviderAdmission? admission = null) =>
+        new([provider], tracker, new LyntaiOptions(), configuration: configuration, admission: admission);
 
     private static List<ProviderCandidate> Candidates(params string[] ids) =>
         [.. ids.Select(id => new ProviderCandidate(id))];
@@ -24,14 +34,13 @@ public class RouterCooldownKeyTests
     public async Task Without_a_delegate_the_cooldown_key_is_still_the_provider_id()
     {
         var tracker = new DeadHostTracker(threshold: 1);
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.Failed);
-        var spare = new FakeGenerationProvider { Id = "comfyui" };
-        var router = new MediaRouter([failing, spare], null, tracker);
+        var spare = new FakeTextProvider("ollama");
+        var router = new TextRouter([Failing(ProviderVerdict.Failed), spare], tracker, new LyntaiOptions());
 
-        await router.GenerateAsync(Candidates("a1111", "comfyui"), Request());
+        await router.CompleteAsync(Candidates("openai", "ollama"), Request());
 
-        Assert.True(tracker.IsDead("generation::a1111"));
+        Assert.True(tracker.IsDead("openai"));
+        Assert.Single(spare.Calls);
     }
 
     // Two instances of the SAME backend id on different configurations must bench independently —
@@ -40,18 +49,15 @@ public class RouterCooldownKeyTests
     public async Task A_configuration_delegate_separates_two_configurations_of_one_backend_id()
     {
         var tracker = new DeadHostTracker(threshold: 1);
-        var cfgA = ProviderKey.For("openai-images").With("tenant", "a").Build();
-        var cfgB = ProviderKey.For("openai-images").With("tenant", "b").Build();
+        var cfgA = ProviderKey.For("openai").With("tenant", "a").Build();
+        var cfgB = ProviderKey.For("openai").With("tenant", "b").Build();
 
-        var tenantA = new FakeGenerationProvider { Id = "openai-images" };
-        tenantA.Verdicts.Enqueue(ProviderVerdict.RateLimited);
+        await Router(Failing(ProviderVerdict.RateLimited), tracker, _ => cfgA)
+            .CompleteAsync(Candidates("openai"), Request());
 
-        var router = new MediaRouter([tenantA], null, tracker, _ => cfgA);
-        await router.GenerateAsync(Candidates("openai-images"), Request());
-
-        Assert.True(tracker.IsDead($"generation::{cfgA}"));
-        Assert.False(tracker.IsDead($"generation::{cfgB}"));
-        Assert.False(tracker.IsDead("generation::openai-images"));
+        Assert.True(tracker.IsDead(cfgA.ToString()));
+        Assert.False(tracker.IsDead(cfgB.ToString()));
+        Assert.False(tracker.IsDead("openai"));
     }
 
     // A null return is what a container-composed provider yields, and must mean the default.
@@ -59,13 +65,11 @@ public class RouterCooldownKeyTests
     public async Task A_delegate_returning_null_falls_back_to_the_provider_id()
     {
         var tracker = new DeadHostTracker(threshold: 1);
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.RateLimited);
 
-        var router = new MediaRouter([failing], null, tracker, _ => null);
-        await router.GenerateAsync(Candidates("a1111"), Request());
+        await Router(Failing(ProviderVerdict.RateLimited), tracker, _ => null)
+            .CompleteAsync(Candidates("openai"), Request());
 
-        Assert.True(tracker.IsDead("generation::a1111"));
+        Assert.True(tracker.IsDead("openai"));
     }
 
     // The limit must bound calls even though instances may be per-call.
@@ -73,16 +77,16 @@ public class RouterCooldownKeyTests
     public async Task Admission_bounds_concurrent_attempts_for_one_configuration()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["a1111"] = 1;
+        options.BySlot["openai"] = 1;
         var admission = new ProviderAdmission(options);
-        var key = ProviderKey.For("a1111").With("v", "a").Build();
+        var key = ProviderKey.For("openai").With("v", "a").Build();
 
-        var backend = new GatedGenerationProvider { Id = "a1111" };
-        var router = new MediaRouter([backend], null, new DeadHostTracker(), _ => key, admission);
+        var backend = new GatedTextProvider("openai");
+        var router = Router(backend, new DeadHostTracker(), _ => key, admission);
 
-        var first = router.GenerateAsync(Candidates("a1111"), Request());
+        var first = router.CompleteAsync(Candidates("openai"), Request());
         await backend.Entered.Task.WaitAsync(GateWait);   // first attempt is inside the provider
-        var second = router.GenerateAsync(Candidates("a1111"), Request());
+        var second = router.CompleteAsync(Candidates("openai"), Request());
 
         Assert.False(second.IsCompleted);                 // held at the gate, not at the backend
         Assert.Equal(1, backend.Concurrent);
@@ -100,16 +104,14 @@ public class RouterCooldownKeyTests
     public async Task Every_admitted_attempt_releases_its_permit()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["a1111"] = 1;
+        options.BySlot["openai"] = 1;
         var admission = new ProviderAdmission(options);
         var recording = new RecordingAdmission(admission);
-        var key = ProviderKey.For("a1111").With("v", "a").Build();
+        var key = ProviderKey.For("openai").With("v", "a").Build();
 
-        var failing = new FakeGenerationProvider { Id = "a1111" };
-        failing.Verdicts.Enqueue(ProviderVerdict.Refused);       // Surface: returns from mid-attempt
-        var router = new MediaRouter([failing], null, new DeadHostTracker(), _ => key, recording);
-
-        await router.GenerateAsync(Candidates("a1111"), Request());
+        // Refused surfaces: it returns from mid-attempt
+        await Router(Failing(ProviderVerdict.Refused), new DeadHostTracker(), _ => key, recording)
+            .CompleteAsync(Candidates("openai"), Request());
 
         Assert.Equal(key, Assert.Single(recording.Entered));   // it was admitted at all…
         Assert.Equal(1, recording.Released);                    // …and handed the permit back
@@ -127,19 +129,17 @@ public class RouterCooldownKeyTests
     public async Task A_throwing_backend_still_releases_its_permit()
     {
         var options = new ProviderAdmissionOptions();
-        options.BySlot["a1111"] = 1;
+        options.BySlot["openai"] = 1;
         var admission = new ProviderAdmission(options);
         var recording = new RecordingAdmission(admission);
-        var key = ProviderKey.For("a1111").With("v", "a").Build();
+        var key = ProviderKey.For("openai").With("v", "a").Build();
+        var throwing = new FakeTextProvider("openai") { CompleteThrow = new InvalidOperationException("backend blew up") };
 
-        var router = new MediaRouter(
-            [new FakeGenerationProvider { Id = "a1111", Throws = new InvalidOperationException("backend blew up") }],
-            null, new DeadHostTracker(), _ => key, recording);
+        var reply = await Router(throwing, new DeadHostTracker(), _ => key, recording)
+            .CompleteAsync(Candidates("openai"), Request());
 
-        var result = await router.GenerateAsync(Candidates("a1111"), Request());
-
-        Assert.False(result.IsOk);                       // classified, not propagated
-        Assert.Contains("backend blew up", result.Detail);
+        Assert.Equal(ProviderVerdict.Failed, reply.Verdict);    // classified, not propagated
+        Assert.Contains("backend blew up", reply.Detail);
         Assert.Equal(key, Assert.Single(recording.Entered));   // it was admitted at all…
         Assert.Equal(1, recording.Released);                    // …and handed the permit back
         Assert.Equal(0, admission.GateCount);
@@ -147,80 +147,6 @@ public class RouterCooldownKeyTests
         var next = admission.EnterAsync(key, CancellationToken.None);
         Assert.True(next.IsCompleted);
         (await next).Dispose();
-    }
-
-    // SUBMISSION takes a permit too, and its `using` has to cover the loop's CONTINUE as well as its
-    // returns: a submission the queue rejects falls through to the next candidate, so a release written on
-    // the return path alone would pin the gate one rejected submit at a time.
-    [Fact]
-    public async Task A_failed_submission_releases_its_permit()
-    {
-        var options = new ProviderAdmissionOptions();
-        options.BySlot["fake-video"] = 1;
-        var admission = new ProviderAdmission(options);
-        var recording = new RecordingAdmission(admission);
-        var key = ProviderKey.For("fake-video").With("v", "a").Build();
-
-        var backend = new FakeGenerationJobProvider { SubmitStatus = QueuedOperationStatus.Failed };
-        var router = new MediaRouter([backend], null, new DeadHostTracker(), _ => key, recording);
-
-        var submission = await router.SubmitAsync(Candidates("fake-video"), VideoRequest()).WaitAsync(GateWait);
-
-        Assert.Equal("", submission.ProviderId);          // nobody took the job
-        Assert.Equal(key, Assert.Single(recording.Entered));   // it was admitted at all…
-        Assert.Equal(1, recording.Released);                    // …and handed the permit back
-        Assert.Equal(0, admission.GateCount);
-        // and the gate still admits, which a leaked permit on a limit of 1 would prevent
-        var next = admission.EnterAsync(key, CancellationToken.None);
-        Assert.True(next.IsCompleted);
-        (await next).Dispose();
-    }
-
-    // The INCONCLUSIVE submission is the other exit from that `using`: it returns from the MIDDLE of the
-    // attempt rather than falling through, which is precisely where a hand-rolled release goes missing.
-    [Fact]
-    public async Task An_inconclusive_submission_releases_its_permit()
-    {
-        var options = new ProviderAdmissionOptions();
-        options.BySlot["fake-video"] = 1;
-        var admission = new ProviderAdmission(options);
-        var recording = new RecordingAdmission(admission);
-        var key = ProviderKey.For("fake-video").With("v", "a").Build();
-
-        var backend = new FakeGenerationJobProvider
-        {
-            SubmitStatus = QueuedOperationStatus.Failed,
-            SubmitInconclusive = true,
-        };
-        var router = new MediaRouter([backend], null, new DeadHostTracker(), _ => key, recording);
-
-        var submission = await router.SubmitAsync(Candidates("fake-video"), VideoRequest()).WaitAsync(GateWait);
-
-        Assert.Equal("fake-video", submission.ProviderId);  // surfaced with its owner, not shopped onward
-        Assert.True(submission.Operation.Inconclusive);
-        Assert.Equal(key, Assert.Single(recording.Entered));   // it was admitted at all…
-        Assert.Equal(1, recording.Released);                    // …and handed the permit back
-        Assert.Equal(0, admission.GateCount);
-        var next = admission.EnterAsync(key, CancellationToken.None);
-        Assert.True(next.IsCompleted);
-        (await next).Dispose();
-    }
-
-    [Fact]
-    public async Task The_llm_router_honours_the_delegate_too()
-    {
-        var tracker = new DeadHostTracker(threshold: 1);
-        var provider = new FakeTextProvider("openai");
-        provider.Replies.Enqueue(new TextResponse("nope", ProviderVerdict.RateLimited));
-        var cfg = ProviderKey.For("openai").With("tenant", "a").Build();
-
-        var router = new TextRouter([provider], tracker, new LyntaiOptions(), configuration: _ => cfg);
-
-        await router.CompleteAsync([new ProviderCandidate("openai")],
-            new TextRequest { Messages = [TextMessage.User("hi")] });
-
-        Assert.True(tracker.IsDead(cfg.ToString()));
-        Assert.False(tracker.IsDead("openai"));
     }
 
     // Identity by configuration and granularity by model are ORTHOGONAL, so they compose rather than one

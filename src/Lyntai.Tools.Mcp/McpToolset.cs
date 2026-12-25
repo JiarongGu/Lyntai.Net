@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lyntai.Agents;
@@ -10,7 +11,7 @@ namespace Lyntai.Tools.Mcp;
 /// <summary>
 /// Adapts the tools exposed by a connected MCP server into Lyntai <see cref="ITool"/>s. The app owns
 /// the <see cref="McpClient"/> (transport, connection, lifecycle — BYO); this just lists the server's
-/// tools and wraps each so the <see cref="Lyntai.Agents.IToolLoop"/> can call it.
+/// tools, or takes a listing the app already made, and wraps each so the <see cref="Lyntai.Agents.IToolLoop"/> can call it.
 /// </summary>
 public static class McpToolset
 {
@@ -28,17 +29,28 @@ public static class McpToolset
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(options);
-        var maxImageBytes = options.MaxImageBytes; // read once: a later change to the options is never seen
+        var (maxImageBytes, onResult) = (options.MaxImageBytes, options.OnResult); // read once: a later change to the options is never seen
         var mcpTools = await client.ListToolsAsync(cancellationToken: ct).ConfigureAwait(false);
-        return [.. mcpTools.Select(t => FromMcpTool(t, maxImageBytes))];
+        return Adapt(mcpTools, maxImageBytes, onResult);
     }
 
-    internal static ITool FromMcpTool(McpClientTool tool, long maxImageBytes) =>
-        new McpTool(tool.Name, tool.Description, tool.JsonSchema.GetRawText(),
-            (argsJson, ct) => CallAsync(tool, argsJson, maxImageBytes, ct));
+    /// <summary>Wrap tools the app already listed with <c>client.ListToolsAsync()</c>, all of them or the ones it picked or
+    /// renamed, without asking the server again. The app keeps the SDK's own objects for what a person is shown:
+    /// <see cref="McpClientTool.Title"/> and the flags on <c>ProtocolTool.Annotations</c>.</summary>
+    /// <param name="tools">The listed tools; each is offered to the model under its <see cref="McpClientTool.Name"/>.</param>
+    /// <param name="options">As for <see cref="FromClientAsync(McpClient, McpToolsetOptions, CancellationToken)"/>; null is the defaults.</param>
+    public static IReadOnlyList<ITool> FromTools(IEnumerable<McpClientTool> tools, McpToolsetOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+        return Adapt(tools, options?.MaxImageBytes ?? 0, options?.OnResult);
+    }
+
+    private static IReadOnlyList<ITool> Adapt(IEnumerable<McpClientTool> tools, long maxImageBytes, Action<McpToolResult>? onResult) =>
+        [.. tools.Select(tool => new McpTool(tool.Name, tool.Description, tool.JsonSchema.GetRawText(),
+            (argsJson, ct) => CallAsync(tool, argsJson, maxImageBytes, onResult, ct)))];
 
     private static async Task<ToolObservation> CallAsync(
-        McpClientTool tool, string argsJson, long maxImageBytes, CancellationToken ct)
+        McpClientTool tool, string argsJson, long maxImageBytes, Action<McpToolResult>? onResult, CancellationToken ct)
     {
         // an argument string that is not a JSON object is the model's mistake, said back to it: calling the tool
         // with its defaults instead would run something the model never asked for
@@ -46,7 +58,11 @@ public static class McpToolset
             return new ToolObservation(
                 ToolObservations.Error("the arguments are not a JSON object; send one, or {} for a tool that takes none"));
         var result = await tool.CallAsync(args, cancellationToken: ct).ConfigureAwait(false);
-        return ToObservation(result, maxImageBytes);
+        var observation = ToObservation(result, maxImageBytes);
+        // the tool has run: a throw here would reach the model as a failed call, and it would run the tool again
+        try { onResult?.Invoke(new McpToolResult(tool, argsJson, result)); }
+        catch (Exception ex) { Activity.Current?.AddException(ex); }
+        return observation;
     }
 
     internal static ToolObservation ToObservation(CallToolResult result, McpToolsetOptions options) =>

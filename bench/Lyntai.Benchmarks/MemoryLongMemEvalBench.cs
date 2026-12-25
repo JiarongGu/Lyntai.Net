@@ -2688,8 +2688,8 @@ internal static partial class MemoryLongMemEvalBench
     /// <summary>The truncation footer, empty when nothing was cut. A run that truncated and did not say so
     /// would be claiming to have embedded text it did not.</summary>
     private static string TruncationNote() =>
-        SweepDoubles.OpenAiCompatibleVectorProvider.Truncated is var cut and > 0
-            ? $", {cut} input(s) truncated to {SweepDoubles.OpenAiCompatibleVectorProvider.MaxInputChars} chars"
+        SweepDoubles.TruncatedInputs is var cut and > 0
+            ? $", {cut} input(s) truncated"
             : "";
 
     private static string? ArgValue(string[] args, string name)

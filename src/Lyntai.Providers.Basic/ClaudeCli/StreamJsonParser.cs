@@ -77,10 +77,7 @@ internal static class StreamJsonParser
             ? r.GetString() ?? ""
             : "";
 
-        // shared wire read; TextUsage projects cost + cache-read (it has no cache-create field)
-        var usage = StreamJsonFields.ReadUsage(root) is { } w
-            ? new TextUsage(w.Input, w.Output, w.CacheRead, w.CostUsd)
-            : null;
+        var usage = StreamJsonFields.ReadUsage(root)?.ToTextUsage();
 
         // The backend's own failure flag OUTRANKS the presence of text: a run that produced partial output
         // and then failed is a failed run, and returning its text as the answer is the defect this reads for.

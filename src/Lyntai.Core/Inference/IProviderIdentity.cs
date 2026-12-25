@@ -17,7 +17,7 @@ namespace Lyntai.Inference;
 /// The redundant-looking declarations are the compatibility.</para></summary>
 public interface IProviderIdentity
 {
-    /// <summary>The candidate id routing selects on (<c>"claude-cli"</c>, <c>"a1111"</c>,
-    /// <c>"local-diffusion"</c>). Stable across the process lifetime.</summary>
+    /// <summary>The candidate id routing selects on (<c>"claude-cli"</c>, <c>"openai"</c>,
+    /// <c>"onnx"</c>). Stable across the process lifetime.</summary>
     string Id { get; }
 }

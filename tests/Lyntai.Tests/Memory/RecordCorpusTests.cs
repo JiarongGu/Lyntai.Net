@@ -133,6 +133,42 @@ public sealed class RecordCorpusTests
     }
 
     [Fact]
+    public void One_file_of_every_decision_reads_as_the_same_records_as_a_file_each()
+    {
+        var all = RecordParser.Decisions("# Decisions\n\n## Index\n\nD7, D9\n\n" + DecisionOne + "\n\n" + DecisionTwo);
+
+        Assert.Equal(["D7", "D9"], all.Select(d => d.Key));
+        Assert.Equal(RecordParser.Decision(DecisionOne)!.Sections, all[0].Sections);
+        Assert.Equal(["D7"], all[1].Amends);
+    }
+
+    [Fact]
+    public void A_fix_log_written_as_bold_paragraphs_reads_as_its_fields()
+    {
+        var fixes = RecordParser.Fixes(RecordParser.LeadsAsFields("""
+            ## 2026-06-10 — The nightly job hung
+
+            **Symptom.** The nightly rotation never finished.
+
+            **Root cause.** The rotate step waited on a handle.
+
+            **Fix.** The reader releases the handle.
+            """));
+
+        Assert.Equal(["symptom", "root", "fix"], Assert.Single(fixes).Sections.Select(s => s.Label));
+    }
+
+    [Fact]
+    public void A_record_names_every_decision_its_text_cites_and_never_itself()
+    {
+        var fix = new CorpusRecord("F0001", RecordKind.Fix, "t", null, [], [], [new RecordSection("fix", "fix", "", "As **D7** says, not D7x; see D9.")]);
+
+        Assert.Equal(["D7", "D9"], RecordParser.Names(fix));
+        Assert.Equal(["D7"], RecordParser.Names(RecordParser.Decision(DecisionTwo)!));
+        Assert.Equal(["D7"], RecordParser.Names(RecordParser.Archive(Archive)[0]));
+    }
+
+    [Fact]
     public void The_index_holds_out_what_a_question_quotes()
     {
         var fixes = RecordParser.Fixes(FixLog);

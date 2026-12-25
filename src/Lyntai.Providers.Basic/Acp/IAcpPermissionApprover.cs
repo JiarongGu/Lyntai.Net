@@ -14,7 +14,11 @@ namespace Lyntai.Providers.Acp;
 /// such window: the request waits as long as the approver holds it. An approver that throws, answers null or names an option the agent did
 /// not offer refuses, so the gate fails closed. The token it is handed is cancelled when any of these happens, and
 /// an answer that arrives after is dropped.</para>
-/// <para>Requests of one turn may be held at once, so an implementation is thread-safe.</para></summary>
+/// <para><b>A request is only put here while it is somebody's to give.</b> One that names another session, one made while
+/// the session is still being opened, one that comes after a stop and one for a call of a turn already stopped are answered
+/// <c>cancelled</c> by the door, whatever the tool policy.</para>
+/// <para>Requests of one turn may be held at once, so an implementation is thread-safe. The call comes beside the turn's stream,
+/// not in it: <see cref="Lyntai.Agents.PermissionRequested"/> is the request's place among the events.</para></summary>
 public interface IAcpPermissionApprover
 {
     /// <summary>Decide one request.</summary>
@@ -40,11 +44,17 @@ public enum AcpPermissionWait
 }
 
 /// <summary>One permission request put to the <see cref="IAcpPermissionApprover"/>.</summary>
-/// <param name="SessionId">The agent's session the request belongs to.</param>
+/// <param name="SessionId">The agent's session the request belongs to: the turn's own, or the child session that asks, where the
+/// door reads child sessions (<see cref="AcpChildSessions"/>).</param>
 /// <param name="ToolCallJson">The request's <c>toolCall</c> object as the agent wrote it: its title, kind, locations
 /// and raw input, whatever the agent said of the tool. <c>{}</c> when it said none.</param>
 /// <param name="Options">The choices the agent offered, in its order.</param>
-public sealed record AcpPermissionRequest(string SessionId, string ToolCallJson, IReadOnlyList<AcpPermissionOption> Options);
+public sealed record AcpPermissionRequest(string SessionId, string ToolCallJson, IReadOnlyList<AcpPermissionOption> Options)
+{
+    /// <summary>The request's own id as the wire spells it, a string with its quotes: what
+    /// <see cref="Lyntai.Agents.PermissionRequested.RequestId"/> repeats. Compare it, never read it.</summary>
+    public string RequestId { get; init; } = "";
+}
 
 /// <summary>One choice an agent offers with a permission request.</summary>
 /// <param name="OptionId">The id the answer names, <see cref="AcpPermissionAnswer.Choose"/>.</param>
@@ -54,13 +64,15 @@ public sealed record AcpPermissionRequest(string SessionId, string ToolCallJson,
 public sealed record AcpPermissionOption(string OptionId, string Name, string Kind);
 
 /// <summary>An <see cref="IAcpPermissionApprover"/>'s answer: <see cref="Approve"/> or <see cref="Deny"/>, which the
-/// door maps onto the options the agent offered, or <see cref="Choose"/> for one of them by id.</summary>
+/// door maps onto the options the agent offered, <see cref="Choose"/> for one of them by id, or <see cref="Cancel"/> for none.
+/// <b>An answer covers the one call</b>: only <see cref="Choose"/>, naming it, reaches an option that lasts.</summary>
 public sealed record AcpPermissionAnswer
 {
-    private AcpPermissionAnswer(bool approves, string? optionId)
+    private AcpPermissionAnswer(bool approves, string? optionId, bool cancels = false)
     {
         Approves = approves;
         OptionId = optionId;
+        Cancels = cancels;
     }
 
     /// <summary>Whether this answer allows. False for <see cref="Deny"/>; for <see cref="Choose"/> it is not what
@@ -70,14 +82,21 @@ public sealed record AcpPermissionAnswer
     /// <summary>The option <see cref="Choose"/> names, or null.</summary>
     public string? OptionId { get; }
 
+    /// <summary>Whether this is <see cref="Cancel"/>.</summary>
+    public bool Cancels { get; }
+
     /// <summary>Allow this one call: the option of kind <c>allow_once</c>. Never an <c>allow_always</c>, which
     /// grants the agent more than was asked, so an agent that offers no <c>allow_once</c> is answered
     /// <c>cancelled</c>; naming an <c>allow_always</c> is <see cref="Choose"/>'s.</summary>
     public static AcpPermissionAnswer Approve { get; } = new(true, null);
 
-    /// <summary>Refuse this one call: the option of kind <c>reject_once</c>, else <c>reject_always</c>, else
-    /// <c>cancelled</c> for an agent that offers neither.</summary>
+    /// <summary>Refuse this one call: the option of kind <c>reject_once</c>. Never a <c>reject_always</c>, which would have the
+    /// agent refuse the next ones by itself, so an agent that offers no <c>reject_once</c> is answered <c>cancelled</c>.</summary>
     public static AcpPermissionAnswer Deny { get; } = new(false, null);
+
+    /// <summary>Answer with the protocol's <c>cancelled</c> outcome, choosing none of the options: the question is withdrawn, as
+    /// when the turn it came from is no longer wanted. The turn itself is ended by its own stop.</summary>
+    public static AcpPermissionAnswer Cancel { get; } = new(false, null, cancels: true);
 
     /// <summary>Answer with one of the agent's own options, such as an <c>allow_always</c> a person chose. An id the
     /// agent did not offer refuses.</summary>

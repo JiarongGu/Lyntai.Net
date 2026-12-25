@@ -52,7 +52,9 @@ public sealed class LyntaiOptions
     public RoutingPolicy Routing { get; } = new();
 
     /// <summary>Router fallback order used when a caller doesn't pass explicit candidates
-    /// (scorers, composition helpers, the Playground).</summary>
+    /// (scorers, composition helpers, the Playground). Empty, the default client uses the only registered backend
+    /// that serves text; with several it has no order to try them in, and every call is
+    /// <see cref="ProviderVerdict.Failed"/>.</summary>
     public List<ProviderCandidate> DefaultCandidates { get; } = [];
 
     /// <summary>Default model per consumer tag ("default" applies when the tag has no entry). Read for the

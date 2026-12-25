@@ -2,8 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Lyntai.Inference;
 
-/// <summary>Builds an <see cref="ITextRouter"/> over a provider set the CALLER chooses — the chat counterpart
-/// of <see cref="Lyntai.Inference.IMediaRouterFactory"/>.
+/// <summary>Builds an <see cref="ITextRouter"/> over a provider set the CALLER chooses.
 ///
 /// <para>Needed because a router snapshots its provider set at construction, and once several
 /// configurations are live only the caller knows which ones are its own. Building a router per call is
@@ -12,7 +11,7 @@ namespace Lyntai.Inference;
 /// its router can never bench a failing backend, because the knowledge that it is failing is thrown away
 /// between calls.</para>
 ///
-/// <para>Unlike the generation side there is no governance to compose here: chat spend caps, response
+/// <para>There is no governance to compose here: chat spend caps, response
 /// caching and throttling live on the <see cref="ITextClient"/> front door, ABOVE the router, so a router
 /// built by this factory is the bare routing engine.</para>
 ///

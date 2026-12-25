@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lyntai.Agents;
 using Lyntai.Inference;
@@ -308,7 +309,7 @@ public class AcpAgentSessionTests
         Assert.Equal("acp-stub-session-1", set["sessionId"]!.GetValue<string>());
         Assert.Equal("model", set["configId"]!.GetValue<string>());
         Assert.Equal("opus", set["value"]!.GetValue<string>());
-        Assert.IsType<SessionStarted>(events.First(e => e is not AgentOffers));
+        Assert.IsType<SessionStarted>(events.First(e => e is not (AgentOffers or AgentSettingsChanged)));
         Assert.Equal("model: opus", Ended(events).FinalText);
         Assert.Equal(ProviderVerdict.Ok, Ended(events).Verdict);
     }
@@ -527,7 +528,7 @@ public class AcpAgentSessionTests
         Assert.Equal((UsageReading.Tokens, UsageScope.Turn, clock.GetUtcNow()), (reading.Unit, reading.Scope, reading.MeasuredAt));
     }
 
-    [Fact] // SOURCE-DERIVED: a usage_update carries context figures, not counts
+    [Fact] // SOURCE-DERIVED: an echo, the commands and an image chunk are no event; the mode's change and a line that is no message are
     public async Task Update_kinds_the_stream_has_no_case_for_yield_no_event()
     {
         var runner = Agent(new()
@@ -548,7 +549,7 @@ public class AcpAgentSessionTests
 
         var events = await Run(Scripted(runner), Ask());
 
-        Assert.Equal(["SessionStarted", "TextDelta", "SessionEnded"], events.Select(e => e.GetType().Name));
+        Assert.Equal(["SessionStarted", "AgentSettingsChanged", "UnreadLine", "TextDelta", "SessionEnded"], events.Select(e => e.GetType().Name));
     }
 
     [Fact] // SOURCE-DERIVED: a usage_update carries context figures, not counts; each is null when not sent, never inferred
@@ -632,6 +633,174 @@ public class AcpAgentSessionTests
         Assert.Equal(["SessionStarted", "ToolCall", "ToolResult", "ToolCall", "ToolResult", "ToolResult", "SessionEnded"],
             events.Select(e => e.GetType().Name));
         Assert.Equal("tool", events.OfType<ToolCall>().Last().Name);   // no kind and no title said which
+    }
+
+    // ── a call whose arguments the agent is still writing ────────────────────
+    // The order of the frames is read from a host's records of claude-agent-acp 0.109.1 (AcpRecordReplayTests reads such records
+    // whole): the call opens pending with rawInput {}, quiet updates grow it, a usage_update or the next call follows, and the
+    // finishing update states no rawInput. Every value here is made up.
+
+    private const string Opened = """{"toolCallId":"c1","title":"Terminal","kind":"execute","status":"pending","rawInput":{},"content":[]}""";
+
+    private static string Args(string id, string title, string rawInput) =>
+        Update("tool_call_update", $$"""{"toolCallId":"{{id}}","title":"{{title}}","rawInput":{{rawInput}}}""");
+
+    private static string Finished(string id, string status = "completed") =>
+        Update("tool_call_update", $$"""{"toolCallId":"{{id}}","status":"{{status}}","rawOutput":"out"}""");
+
+    private static async Task<List<AgentStreamEvent>> Prompted(params string[] lines) => await Run(Scripted(OpenedAgent(_ => lines)), Ask());
+
+    private static string? InputOf(ToolCall call) => JsonNode.Parse(call.ArgumentsJson)!["rawInput"]?.ToJsonString();
+
+    [Fact]
+    public async Task A_call_the_agent_opens_before_its_arguments_is_shown_once_with_all_of_them()
+    {
+        var events = await Prompted(
+            Update("tool_call", Opened),
+            Args("c1", "npm", """{"command":"npm"}"""),
+            Args("c1", "npm test", """{"command":"npm test","description":"测试"}"""),
+            Update("usage_update", """{"used":10,"size":100}"""),
+            Update("agent_message_chunk", """{"content":{"type":"text","text":"while it runs"}}"""),
+            Finished("c1"),
+            PromptEnded("end_turn"));
+
+        Assert.Equal(["SessionStarted", "ToolCall", "ContextReading", "TextDelta", "ToolResult", "SessionEnded"], events.Select(e => e.GetType().Name));
+        var call = Assert.Single(events.OfType<ToolCall>());
+        Assert.Equal(("execute", "c1"), (call.Name, call.CallId));
+        var payload = JsonNode.Parse(call.ArgumentsJson)!;
+        Assert.Equal("npm test", payload["title"]!.GetValue<string>());
+        Assert.Equal("npm test", payload["rawInput"]!["command"]!.GetValue<string>());
+        Assert.Equal("测试", payload["rawInput"]!["description"]!.GetValue<string>());
+        Assert.Contains("测试", call.ArgumentsJson);   // the agent's own spelling, not an escaped one
+        Assert.Equal("tool_call", payload["sessionUpdate"]!.GetValue<string>());
+        Assert.Equal("out", JsonNode.Parse(events.OfType<ToolResult>().Single().Content)!["rawOutput"]!.GetValue<string>());
+    }
+
+    [Fact] // the reader takes 512 levels and a JSON writer refuses its own past 64, so a held call is written unchecked
+    public async Task A_held_call_keeps_arguments_nested_past_a_writers_limit_and_a_name_that_needs_escaping()
+    {
+        var deep = "{\"tree\":" + new string('[', 100) + "1" + new string(']', 100) + "}";
+        const string oddName = "a\"b\\c";
+
+        var events = await Prompted(
+            Update("tool_call", Opened.Replace("\"content\":[]", "\"a\\\"b\\\\c\":1")),
+            Args("c1", "deep", deep), Finished("c1"), PromptEnded("end_turn"));
+
+        using var payload = JsonDocument.Parse(events.OfType<ToolCall>().Single().ArgumentsJson, new JsonDocumentOptions { MaxDepth = 512 });
+        Assert.Equal(deep, payload.RootElement.GetProperty("rawInput").GetRawText());
+        Assert.Equal(1, payload.RootElement.GetProperty(oddName).GetInt32());
+    }
+
+    [Fact] // calls written together: each is whole when the next opens
+    public async Task Parallel_calls_are_each_shown_whole_as_the_next_one_opens()
+    {
+        var events = await Prompted(
+            Update("tool_call", Opened),
+            Args("c1", "one", """{"command":"one"}"""),
+            Update("tool_call", Opened.Replace("c1", "c2")),
+            Args("c2", "two", """{"command":"two"}"""),
+            Finished("c2"), Finished("c1"),
+            PromptEnded("end_turn"));
+
+        Assert.Equal([("c1", """{"command":"one"}"""), ("c2", """{"command":"two"}""")], events.OfType<ToolCall>().Select(c => (c.CallId, InputOf(c))).ToArray());
+        Assert.Equal(["ToolCall", "ToolCall", "ToolResult", "ToolResult"], events.Where(e => e is ToolCall or ToolResult).Select(e => e.GetType().Name));
+    }
+
+    [Fact] // the record has 171 calls that a frame of another call, or of a subagent, came into the middle of
+    public async Task A_frame_of_another_call_or_of_a_subagent_does_not_cut_the_arguments_short()
+    {
+        var events = await Prompted(
+            Update("tool_call", """{"toolCallId":"c0","title":"Read","kind":"read","status":"pending","rawInput":{"path":"a"}}"""),
+            Update("tool_call", Opened),
+            Args("c1", "n", """{"command":"n"}"""),
+            Update("tool_call_update", """{"toolCallId":"c0","_meta":{"claudeCode":{"toolResponse":{}}}}"""),
+            Finished("c0"),
+            Update("session_info_update", """{"title":"x"}"""),
+            Update("tool_call", """{"toolCallId":"k1","title":"Grep","kind":"search","status":"pending","rawInput":{"q":"x"},"_meta":{"claudeCode":{"parentToolUseId":"task-1"}}}"""),
+            Args("c1", "npm test", """{"command":"npm test"}"""),
+            Finished("c1", "failed"),
+            PromptEnded("end_turn"));
+
+        Assert.Equal([("c0", """{"path":"a"}"""), ("k1", """{"q":"x"}"""), ("c1", """{"command":"npm test"}""")],
+            events.OfType<ToolCall>().Select(c => (c.CallId, InputOf(c))).ToArray());
+        Assert.True(events.OfType<ToolResult>().Last().IsError);
+    }
+
+    [Theory] // the call's own word that it is under way: a status, or what the tool answered
+    [InlineData("""{"toolCallId":"c1","status":"in_progress"}""")]
+    [InlineData("""{"toolCallId":"c1","_meta":{"claudeCode":{"toolResponse":{"stdout":""}}}}""")]
+    public async Task A_calls_own_progress_shows_it_and_a_tool_with_no_arguments_is_shown_too(string progress)
+    {
+        var events = await Prompted(
+            Update("tool_call", Opened), Update("tool_call_update", progress),
+            Update("agent_message_chunk", """{"content":{"type":"text","text":"later"}}"""),
+            Finished("c1"), PromptEnded("end_turn"));
+
+        Assert.Equal(["ToolCall", "TextDelta", "ToolResult"], events.Where(e => e is ToolCall or TextDelta or ToolResult).Select(e => e.GetType().Name));
+        Assert.Equal("{}", InputOf(events.OfType<ToolCall>().Single()));
+    }
+
+    [Theory] // however the turn ends, a call it was writing is shown before the terminal
+    [InlineData("""{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}""")]
+    [InlineData("""{"jsonrpc":"2.0","id":3,"error":{"code":-32603,"message":"Internal error"}}""")]
+    public async Task A_call_still_being_written_when_the_turn_ends_is_shown_before_the_terminal(string end)
+    {
+        var events = await Prompted(Update("tool_call", Opened), Args("c1", "npm", """{"command":"npm"}"""), end);
+
+        Assert.Equal(["SessionStarted", "ToolCall", "SessionEnded"], events.Select(e => e.GetType().Name));
+        Assert.Equal("""{"command":"npm"}""", InputOf(events.OfType<ToolCall>().Single()));
+        Assert.Equal(AgentDelivery.Uncertain, Ended(events).Failure!.Delivery);
+    }
+
+    public static TheoryData<Exception?> Exits => new()
+    {
+        null, new ProcessTimeoutException("agent", TimeSpan.FromSeconds(1)), new ProcessRunException("agent", 1, ""),
+    };
+
+    [Theory] // the tool may have begun, so a turn whose process goes then is never one to send again
+    [MemberData(nameof(Exits))]
+    public async Task A_process_that_goes_with_a_call_still_held_shows_it_and_leaves_the_delivery_uncertain(Exception? exit)
+    {
+        var runner = new FakeProcessRunner(
+            [Initialized(), OpenedId(2), Update("tool_call", Opened), Args("c1", "npm", """{"command":"npm"}""")], exit);
+
+        var events = await Run(Scripted(runner), Ask());
+
+        Assert.Equal(["SessionStarted", "ToolCall", "SessionEnded"], events.Select(e => e.GetType().Name));
+        Assert.Equal(AgentDelivery.Uncertain, Ended(events).Failure!.Delivery);
+    }
+
+    // a host's records of claude-agent-acp 0.109.1 hold two turns answered this way: code -32603, no data, and for words the whole
+    // of the model's last message (942 and 1627 characters). The words here are made up
+    private static readonly string LongAnswer = "## What the change does\\n\\n- the retry waits when you've hit your usage limit, and says authentication required on a 401\\n"
+        + string.Concat(Enumerable.Repeat("- one more line of the model's own report, which is no word of the service\\n", 6)) + "Done.";
+
+    [Theory] // what a model wrote says nothing of its account, however it is worded; the vendor's own line, streamed too, still does
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_error_whose_words_are_the_models_own_answer_is_not_read_as_a_limit(bool answer)
+    {
+        var words = answer ? LongAnswer : "You've hit your weekly limit · resets Mon 12:00am";
+
+        var ended = Ended(await Prompted(
+            Update("agent_message_chunk", """{"content":{"type":"text","text":"I looked first. "}}"""),
+            Update("agent_message_chunk", $$$"""{"content":{"type":"text","text":"{{{words}}}"}}"""),
+            $$$"""{"jsonrpc":"2.0","id":3,"error":{"code":-32603,"message":"Internal error: {{{words}}}"}}"""));
+
+        Assert.Equal(answer ? (ProviderVerdict.Failed, AgentFailureKind.Fatal) : (ProviderVerdict.RateLimited, AgentFailureKind.Limit),
+            (ended.Verdict, ended.Failure!.Kind));
+        Assert.Equal(AgentDelivery.Taken, ended.Failure.Delivery);
+    }
+
+    [Fact] // a host's record of claude-agent-acp and codex-acp: the frame names the account, so its text must not ride the terminal
+    public async Task An_agents_account_notice_is_not_put_on_the_terminal_as_an_unread_frame()
+    {
+        var events = await Prompted(
+            """{"jsonrpc":"2.0","method":"auth/status_update","params":{"authStatus":{"type":"authenticated"}}}""",
+            """{"jsonrpc":"2.0","method":"_auth/status_update","params":{"authStatus":{"type":"authenticated","account":{"email":"someone@example.com","organization":"Example","plan":"max"}}}}""",
+            PromptEnded("end_turn"));
+
+        Assert.Empty(Ended(events).Unread);
     }
 
     // ── permission requests and everything else the agent asks of the client ─
