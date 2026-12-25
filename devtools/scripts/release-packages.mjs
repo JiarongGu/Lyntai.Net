@@ -4,8 +4,7 @@
 //
 // The release workflow asks it of what it packed, before anything is sent; a person asks it of the folder the
 // packages of a rehearsal were downloaded to (`docs/GATES.md` §The release workflow). It fails on a set that is not
-// whole or not at one version, because the push sends whatever lies in the folder. It writes nothing but the summary
-// page of a GitHub run.
+// whole, symbols included, or not at one version. It writes nothing but the summary page of a GitHub run.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

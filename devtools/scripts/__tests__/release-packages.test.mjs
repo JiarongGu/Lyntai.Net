@@ -24,7 +24,7 @@ describe('release-packages — the set', () => {
     assert.deepEqual(releaseSet(projects, whole.slice(0, 2), '1.2.0').missing, ['Lyntai.Core.1.2.0.snupkg']);
   });
 
-  it('refuses a package of another version, which the push would send along', () => {
+  it('refuses a package of another version beside them', () => {
     const { missing, unexpected } = releaseSet(projects, [...whole, 'Lyntai.1.1.0.nupkg'], '1.2.0');
     assert.deepEqual([missing, unexpected], [[], ['Lyntai.1.1.0.nupkg']]);
   });

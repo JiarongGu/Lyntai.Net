@@ -36,7 +36,7 @@ on:
           - minor
           - major
       create_tag:
-        description: 'Create + push a git tag for this version'
+        description: 'Create + push a git tag for this version, and the GitHub release on it (off: neither)'
         required: false
         type: boolean
         default: true
@@ -159,7 +159,8 @@ jobs:
       - name: Pack
         run: node devtools/dev.mjs pack
 
-      # The push sends whatever lies in the folder, so the set is held to the packages this repository makes, at one version.
+      # Beyond what Pack checks: that the symbol packages are there, which the push leaves out without a word, and the list with
+      # its checksums on the run's summary page.
       - name: List the packages
         run: node devtools/dev.mjs release-packages publish/packages --version "${{ steps.version.outputs.version }}"
 
@@ -183,7 +184,8 @@ jobs:
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
 
       # The very files the push sends, a rehearsal's too, to be looked at on a person's own machine. `overwrite`, because a
-      # run that is started again would otherwise stop at the name the first attempt took.
+      # run that is started again would otherwise stop at the name the first attempt took. Three days, because the repository is
+      # public: whoever is signed in to GitHub can download them, and they carry the version a release will.
       - name: Keep the packages with the run
         uses: actions/upload-artifact@v4
         with:
@@ -191,6 +193,7 @@ jobs:
           path: publish/packages/
           if-no-files-found: error
           overwrite: true
+          retention-days: 3
 
       # Trusted Publishing: exchange the workflow's GitHub OIDC token for a short-lived nuget.org API key
       # (matched against the policy configured on nuget.org for this repo + workflow). No stored secret. A rehearsal does it
@@ -253,8 +256,9 @@ jobs:
       # The Release carries only the notes — NOT the .nupkg/.snupkg files. nuget.org is the canonical,
       # permanent home for every published version, so attaching the packages here just duplicates them
       # into GitHub Release-asset storage. The notes link to NuGet for the install.
+      # Only with `create_tag`: the action makes a tag that is not there, and the person said there is to be none.
       - name: Create GitHub Release
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && inputs.create_tag
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -281,14 +285,13 @@ jobs:
 
           - sent the packages listed above to nuget.org, as $TAG
           - committed the version, README's status line and the CHANGELOG heading to $GITHUB_REF_NAME: $CHANGED
-          - pushed the tag $TAG: $CREATE_TAG
-          - made the GitHub Release with the notes above, as a draft: $DRAFT
+          - pushed the tag $TAG and made the GitHub Release with the notes above (as a draft: $DRAFT): $CREATE_TAG
 
-          The packages, on your own machine and inside the repository. Look at them and do not install them: they carry
-          the version the release will, and NuGet keeps the first files it sees of a version.
+          The packages, on your own machine and inside the repository, for three days. Look at them and do not install them:
+          they carry the version the release will, and NuGet keeps the first files it sees of a version.
 
-              gh run download $GITHUB_RUN_ID -n packages -D devtools/_release-packages
-              node devtools/dev.mjs release-packages devtools/_release-packages
+              gh run download $GITHUB_RUN_ID -n packages -D devtools/_release-packages/$GITHUB_RUN_ID
+              node devtools/dev.mjs release-packages devtools/_release-packages/$GITHUB_RUN_ID
           EOF
           cat rehearsal.md
           cat rehearsal.md >> "$GITHUB_STEP_SUMMARY"

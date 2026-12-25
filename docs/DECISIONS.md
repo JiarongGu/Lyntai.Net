@@ -10552,12 +10552,13 @@ It says nothing of the SDK a consumer builds with.
 
 ## D438 — a run of the release workflow is a rehearsal unless the person turns `dry_run` off (2026-12-26)
 
-**Standing.** Decided by the agent that built it, under the owner's request for a rehearsal that checks, packs, logs in and publishes nothing. That it is the DEFAULT is the agent's choice, and the owner may reverse it: one line, and the test that holds it.
+**Standing.** Decided by the agent that built it, under the owner's request for a rehearsal that checks, packs, logs in and publishes nothing. The agent proposed that it is the DEFAULT, and that `create_tag` off leaves out the GitHub Release too was put as a question; the owner settled both so (2026-12-26).
 
 **Decided.**
 - **`dry_run` is on when the form opens.** A rehearsal leaves out the push, the commit, the tag and the GitHub Release.
 - **One value, `PUBLISH`, says whether a run releases**, and those four steps ask it for `true`. An input that is missing, empty or renamed rehearses.
 - **The packages and the notes are made, checked and kept before the push**, in a release as in a rehearsal.
+- **A release with `create_tag` off makes no GitHub Release either.** The action that makes one adds the tag when it is not there, against what the person chose.
 
 **Why.** A package on nuget.org is never deleted and its number never freed (**D23**). A box forgotten one way costs a second run of a few minutes; forgotten the other way it costs a version.
 
@@ -10565,5 +10566,6 @@ It says nothing of the SDK a consumer builds with.
 step*: an input that is not there reads as a release.
 
 **Limits.** The four steps are never rehearsed. A rehearsal's token could still push, and it is the workflow alone that does not. A release packs again, so its files are not the rehearsal's.
+The repository is public, so whoever is signed in to GitHub can download a rehearsal's packages, at the version a release will carry, for the three days they are kept.
 
 **Re-opens** when a release has to send the very files somebody looked at.
