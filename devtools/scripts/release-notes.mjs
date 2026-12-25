@@ -109,15 +109,17 @@ export function categorize(subjects, { breakingDeclared = null } = {}) {
 }
 
 /**
- * Whether the CHANGELOG section for `tag` holds a `### Breaking` heading. A `released` tag reads its stamped
- * `## X.Y.Z …` section; an untagged one reads `## Unreleased`, which is what the stamp will rename — so a
- * preview agrees with the release. Null when no such section exists, leaving the `!` markers in charge.
+ * Whether the CHANGELOG section for `tag` holds a `### Breaking` heading. It reads the stamped `## X.Y.Z …`
+ * section. Where there is none and the tag is not `released`, it reads `## Unreleased`, which is what the stamp
+ * will rename — so a preview agrees with the release. The release workflow has stamped and not yet tagged. Null
+ * when no such section exists, leaving the `!` markers in charge.
  */
 export function changelogDeclaresBreaking(changelog, tag, { released }) {
   const version = String(tag).replace(/^v/, '').replace(/[.]/g, '\\.');
-  const heading = new RegExp(`^## ${released ? version : 'Unreleased'}(\\s|$)`);
   const lines = String(changelog).split(/\r?\n/);
-  const start = lines.findIndex((l) => heading.test(l));
+  const sectionOf = (name) => lines.findIndex((l) => new RegExp(`^## ${name}(\\s|$)`).test(l));
+  const stamped = sectionOf(version);
+  const start = stamped < 0 && !released ? sectionOf('Unreleased') : stamped;
   if (start < 0) return null;
 
   for (const line of lines.slice(start + 1)) {

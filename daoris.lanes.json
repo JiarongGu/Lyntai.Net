@@ -110,7 +110,7 @@
     },
     {
       "what": "Build settings every project shares, and the solution a new package enters: a package added in any lane writes them.",
-      "paths": ["Lyntai.slnx", "Directory.Packages.props", "src/Directory.Build.props", "src/Directory.Packages.props"]
+      "paths": ["Lyntai.slnx", "global.json", "Directory.Packages.props", "src/Directory.Build.props", "src/Directory.Packages.props"]
     }
   ]
 }

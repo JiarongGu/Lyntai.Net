@@ -158,6 +158,9 @@ prescription. Suffix vocabulary: `dotnet-package-layout.md` §Naming.
   here.
 - **The guard-script conventions are `devtools/AGENTS.md`'s**: discovery by name, a pure-function seam per
   guard, and fixtures that never carry a literal the leak scanner flags.
+- **The .NET SDK is the one `global.json` names**, held to its major on this machine, in WSL and on the release runner
+  (**D437**). `dotnet` looks for that file from the folder it is started in, so start it inside the repository; another
+  major is an edit of the file, never what a machine happens to have.
 - **Tests:** xUnit. Pure logic is unit-tested with fakes and no I/O; storage against a per-test temp SQLite
   database, created and migrated then deleted; providers against the deterministic provider-stub
   (`LYNTAI_PROVIDER_CMD`), so no test needs a real token.

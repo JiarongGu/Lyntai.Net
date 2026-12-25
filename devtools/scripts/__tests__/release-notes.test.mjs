@@ -209,6 +209,12 @@ describe('release-notes — the CHANGELOG decides what is Breaking (D161), not a
       'the Breaking heading in 3.2.0 below must not bleed upward into Unreleased');
   });
 
+  it('reads the stamped section of a version not yet tagged, which is what the release workflow has', () => {
+    assert.equal(changelogDeclaresBreaking(changelog, 'v3.2.0', { released: false }), true);
+    const stamped = changelog.replace('## Unreleased', '## 3.3.0 — 2026-12-26');
+    assert.equal(changelogDeclaresBreaking(stamped, 'v3.3.0', { released: false }), false, 'and not null, which would leave it to the markers');
+  });
+
   it('answers null for a released version with no section, leaving the markers in charge', () => {
     assert.equal(changelogDeclaresBreaking(changelog, 'v2.0.0', { released: true }), null);
   });

@@ -1590,6 +1590,7 @@ export default {
     'check-version': 'the pre-commit version-authorship guard, by hand',
     'install-hooks': 'set `core.hooksPath` — once per clone, nothing warns you',
     pack: '→ `publish/packages/`',
+    'release-packages': 'which packages a folder holds, at which version, with checksums',
     'nuget-unlist': 'hide superseded versions on nuget.org — a DRY RUN unless `--apply`',
     changelog: 'stamp `## Unreleased` at release time — never by hand',
     'release-notes': 'render the notes for a tagged version',

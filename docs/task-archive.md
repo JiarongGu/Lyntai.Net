@@ -7514,3 +7514,12 @@ first of a hundred runs on each door. Its cause and test: `docs/FIXES.md`, 2026-
 - [ ] **A turn's end can be read before its run's.** `AcpAgentRun.Over` and the Claude run's end the open turn first and complete `IAgentRun.Ended` after it, so a host that <!-- item: state=startable -->
   looks at `run.Ended` right after the turn, as the `session` program does, can still send into a run that is over (`run-over`, `NeverSent`). Seen once in `consumer-smoke --paths` on 2026-12-25 with all its programs at once
   (`DIE_EARLY`), and in none of 120 runs of that program alone. The order to hold: once a turn that ended with its run says so, `Ended` is complete.
+
+## Part 562 — a release can be rehearsed, and the repository says which .NET SDK builds it (2026-12-26)
+
+✅ done 2026-12-26 — **Outcome:** never a `TASKS.md` item. `global.json` holds the SDK to .NET 10 everywhere (**D437**), and a run of `release.yml` is a rehearsal
+unless told otherwise (**D438**); how to read one is `docs/GATES.md` §The release workflow. New: the command `release-packages`, and the tests that hold the workflow. Reading the later steps moved
+the notes ahead of the push, and found that they were read off the `!` markers, not the CHANGELOG, for a version stamped and not yet tagged, as with `create_tag` off.
+**Not run:** the workflow itself, on GitHub, in either form.
+
+- Give the release workflow a dry run, and have the repository decide the major of the .NET SDK.

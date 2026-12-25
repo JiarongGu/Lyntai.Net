@@ -56,6 +56,7 @@ export const COMMANDS = [
   { name: 'changelog', builtin: true },
   { name: 'release-notes', script: 'release-notes' },
   { name: 'pack', builtin: true },
+  { name: 'release-packages', script: 'release-packages' },
   { name: 'nuget-unlist', script: '../nuget-unlist' },
   { name: 'e2e', script: 'e2e/run' },
   { name: 'check-docs', script: 'check-docs' },

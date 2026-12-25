@@ -8,11 +8,11 @@
 
 **Released: v3.5.3 (2026-09-30).** Ten packages in the tree. The public API is frozen under
 SemVer 2.0 since 1.0 for every package (**D70**).
-The reasoning is `docs/DECISIONS.md`, **D1–D436** — read its generated index table rather than any list of
+The reasoning is `docs/DECISIONS.md`, **D1–D438** — read its generated index table rather than any list of
 decisions kept here.
 
 **The baseline a green run should match:** `8478 passed / 8535 total, 57 skipped` (every skip is a
-live-backend gate but three, the Unix folder-mode facts and the uncollected process, which skip on Windows), e2e 3/3, guard-script tests 1083/1083, doc samples 96/96 — MEASURED with a PostgreSQL 16.16 named by `LYNTAI_TEST_POSTGRES` on
+live-backend gate but three, the Unix folder-mode facts and the uncollected process, which skip on Windows), e2e 3/3, guard-script tests 1102/1102, doc samples 96/96 — MEASURED with a PostgreSQL 16.16 named by `LYNTAI_TEST_POSTGRES` on
 the uncommitted tree of 2026-12-25. At `6366cbb6` (2026-12-20) the first was 8646 / 8738, 92 skipped, before what that tree removes (**D422** first). No gate holds the xUnit trio (`docs/GATES.md` §Which numbers a gate holds), so:
 
 - **Re-measure it by hand after `verify`, off that run's own output**, never from a diff, and re-attest the
@@ -83,6 +83,7 @@ rebuilds it and `verify` fails while the two disagree.
 | `changelog` |  | stamp `## Unreleased` at release time — never by hand |
 | `release-notes` |  | render the notes for a tagged version |
 | `pack` |  | → `publish/packages/` |
+| `release-packages` |  | which packages a folder holds, at which version, with checksums |
 | `nuget-unlist` |  | hide superseded versions on nuget.org — a DRY RUN unless `--apply` |
 | `e2e` | ✓ | the Playground against the deterministic provider-stub |
 | `check-docs` | ✓ | vocabulary a decision retired (`retiredTerms`) |

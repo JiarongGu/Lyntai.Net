@@ -1,9 +1,14 @@
 name: Release
+run-name: ${{ format('{0}', inputs.dry_run) == 'false' && 'Release' || 'Release REHEARSAL' }}
 
 # Manual-trigger only. Cutting a release is a deliberate
 # act you start from the Actions tab (Run workflow) — there is intentionally NO tag-push / release-published
 # trigger. The full verify gate (build · test · e2e · leak scan) runs against the exact commit before the
 # irreversible NuGet push, and the version bump is committed only AFTER the publish succeeds.
+#
+# A RUN IS A REHEARSAL unless `dry_run` is turned off (docs/DECISIONS.md D438). It does everything up to the push, the
+# login to nuget.org included, keeps the packages with the run, and publishes, commits and tags nothing. `draft` is not
+# that: it is about the GitHub Release alone, which is made after the push. How to read one: docs/GATES.md §The release workflow.
 #
 # Publishing uses NuGet Trusted Publishing (OIDC) — no stored API key. Setup (once): on nuget.org,
 # Account -> Trusted Publishing -> add a policy for the nuget.org user (Jiarong.Gu), repository
@@ -11,6 +16,11 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: 'REHEARSAL: check, pack and log in, but publish, commit and tag nothing. Untick it to RELEASE'
+        required: false
+        type: boolean
+        default: true
       version:
         description: 'Version (e.g. 0.28.0) — leave empty to bump from the current version'
         required: false
@@ -49,16 +59,25 @@ jobs:
   publish:
     name: Verify + pack + push to NuGet
     runs-on: ubuntu-latest   # pure managed library; the DPAPI tests self-skip on Linux, Postgres/Docker runs
+    env:
+      # The one place that says whether this run releases. Whatever changes something outside the run asks it for 'true', so
+      # an input that is missing or renamed rehearses.
+      PUBLISH: ${{ format('{0}', inputs.dry_run) == 'false' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0   # full history for release notes + tag diffs
 
-      - name: Setup .NET 10
+      # Which SDK runs is global.json's to say (D437). `dotnet-version` only has one installed: `dotnet` then runs the newest
+      # of the machine, and the runner's image brings its own.
+      - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
+
+      - name: Say which .NET SDK this run builds with
+        run: dotnet --version
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -140,8 +159,42 @@ jobs:
       - name: Pack
         run: node devtools/dev.mjs pack
 
+      # The push sends whatever lies in the folder, so the set is held to the packages this repository makes, at one version.
+      - name: List the packages
+        run: node devtools/dev.mjs release-packages publish/packages --version "${{ steps.version.outputs.version }}"
+
+      # The notes are the one piece of release output a consumer actually READS, and until 2026-08-16 they
+      # were the only piece nothing could test — ~40 lines of inline pwsh. The categorizer keyed on
+      # `^feat(scope)?:` / `^fix(scope)?:`, neither of which matches conventional commits' BREAKING marker,
+      # so every `feat(memory)!:` / `fix(core)!:` / `refactor(api)!:` landed under "Other changes" — 29
+      # commits of history when measured, and 11 of 11 in the v2.5.0..3.0 range. A major release whose
+      # entire story is breaking changes would have published "New features: 1".
+      #
+      # It now lives in devtools/scripts/release-notes.mjs behind pure functions, tested by
+      # `node devtools/dev.mjs test-devtools` (FIRST in verify, which the gate above already ran). The
+      # previous-tag selection moved with it for the same reason. Breaking leads the body when present.
+      #
+      # Ahead of the push, so that a rehearsal shows them and notes that fail stop a release while nothing is out.
+      - name: Generate release notes
+        id: notes
+        run: |
+          node devtools/scripts/release-notes.mjs --tag "${{ steps.version.outputs.tag }}" > release-notes.md
+          cat release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      # The very files the push sends, a rehearsal's too, to be looked at on a person's own machine. `overwrite`, because a
+      # run that is started again would otherwise stop at the name the first attempt took.
+      - name: Keep the packages with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: publish/packages/
+          if-no-files-found: error
+          overwrite: true
+
       # Trusted Publishing: exchange the workflow's GitHub OIDC token for a short-lived nuget.org API key
-      # (matched against the policy configured on nuget.org for this repo + workflow). No stored secret.
+      # (matched against the policy configured on nuget.org for this repo + workflow). No stored secret. A rehearsal does it
+      # too: a wrong policy shows here, and nothing uses the key.
       - name: NuGet login (Trusted Publishing)
         id: nuget-login
         uses: NuGet/login@v1
@@ -152,6 +205,7 @@ jobs:
       # or tag behind. --skip-duplicate makes a re-run safe if a version is already live; each .nupkg's
       # adjacent .snupkg symbol package is pushed automatically.
       - name: Push to NuGet
+        if: env.PUBLISH == 'true'
         run: >
           dotnet nuget push "publish/packages/*.nupkg"
           --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
@@ -164,7 +218,7 @@ jobs:
       # heading (the Determine step). `git add` names them explicitly so nothing else the job touched — a
       # publish/ artifact, a scratch file — can ride along into a release commit.
       - name: Commit version bump
-        if: steps.version.outputs.changed == 'true'
+        if: env.PUBLISH == 'true' && steps.version.outputs.changed == 'true'
         shell: pwsh
         # LYNTAI_RELEASE marks this as THE authorized author of a version bump / CHANGELOG stamp. The
         # pre-commit guard (devtools/scripts/check-version-bump.mjs) blocks those two edits by hand,
@@ -182,7 +236,7 @@ jobs:
 
       # Tag AFTER a green gate + a successful publish (+ the bump commit), so tags point at shipped commits.
       - name: Create git tag
-        if: inputs.create_tag
+        if: env.PUBLISH == 'true' && inputs.create_tag
         shell: pwsh
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
@@ -196,26 +250,11 @@ jobs:
             git push origin $tag
           }
 
-      # The notes are the one piece of release output a consumer actually READS, and until 2026-08-16 they
-      # were the only piece nothing could test — ~40 lines of inline pwsh. The categorizer keyed on
-      # `^feat(scope)?:` / `^fix(scope)?:`, neither of which matches conventional commits' BREAKING marker,
-      # so every `feat(memory)!:` / `fix(core)!:` / `refactor(api)!:` landed under "Other changes" — 29
-      # commits of history when measured, and 11 of 11 in the v2.5.0..3.0 range. A major release whose
-      # entire story is breaking changes would have published "New features: 1".
-      #
-      # It now lives in devtools/scripts/release-notes.mjs behind pure functions, tested by
-      # `node devtools/dev.mjs test-devtools` (FIRST in verify, which the gate above already ran). The
-      # previous-tag selection moved with it for the same reason. Breaking leads the body when present.
-      - name: Generate release notes
-        id: notes
-        run: |
-          node devtools/scripts/release-notes.mjs --tag "${{ steps.version.outputs.tag }}" > release-notes.md
-          cat release-notes.md
-
       # The Release carries only the notes — NOT the .nupkg/.snupkg files. nuget.org is the canonical,
       # permanent home for every published version, so attaching the packages here just duplicates them
       # into GitHub Release-asset storage. The notes link to NuGet for the install.
       - name: Create GitHub Release
+        if: env.PUBLISH == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -225,3 +264,31 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # A rehearsal has to say that it was one, or it reads like a release that went through.
+      - name: Say that this was a rehearsal
+        if: env.PUBLISH != 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          CHANGED: ${{ steps.version.outputs.changed }}
+          CREATE_TAG: ${{ inputs.create_tag }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          cat > rehearsal.md <<EOF
+          ## REHEARSAL: nothing was published, committed or tagged
+
+          nuget.org took the login. The same run with \`dry_run\` off would have
+
+          - sent the packages listed above to nuget.org, as $TAG
+          - committed the version, README's status line and the CHANGELOG heading to $GITHUB_REF_NAME: $CHANGED
+          - pushed the tag $TAG: $CREATE_TAG
+          - made the GitHub Release with the notes above, as a draft: $DRAFT
+
+          The packages, on your own machine and inside the repository. Look at them and do not install them: they carry
+          the version the release will, and NuGet keeps the first files it sees of a version.
+
+              gh run download $GITHUB_RUN_ID -n packages -D devtools/_release-packages
+              node devtools/dev.mjs release-packages devtools/_release-packages
+          EOF
+          cat rehearsal.md
+          cat rehearsal.md >> "$GITHUB_STEP_SUMMARY"

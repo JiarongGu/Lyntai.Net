@@ -979,6 +979,30 @@ history, discovered only when someone ran it. **A gate nothing schedules rots ex
 does** — and this one surfaces its rot at release time, which is the worst moment to meet it. The trap is in
 `.agents/knowledge/pitfalls.md`; the fixture's own staleness is `docs/FIXES.md`.
 
+### The release workflow — a run is a rehearsal unless told otherwise
+
+`.github/workflows/release.yml` is started by hand (**D15**), and **its `dry_run` box is ticked when it opens** (**D438**).
+A rehearsal goes through the steps of a release in the same job and the same order: the version worked out and written in the
+runner's own copy, `verify`, `pack`, the list of packages, the release notes, the packages kept with the run, the login to nuget.org.
+**Four steps are left out**: the push, the commit, the tag and the GitHub Release. It cannot show that those work.
+
+**How to read one.** The run is called `Release REHEARSAL`. Its summary page has the packages with their version and
+checksums, the notes, and what a release would have done with them. The packages stay with the run:
+
+    gh run download <run> -n packages -D devtools/_release-packages
+    node devtools/dev.mjs release-packages devtools/_release-packages
+
+The second command lists them again, checksums included, and fails unless they are every package of this repository at one version. **Look at
+them and do not install them**: they carry the version the release will, a release packs again, and NuGet never extracts a version it already holds.
+
+**A run builds what the remote has.** A branch can be rehearsed before it is merged, once it is pushed:
+`gh workflow run release.yml --ref <branch>`. A release is the owner's to start, with the box unticked or `-f dry_run=false`.
+
+**What holds it is `release-workflow.test.mjs`, in `test-devtools`.** Every step is either on that test's list of what a rehearsal runs or waits for
+`PUBLISH`, so a new step fails until somebody has placed it. What can still fail comes before the push. Every workflow takes its .NET SDK from `global.json`
+(**D437**), and the run prints which one it got. **The runner's image is not held**: `ubuntu-latest` went from 24.04 to 26.04 after 3.5.3 was released, with other
+versions of Docker and PostgreSQL, and a rehearsal is what shows a change of that kind.
+
 ### `doctor` — the three version checks
 
 README `## Status` ↔ `VersionPrefix`; `CLAUDE.md`'s `**Released:**` claim ↔ `VersionPrefix` and ↔ the
