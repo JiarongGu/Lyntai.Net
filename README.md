@@ -1,9 +1,9 @@
-# ![logo](https://raw.githubusercontent.com/JiarongGu/Lyntai/master/docs/assets/lyntai-logo.svg) Lyntai (灵台)
+# ![logo](https://raw.githubusercontent.com/JiarongGu/Lyntai.Net/master/docs/assets/lyntai-logo.svg) Lyntai (灵台)
 
 [![NuGet](https://img.shields.io/nuget/v/Lyntai.svg?label=nuget)](https://www.nuget.org/packages/Lyntai)
 [![NuGet downloads](https://img.shields.io/nuget/dt/Lyntai.svg)](https://www.nuget.org/packages/Lyntai)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/JiarongGu/Lyntai/blob/master/LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/JiarongGu/Lyntai.Net/blob/master/LICENSE)
 
 **A .NET 10 library for applications that run their own agents.** With it, your application owns four things:
 the agent's **sessions**, its **tools** over MCP in both directions, the **models** behind it, and a
@@ -19,8 +19,8 @@ jobs, over SQLite, PostgreSQL (pgvector), plain files or memory.
 It is a library, not a platform: no server, no host, no UI. You compose it into your own application through
 dependency injection, and the one package you cannot opt out of depends on nothing but the DI and logging
 abstractions. [When to use it, and when Agent Framework, LiteLLM or a memory service fits
-better](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#when-to-use-lyntai-and-when-not-to) is
-in the guide, beside [three scenarios to start from](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#start-from-a-scenario).
+better](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#when-to-use-lyntai-and-when-not-to) is
+in the guide, beside [three scenarios to start from](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#start-from-a-scenario).
 
 **Contents:** [Why Lyntai](#why-lyntai) · [Quickstart](#quickstart) · [What's in the box](#whats-in-the-box) ·
 [Backends](#backends) · [Packages](#packages) · [Status](#status) · [Documentation](#documentation) ·
@@ -84,36 +84,36 @@ Console.WriteLine(reply.Verdict.IsOk() ? reply.Text : $"{reply.Verdict}: {reply.
 A failure comes back as a **verdict, not an exception**: `reply.Verdict` says whether every candidate was
 down, rate-limited, unconfigured or refused the request. Add `Lyntai.Storage.Sqlite` and
 `cfg.UseSqliteStorage("app.db")` to persist prompts, memory, traces and jobs; the
-[guide](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#install-and-compose) composes the rest.
+[guide](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#install-and-compose) composes the rest.
 
 **You need not take all of it.** Each "only" program below is short and installs only the packages it names, and the
 release check runs those against the packages:
 
 | You want only | Install | Program |
 |---|---|---|
-| Calls to a model | `Lyntai.Providers.Basic` | [only text](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#only-text) |
-| Memory on this machine, with no model or server | `Lyntai.Storage.Basic` | [only memory](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#only-memory) |
-| To run an agent | `Lyntai.Providers.Basic` | [only an agent](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#only-an-agent) |
-| An assistant inside an application you have | `Lyntai.Providers.Basic`, a store, and a project whose source you copy | [`Lyntai.EmbeddedAssistant`](https://github.com/JiarongGu/Lyntai/blob/master/samples/Lyntai.EmbeddedAssistant/README.md) |
-| Several of these, each in its own module | the packages of each | [several modules, one `AddLyntai`](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#several-modules-one-addlyntai) |
+| Calls to a model | `Lyntai.Providers.Basic` | [only text](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#only-text) |
+| Memory on this machine, with no model or server | `Lyntai.Storage.Basic` | [only memory](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#only-memory) |
+| To run an agent | `Lyntai.Providers.Basic` | [only an agent](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#only-an-agent) |
+| An assistant inside an application you have | `Lyntai.Providers.Basic`, a store, and a project whose source you copy | [`Lyntai.EmbeddedAssistant`](https://github.com/JiarongGu/Lyntai.Net/blob/master/samples/Lyntai.EmbeddedAssistant/README.md) |
+| Several of these, each in its own module | the packages of each | [several modules, one `AddLyntai`](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#several-modules-one-addlyntai) |
 
 ## What's in the box
 
 | You want | Reach for | Read |
 |---|---|---|
-| Claude Code, Codex or another agent, with a session you keep | `IAgentSession`, `AddClaudeCliAgentSession()`, `AddAcpAgentSession(…)` | [agent sessions](https://github.com/JiarongGu/Lyntai/blob/master/docs/agent-sessions.md) |
-| Tools for an agent, over MCP or in process | `AddMcpTools`, `AddMcpToolHost`, `AddTool`, `IToolLoop` | [tool-calling](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#tool-calling-lyntaiagents) |
-| Long-term memory you can correct | `AddMemory()`, `AddMemoryEngine(…)`, `IMemoryEngineFactory` | [memory engines](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#named-memory-engines), [graph memory](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#graph-memory--forgetting-relinking-and-a-cheap-first-load), [the memory guide](https://github.com/JiarongGu/Lyntai/blob/master/docs/memory.md) |
-| Call any model with failover | `ITextClient`, `UseDefaultCandidates`, `ConfigureRouting` | [routing semantics](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#the-semantics-youre-getting-design-6) |
-| JSON that parses | `CompleteJsonAsync` with `TextRequest.JsonSchema` | [structured output](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#structured-output) |
-| A response cache, a spend cap, a rate limit | `AddResponseCache`, `AddUsageBudget`, `AddRateLimit` | [governance](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#governance-response-cache-usage-budget-rate-limit) |
-| Retrieval by meaning (RAG) | `AddSemanticMemory()`, `IVectorStore` on SQLite or pgvector | [semantic memory](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#semantic-memory) |
-| Prompts, scores, traces, OpenTelemetry | `IPromptRegistry`, `AddScorer<T>()`, `ITraceService`, `AddTextCallTracing()` | [observability](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#observability) |
-| Background work that survives a restart | `AddJobHandler<T>()`, `IJobQueue`, `AddCronSchedule` | [durable jobs](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#durable-jobs-lyntaijobs) |
-| Image, video, audio or 3D generation, which Lyntai does not do | an MCP server's tools through `AddMcpTools`, or an `ITool` of your own | [through a tool or MCP](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#image-video-audio-and-3d-through-a-tool-or-mcp) |
-| A backend Lyntai has no provider for | `AddBridgeProvider` — wraps any SDK, or a `Microsoft.Extensions.AI` `IChatClient`, in a lambda | [bridging](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#bridging-a-backend-lyntai-has-no-provider-for-addbridgeprovider), [`IChatClient` both ways](https://github.com/JiarongGu/Lyntai/blob/master/docs/extensions-ai.md) |
-| Backends your users configure at run time | `ITextRouterFactory`, `UseTextProviderRegistry()` | [user-owned configuration](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#when-your-users-own-the-backend-configuration-lyntaiinference) |
-| Guards, a secret vault, vision | `AddGuard<T>()`, `AddSecretVault(key)`, `TextMessage.UserWithImage` | [the rest](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#guards-orchestration-secrets-vision) |
+| Claude Code, Codex or another agent, with a session you keep | `IAgentSession`, `AddClaudeCliAgentSession()`, `AddAcpAgentSession(…)` | [agent sessions](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/agent-sessions.md) |
+| Tools for an agent, over MCP or in process | `AddMcpTools`, `AddMcpToolHost`, `AddTool`, `IToolLoop` | [tool-calling](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#tool-calling-lyntaiagents) |
+| Long-term memory you can correct | `AddMemory()`, `AddMemoryEngine(…)`, `IMemoryEngineFactory` | [memory engines](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#named-memory-engines), [graph memory](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#graph-memory--forgetting-relinking-and-a-cheap-first-load), [the memory guide](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/memory.md) |
+| Call any model with failover | `ITextClient`, `UseDefaultCandidates`, `ConfigureRouting` | [routing semantics](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#the-semantics-youre-getting-design-6) |
+| JSON that parses | `CompleteJsonAsync` with `TextRequest.JsonSchema` | [structured output](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#structured-output) |
+| A response cache, a spend cap, a rate limit | `AddResponseCache`, `AddUsageBudget`, `AddRateLimit` | [governance](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#governance-response-cache-usage-budget-rate-limit) |
+| Retrieval by meaning (RAG) | `AddSemanticMemory()`, `IVectorStore` on SQLite or pgvector | [semantic memory](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#semantic-memory) |
+| Prompts, scores, traces, OpenTelemetry | `IPromptRegistry`, `AddScorer<T>()`, `ITraceService`, `AddTextCallTracing()` | [observability](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#observability) |
+| Background work that survives a restart | `AddJobHandler<T>()`, `IJobQueue`, `AddCronSchedule` | [durable jobs](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#durable-jobs-lyntaijobs) |
+| Image, video, audio or 3D generation, which Lyntai does not do | an MCP server's tools through `AddMcpTools`, or an `ITool` of your own | [through a tool or MCP](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#image-video-audio-and-3d-through-a-tool-or-mcp) |
+| A backend Lyntai has no provider for | `AddBridgeProvider` — wraps any SDK, or a `Microsoft.Extensions.AI` `IChatClient`, in a lambda | [bridging](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#bridging-a-backend-lyntai-has-no-provider-for-addbridgeprovider), [`IChatClient` both ways](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/extensions-ai.md) |
+| Backends your users configure at run time | `ITextRouterFactory`, `UseTextProviderRegistry()` | [user-owned configuration](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#when-your-users-own-the-backend-configuration-lyntaiinference) |
+| Guards, a secret vault, vision | `AddGuard<T>()`, `AddSecretVault(key)`, `TextMessage.UserWithImage` | [the rest](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#guards-orchestration-secrets-vision) |
 
 ## Backends
 
@@ -170,16 +170,16 @@ accepted explicitly — never with a native payload or a platform-specific API (
 Ten packages; one public front door, and a public API frozen under SemVer 2.0 since 1.0.
 
 **This page describes the working tree, not only the newest package**: anything that has not shipped yet is
-listed under `## Unreleased` in [`CHANGELOG.md`](https://github.com/JiarongGu/Lyntai/blob/master/CHANGELOG.md),
+listed under `## Unreleased` in [`CHANGELOG.md`](https://github.com/JiarongGu/Lyntai.Net/blob/master/CHANGELOG.md),
 so check there before assuming a member is in the version you installed.
 
 **Media generation has left the library.** 3.5.3 is the last version with the `Lyntai.Generation` package and the
 media types in `Lyntai.Core`. An application that uses them keeps every Lyntai package on the version it runs
 today, because `Lyntai.Generation` does not work beside a newer `Lyntai.Core`. A new project reaches image, video,
-audio or 3D generation [through a tool or an MCP server](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#image-video-audio-and-3d-through-a-tool-or-mcp).
+audio or 3D generation [through a tool or an MCP server](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#image-video-audio-and-3d-through-a-tool-or-mcp).
 
 **A SQLite database from 3.5.3 or earlier is imported into a new one**, once and without touching the old file
-([how](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#coming-from-an-earlier-version-a-new-database)).
+([how](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#coming-from-an-earlier-version-a-new-database)).
 
 > **Versioning.** SemVer 2.0 from **1.0**, gated by the `ApiSurfaceTests` baseline, and every package carries it
 > (`docs/DECISIONS.md` **D70**). One relaxation, stated up front, while every consumer is first-party: a public-API
@@ -189,36 +189,36 @@ audio or 3D generation [through a tool or an MCP server](https://github.com/Jiar
 
 ## Documentation
 
-- [**The guide**](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md) — every feature, the
+- [**The guide**](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md) — every feature, the
   semantics it guarantees, and a sample for each.
-- [Agent sessions](https://github.com/JiarongGu/Lyntai/blob/master/docs/agent-sessions.md) — the `claude` and
+- [Agent sessions](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/agent-sessions.md) — the `claude` and
   `codex` CLIs, an Agent Client Protocol agent or a chat-completions endpoint running its own tool loop:
   their doors, accounts, retries, pools and usage reading.
-- [Tools and MCP](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#tool-calling-lyntaiagents) — the
+- [Tools and MCP](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#tool-calling-lyntaiagents) — the
   tool loop, an MCP server's tools, your tools hosted for a CLI agent, and approving a call before it runs.
-- [Long-term memory](https://github.com/JiarongGu/Lyntai/blob/master/docs/memory.md) — how a recall works,
+- [Long-term memory](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/memory.md) — how a recall works,
   how a fact is corrected, configuration, and measured costs.
-- [Model-backed tasks](https://github.com/JiarongGu/Lyntai/blob/master/docs/model-tasks.md) — every
+- [Model-backed tasks](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/model-tasks.md) — every
   model-backed seam by the SHAPE of the question it asks; read it before sizing a model, since bounding the
   input is usually cheaper than a bigger model.
-- [Deployment shapes](https://github.com/JiarongGu/Lyntai/blob/master/docs/deployment-shapes.md) — the same
+- [Deployment shapes](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/deployment-shapes.md) — the same
   evidence, cut by the shape of the deployment.
-- [AOT and trimming](https://github.com/JiarongGu/Lyntai/blob/master/docs/AOT.md) — per-package status and the
+- [AOT and trimming](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/AOT.md) — per-package status and the
   measured publish footprint.
-- [The design record](https://github.com/JiarongGu/Lyntai/blob/master/docs/2026-07-17-lyntai-design.md) and
-  [the decisions behind it](https://github.com/JiarongGu/Lyntai/blob/master/docs/DECISIONS.md).
-- [Changelog](https://github.com/JiarongGu/Lyntai/blob/master/CHANGELOG.md) — per-release detail, breaking
-  changes called out; [roadmap](https://github.com/JiarongGu/Lyntai/blob/master/docs/ROADMAP.md) — what
+- [The design record](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/2026-07-17-lyntai-design.md) and
+  [the decisions behind it](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/DECISIONS.md).
+- [Changelog](https://github.com/JiarongGu/Lyntai.Net/blob/master/CHANGELOG.md) — per-release detail, breaking
+  changes called out; [roadmap](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/ROADMAP.md) — what
   is in the package today and what is not, what comes next, and one line per version.
-- [A runnable sample](https://github.com/JiarongGu/Lyntai/tree/master/samples/Lyntai.Playground) — the
-  Playground console app; the guide's [scenarios](https://github.com/JiarongGu/Lyntai/blob/master/docs/guide.md#start-from-a-scenario)
+- [A runnable sample](https://github.com/JiarongGu/Lyntai.Net/tree/master/samples/Lyntai.Playground) — the
+  Playground console app; the guide's [scenarios](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/guide.md#start-from-a-scenario)
   are three smaller ones, compiled against the library by the repository's checks.
 
 ## For AI coding agents
 
-Lyntai publishes [`llms.txt`](https://raw.githubusercontent.com/JiarongGu/Lyntai/master/llms.txt), an index of
+Lyntai publishes [`llms.txt`](https://raw.githubusercontent.com/JiarongGu/Lyntai.Net/master/llms.txt), an index of
 these docs written for language models, and a
-[`context7.json`](https://github.com/JiarongGu/Lyntai/blob/master/context7.json) telling the
+[`context7.json`](https://github.com/JiarongGu/Lyntai.Net/blob/master/context7.json) telling the
 [Context7](https://context7.com) documentation index what to serve. The rules a coding agent most often gets
 wrong when it writes against Lyntai:
 
@@ -236,11 +236,11 @@ wrong when it writes against Lyntai:
 ## Contributing
 
 Issues and pull requests are welcome. The working conventions are
-[`CLAUDE.md`](https://github.com/JiarongGu/Lyntai/blob/master/CLAUDE.md), and what each gate is for is
-[`docs/GATES.md`](https://github.com/JiarongGu/Lyntai/blob/master/docs/GATES.md):
+[`CLAUDE.md`](https://github.com/JiarongGu/Lyntai.Net/blob/master/CLAUDE.md), and what each gate is for is
+[`docs/GATES.md`](https://github.com/JiarongGu/Lyntai.Net/blob/master/docs/GATES.md):
 `node devtools/dev.mjs verify` is the "am I done?" check every change passes.
 
 ## License
 
-[MIT](https://github.com/JiarongGu/Lyntai/blob/master/LICENSE) © Jiarong Gu — the same `MIT` SPDX expression
+[MIT](https://github.com/JiarongGu/Lyntai.Net/blob/master/LICENSE) © Jiarong Gu — the same `MIT` SPDX expression
 every NuGet package carries.

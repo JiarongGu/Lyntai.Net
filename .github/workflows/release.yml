@@ -12,7 +12,7 @@ run-name: ${{ format('{0}', inputs.dry_run) == 'false' && 'Release' || 'Release 
 #
 # Publishing uses NuGet Trusted Publishing (OIDC) — no stored API key. Setup (once): on nuget.org,
 # Account -> Trusted Publishing -> add a policy for the nuget.org user (Jiarong.Gu), repository
-# JiarongGu/Lyntai, and workflow file `release.yml` (scoped to the Lyntai.* package glob).
+# JiarongGu/Lyntai.Net, and workflow file `release.yml` (scoped to the Lyntai.* package glob).
 on:
   workflow_dispatch:
     inputs:

@@ -29,13 +29,13 @@
   <PropertyGroup>
     <Authors>Jiarong Gu</Authors>
     <Product>Lyntai</Product>
-    <PackageProjectUrl>https://github.com/JiarongGu/Lyntai</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/JiarongGu/Lyntai</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/JiarongGu/Lyntai.Net</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/JiarongGu/Lyntai.Net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>lyntai-icon.png</PackageIcon>
-    <PackageReleaseNotes>https://github.com/JiarongGu/Lyntai/blob/master/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>https://github.com/JiarongGu/Lyntai.Net/blob/master/CHANGELOG.md</PackageReleaseNotes>
     <!-- Shared by every package; a package APPENDS its own (`$(PackageTags);…`) for what only it serves. -->
     <PackageTags>llm;ai;dotnet;llm-router;fallback;openai;azure-openai;openrouter;ollama;llama-cpp;claude;claude-code;codex;mcp;rag;embeddings;ai-agents;agent-memory;prompt-registry;evals;llmops;tracing;opentelemetry</PackageTags>
   </PropertyGroup>
