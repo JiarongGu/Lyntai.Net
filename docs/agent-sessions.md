@@ -268,8 +268,8 @@ switch (args)
         {
             foreach (var done in (await log.RequestsAsync(work)).Where(r => r.State == SessionContextRequestState.Answered))
             {
-                await File.AppendAllTextAsync("answers.txt", $"{done.Reference} to {done.By}: {done.Answer}\n");   // your own way of telling them
-                await log.CloseRequestAsync(work, done.Id);            // afterwards: a crash in between tells them twice, and never not at all
+                Tell(done);                                            // your own way of telling them, which knows an answer by its id
+                await log.CloseRequestAsync(work, done.Id);            // afterwards: a crash in between hands it over again, and never not at all
             }
             more = (await log.RequestsAsync(work)).Any(r => r.State is SessionContextRequestState.Waiting or SessionContextRequestState.Begun);
         }
@@ -328,6 +328,16 @@ async Task<bool> AskAsync(string name, string? who, string words)
 static void Show(SessionContextEntry e, string? replacedBy = null) =>
     Console.WriteLine($"[{e.Id}] {e.By ?? e.Conversation?.ProviderId}{(e.By is not null && e.Conversation is { } to ? $" to {to.ProviderId}" : "")}: {e.Text}" +
         (replacedBy is not null ? $" (until [{replacedBy}])" : e.Unfinished ? " (never finished)" : ""));
+
+// where people read their answers, a file for each. The same one may be handed over again, after a crash or by a second process: it is there once, and whole
+static void Tell(SessionContextRequest done)
+{
+    var answer = Path.Combine(Directory.CreateDirectory("answers").FullName, $"{done.Id}-{done.At.ToUnixTimeMilliseconds()}.txt");   // the time: a new database counts from r1 again
+    var draft = $"{answer}.{Guid.NewGuid():N}";
+    File.WriteAllText(draft, $"{done.Reference} to {done.By}: {done.Answer}\n");
+    try { File.Move(draft, answer); }                                  // seen only now, all of it at once
+    catch (IOException) when (File.Exists(answer)) { File.Delete(draft); }   // told before
+}
 
 // the application's own: which call it was is written down with what it does, in one change, so a call can be looked up afterwards
 static async Task<string> PostAsync(string call, CancellationToken ct)
@@ -453,7 +463,8 @@ request then has one way to go (**D432**):
 | `Closed` | over, or no longer wanted | nothing: it is never asked again |
 
 In the check, Mei and Tom post while `claude` works, Mei's message arrives twice, and `work` is killed after the letters are in the box and before the tool
-has answered. Her message arrives a third time. `codex` is then told `sent, receipt 2` and answers both, each once; nothing is sent again.
+has answered. Her message arrives a third time. `codex` is then told `sent, receipt 2` and answers both, each once; nothing is sent again. Tom's next answer is handed over by four
+processes at once, and again from the record as a kill before the closing leaves it. It is in `answers` once.
 
 - **Give each message its own `reference`**, such as its id in your chat or mail. After a crash you cannot know whether it had been kept, so keep it again: you get
   the same request back, as far as it has got. Without a reference the same words twice are two requests.
@@ -461,7 +472,8 @@ has answered. Her message arrives a third time. `codex` is then told `sent, rece
   looks after its own turn, as the loop in `work` does; of two that both look, the later is told `NothingLeftSubtype` and asks no agent. That is said once the work is
   free again, after one more look, so a request it turned away meanwhile is asked by that same turn.
 - **Hand back first, close afterwards.** The record cannot know that a person has read something. A crash between the two hands the same answer back again under the
-  same `Id`, so a receiver that keeps ids sees it once.
+  same `Id`, and so do two processes that look at one moment, so **the receiver has to know an answer by its id**. `Tell` above is one: the id is in the file's name, and the file gets that name
+  when the words are all in it. In a database it is a unique key, written with the message. A mail or a chat that takes no key of yours can still show an answer twice.
 - **One turn answers one request**, which is how an answer is known to be the one to a question. The agent at work is not told what waits, or it might do it early and
   then again. What must change the work now is `say` or `correct`, after `hand-over` or your stop.
 - **A request you stopped on purpose is still open**, and the next blank turn takes it up. Close it if it is no longer wanted: later agents are told so.

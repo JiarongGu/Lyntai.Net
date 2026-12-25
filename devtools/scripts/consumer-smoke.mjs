@@ -373,7 +373,8 @@ const RUNS = {
     { args: ['history', 'Mei lives Paris Berlin'], never: /Paris|Berlin/, gone: ['lives in Paris', 'lives in Berlin', 'postcard, 3 March'] },
   ],
   // `acts` is how often the agent's tool has done its work in the world by then, counted from outside, and `lines` how many lines a file of the
-  // application's holds, which is how often its own has; `meanwhile` is what other processes do while this one runs; `sent` and `unsent` are what the
+  // application's holds, or the .txt files of a folder, which is how often its own has; `atOnce` is how many processes do the same together, and `putBack` puts its
+  // database back afterwards as it was before; `meanwhile` is what other processes do while this one runs; `sent` and `unsent` are what the
   // agent was told, read from its own log, where a line break is written \\n and a quote \\"
   // a database the released 3.5.3 wrote stands where the application had it; the second run finds the new one and imports nothing
   import: [
@@ -440,21 +441,25 @@ const RUNS = {
         { args: ['hand-over', 'Tom'], says: [/^\[nobody is at work on it\]$/m] },
       ]] },
     // what was let go comes first, then the oldest that waits; the application is killed in that one, once its own tool has done the work
-    { args: ['work', 'claude'], env: { ...cli, POST_SECONDS: '60' }, killOn: /^\[the letters are in the box\]/m, acts: 5, processes: 2, lines: { 'sent.txt': 2, 'answers.txt': 0 },
+    { args: ['work', 'claude'], env: { ...cli, POST_SECONDS: '60' }, killOn: /^\[the letters are in the box\]/m, acts: 5, processes: 2, lines: { 'sent.txt': 2, answers: 0 },
       sent: [/Nobody has asked for anything new/, /Tell the hall too\./], times: [[/^\[done, cost 0\.012 USD\]$/m, 1]], never: /failed/ },
     // it starts again, cannot tell whether it had kept the message, and keeps it once more
     { args: ['post', 'Mei', 'm-1', 'Tell the hall too. CALL send_letters {"to":"hall"}'], says: [/^\[r\d+: Begun\]$/m] },
     { args: ['left'], says: [/^\[r\d+: Begun\] Mei: Tell the hall too\./m, /^\[r\d+: Waiting\] Tom: How many went out\?$/m], times: [[/^\[r\d+: /m, 2]] },
     // another maker's agent finishes the first and answers the second; each answer goes to whoever asked, and nothing is sent again
-    { args: ['work', 'codex'], env: { ...agents, ...cli, LYNTAI_ACP_STUB_CAPS: 'load,resume,http' }, acts: 5, processes: 2, lines: { 'sent.txt': 2, 'answers.txt': 2 },
+    { args: ['work', 'codex'], env: { ...agents, ...cli, LYNTAI_ACP_STUB_CAPS: 'load,resume,http' }, acts: 5, processes: 2, lines: { 'sent.txt': 2, answers: 2 },
       sent: [/send_letters \{\\"to\\":\\"hall\\"\} -> sent, receipt 2/, /no finished answer to it is recorded:\\nTell the hall too\./, /How many went out\?/], times: [[/^\[done, cost unknown\]$/m, 2]] },
     { args: ['post', 'Mei', 'm-1', 'Tell the hall too. CALL send_letters {"to":"hall"}'], says: [/^\[r\d+: Closed\]$/m] },
     // answered, and the application ended before anybody was told: the answer is handed back and no agent is asked again
     { args: ['post', 'Tom', 'm-3', 'Is that all?'], says: [/^\[r\d+: Waiting\]$/m] },
-    { args: ['go', 'claude', 'Tom'], env: cli, acts: 5, processes: 1, lines: { 'answers.txt': 2 }, says: [/^\[done, cost 0\.012 USD\]$/m] },
+    { args: ['go', 'claude', 'Tom'], env: cli, acts: 5, processes: 1, lines: { answers: 2 }, says: [/^\[done, cost 0\.012 USD\]$/m] },
     { args: ['left'], says: [/^\[r\d+: Answered\] Tom: Is that all\?$/m], times: [[/^\[r\d+: /m, 1]] },
-    { args: ['work', 'codex'], env: agents, processes: 0, lines: { 'sent.txt': 2, 'answers.txt': 3 }, never: /done|failed|not begun/ },
-    { args: ['work', 'claude'], env: cli, processes: 0, lines: { 'answers.txt': 3 } },
+    // four processes have it in hand at once, and it is there once
+    { args: ['work', 'codex'], env: agents, atOnce: 4, putBack: true, processes: 0, lines: { 'sent.txt': 2, answers: 3 }, never: /done|failed|not begun/ },
+    // the record as it was before that: what a kill between telling and closing leaves. The answer is handed over again, and is there once still
+    { args: ['left'], says: [/^\[r\d+: Answered\] Tom: Is that all\?$/m] },
+    { args: ['work', 'claude'], env: cli, processes: 0, lines: { 'sent.txt': 2, answers: 3 } },
+    { args: ['left'], never: /Is that all/ },
     { args: ['history'], says: [/^\[e\d+\] Mei: The letters go to 60 people \(until \[e\d+\]\)$/m, /^\[e\d+\] Mei: The letters go to 90 people, not 60$/m] },
   ],
   // the application its page gives a stranger, on a database several processes share: `lines` of loans.txt is how often a tool of its own acted
@@ -519,7 +524,7 @@ if (ported.size > 0) {
 `);
   fs.writeFileSync(path.join(databasesDir, 'Program.cs'), `using Npgsql;
 
-// version      make <name>: prints how to connect to it      drop <name>      holding <name> <words>: the tables that have them in a row
+// version      make <name>: prints how to connect to it      copy <name> <of>      drop <name>      holding <name> <words>: the tables that have them in a row
 string On(string database) => new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SMOKE_POSTGRES")!) { Database = database, PersistSecurityInfo = true }.ConnectionString;
 async Task<List<string>> AskAsync(string at, string sql, string? words = null)
 {
@@ -538,12 +543,13 @@ switch (args)
 {
     case ["version"]: Console.WriteLine((await AskAsync(server, "SHOW server_version"))[0]); break;
     case ["make", var name]: await AskAsync(server, $"CREATE DATABASE {name}"); Console.WriteLine(On(name)); break;
+    case ["copy", var name, var of]: await AskAsync(server, $"CREATE DATABASE {name} TEMPLATE {of}"); break;
     case ["drop", var name]: await AskAsync(server, $"DROP DATABASE {name} WITH (FORCE)"); break;
     case ["holding", var name, var words]:
         foreach (var table in await AskAsync(On(name), "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"))
             if (await AskAsync(On(name), $"SELECT 1 FROM {table} AS r WHERE strpos(r::text, @words) > 0 LIMIT 1", words) is { Count: > 0 }) Console.WriteLine(table);
         break;
-    default: throw new ArgumentException("version, make, drop or holding");
+    default: throw new ArgumentException("version, make, copy, drop or holding");
 }
 `);
   const build = await run('dotnet', ['build', '-c', 'Release', '-v', 'quiet', '-nologo'], databasesDir);
@@ -602,7 +608,9 @@ ${(sources ?? []).map((files) => `    <Compile Include="${files}" />\n`).join(''
       { ...step, meanwhile: step.meanwhile && [step.meanwhile[0], beside] });
     const { started, left } = await leftBehind(pidFile);
     const frames = fs.existsSync(frameFile) ? fs.readFileSync(frameFile, 'utf8') : '';
-    const lines = (file) => (file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').length - 1 : 0);
+    const lines = (file) => (!file || !fs.existsSync(file) ? 0
+      : fs.statSync(file).isDirectory() ? fs.readdirSync(file).filter((f) => f.endsWith('.txt')).reduce((sum, f) => sum + lines(path.join(file, f)), 0)
+        : fs.readFileSync(file, 'utf8').split('\n').length - 1);
     const acts = lines(step.env?.LYNTAI_CLAUDE_STUB_ACTS);
     const where = async (words) => [...holding(dir, words).map((file) => path.basename(file)),
       ...(connection ? (await onServer('holding', databases.get(id), words)).split(/\r?\n/).filter(Boolean) : [])];
@@ -624,8 +632,21 @@ ${(sources ?? []).map((files) => `    <Compile Include="${files}" />\n`).join(''
     if (step.keep) kept[step.keep] = step.kept ? step.kept.exec(ran.out)?.[1] : ran.out.trim();
     return null;
   };
+  /** The program's database as it is now, and what puts it back so. */
+  const keepRecord = async () => {
+    const name = databases.get(id);
+    if (connection) {
+      await onServer('copy', `${name}_kept`, name);
+      return async () => { await onServer('drop', name); await onServer('copy', name, `${name}_kept`); await onServer('drop', `${name}_kept`); };
+    }
+    const files = () => fs.readdirSync(dir).filter((f) => /\.db(-\w+)?$/.test(f));
+    const were = files().map((f) => [f, fs.readFileSync(path.join(dir, f))]);
+    return () => { for (const f of files()) fs.rmSync(path.join(dir, f)); for (const [f, held] of were) fs.writeFileSync(path.join(dir, f), held); };
+  };
   for (const [i, step] of RUNS[id].entries()) {
-    const fault = await play(i, step);
+    const back = step.putBack && await keepRecord();
+    const fault = (await Promise.all(Array.from({ length: step.atOnce ?? 1 }, (_, n) => play(n === 0 ? i : `${i}-${n}`, step)))).find(Boolean);
+    if (back) await back();
     if (fault) return fault;
   }
   step(`${named} runs from ${packages.join(' + ')} ✓`);

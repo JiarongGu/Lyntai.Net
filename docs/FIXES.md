@@ -7,6 +7,23 @@ to `.agents/knowledge/pitfalls.md`; the release-facing line goes to `CHANGELOG.m
 
 ---
 
+## 2026-12-25 — the guide's `takeover` program could show a person the same answer twice
+
+**Symptom.** Found with that program on packed packages, on Linux over PostgreSQL: six processes ran `work` at once, and seven answers were told for six messages. No tool acted twice. Killed between telling and
+closing, it told the answer again at the next start. On Windows processes that told at the same moment also failed on the file they shared.
+
+**Root cause.** The record hands an answer over at least once, under one id (**D432**), and the page says that a receiver keeps the ids. Its own program appended to `answers.txt` and looked at none.
+
+**Fix.** The program's `Tell` keeps a file for each answer, named by the id and the time the request was kept, since a new database counts from the beginning again. The words are written under another name and the
+file is then renamed, so a kill in between leaves no half answer and none that counts as told. Whoever finds the name taken closes the request. It does not read the file that is there: on Windows the one that
+renamed it may still hold it, and the read fails. The library is unchanged.
+
+**Verify.** `consumer-smoke`'s `takeover` has four processes hand one answer over at once, then puts the database back as it was and has it handed over again. With a `Tell` that appends, the second failed on Windows with
+four answers for three; whether the first does depends on the moment. By hand, with a wait put before the line in question: killed after telling and killed while writing, and six processes let go together, on Windows
+over SQLite and on Linux over both. Before, 21 were told for 6 on PostgreSQL; since, one each.
+
+**Introduced by.** `934742999` (2026-12-25), which added the program. No release has it.
+
 ## 2026-12-25 — the release check refused a machine that had never restored a package
 
 **Symptom.** `consumer-smoke --from <candidate> --postgres` in a new Linux environment, with `NUGET_PACKAGES` naming a folder that was not there yet. Every checksum held, and then: `could not locate the NuGet
