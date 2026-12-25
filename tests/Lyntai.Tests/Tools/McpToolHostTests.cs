@@ -239,6 +239,87 @@ public class McpToolHostTests
         await host.DisposeAsync();
     }
 
+    private static int PortOf(McpToolHost host) => new Uri(host.Url).Port;
+
+    private static int FreePort()
+    {
+        using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        return ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+    }
+
+    /// <summary>Somebody who has a port: another host as this one is, or a program with a socket of its own.</summary>
+    private static async Task<(int Port, IAsyncDisposable Holder)> TakenPortAsync(bool byAHost)
+    {
+        if (byAHost)
+        {
+            var host = await McpToolHost.StartAsync([], "t");
+            return (PortOf(host), host);
+        }
+        var socket = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, 0) { ExclusiveAddressUse = true };
+        socket.Start();
+        return (((System.Net.IPEndPoint)socket.LocalEndpoint).Port, new Held(socket));
+    }
+
+    private sealed class Held(System.Net.Sockets.TcpListener socket) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            socket.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Theory] // the system names a free port, and it is anybody's until the host listens on it
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_port_the_system_chose_and_somebody_took_first_is_followed_by_another(bool byAHost)
+    {
+        var (taken, holder) = await TakenPortAsync(byAHost);
+        await using var _ = holder;
+        var offered = new List<int>();
+        int Offer()
+        {
+            offered.Add(offered.Count < 2 ? taken : FreePort());
+            return offered[^1];
+        }
+
+        var (listener, origin) = McpToolHost.Listen(McpToolHostOptions.DefaultBindAddress, Offer);
+
+        Assert.True(offered.Count >= 3);
+        Assert.NotEqual(taken, offered[^1]);
+        Assert.Equal($"http://127.0.0.1:{offered[^1]}", origin);
+        Assert.True(listener.IsListening);
+        listener.Close();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Where_every_port_is_taken_that_is_said_and_not_tried_for_ever(bool byAHost)
+    {
+        var (taken, holder) = await TakenPortAsync(byAHost);
+        await using var _ = holder;
+        var asked = 0;
+
+        Assert.Throws<System.Net.HttpListenerException>(() => McpToolHost.Listen(McpToolHostOptions.DefaultBindAddress, () => { asked++; return taken; }));
+
+        Assert.InRange(asked, 2, 20);
+    }
+
+    [Theory] // whoever named the port has told others of it, so another one would be wrong in silence
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_port_the_application_named_is_that_one_or_an_error(bool byAHost)
+    {
+        var (taken, holder) = await TakenPortAsync(byAHost);
+        await using var _ = holder;
+        var named = new McpToolHostOptions { BindAddress = $"http://127.0.0.1:{taken}" };
+
+        await Assert.ThrowsAsync<System.Net.HttpListenerException>(() => McpToolHost.StartAsync([], "t", named));
+        Assert.Throws<System.Net.HttpListenerException>(() => McpToolHost.Listen(named.BindAddress, () => throw new InvalidOperationException("another port was asked for")));
+    }
+
     [Fact] // whoever waits for the port has it the moment it is let go, and that is no error of the host's
     public async Task A_port_somebody_takes_at_once_does_not_fail_the_host_that_let_it_go()
     {

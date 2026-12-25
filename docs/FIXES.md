@@ -57,6 +57,20 @@ process namespace, which is a constant for the first one and is handed out alike
 
 **Introduced by.** The turn's holder (**D431**), the same day. No release has it.
 
+## 2026-12-25 — a tool host whose free port was taken before it listened did not start
+
+**Symptom.** Read in the code after the entry below showed that ports are taken in that short a time. The start of the host, and with it the agent's turn, failed with the same `HttpListenerException`. No run was
+seen to fail this way.
+
+**Root cause.** `HttpListener` cannot ask for port 0, so `McpToolHost` finds a free number, lets go of it and listens. It tried one number, and its comment called the race theoretical.
+
+**Fix.** Where the system chooses, another port is asked for, ten at most, and the last failure is thrown. A port the application named (`McpToolHostOptions.BindAddress`) is tried once and its conflict is an error, as before.
+
+**Verify.** `McpToolHostTests`: `A_port_the_system_chose_and_somebody_took_first_is_followed_by_another` and `Where_every_port_is_taken_that_is_said_and_not_tried_for_ever` failed before, on Linux and on Windows, with the port held by another
+host and by a plain socket. `A_port_the_application_named_is_that_one_or_an_error` held before and after.
+
+**Introduced by.** `647dac330` (2026-08-04), the tool host's first version.
+
 ## 2026-12-25 — off Windows, letting go of the tool host could fail a turn that had gone well
 
 **Symptom.** Three MCP tests of one Linux run failed with `HttpListenerException : Address already in use`, out of `McpToolHost.DisposeAsync`. An agent that is served the application's tools ends every turn there.

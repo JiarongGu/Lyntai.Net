@@ -1187,6 +1187,7 @@ every addition.
 
 - **Off Windows, an MCP tool host that was let go of could throw `HttpListenerException : Address already in use`**, and fail the call or the agent's turn it had served. Its listener was closed twice, and
   the second time took the port again.
+- **An MCP tool host whose free port somebody else takes first asks for another**, where it failed to start. A port you name in `McpToolHostOptions.BindAddress` is still that one or an error.
 - **A long tool step's heartbeats are no longer counted as frames the Claude door could not read.** `tool_progress`, which the CLI repeats while a call
   runs, filled `SessionEnded.Unread`, where a host looks for a CLI that has changed. It is no event: a call is still one `ToolCall` and one `ToolResult`.
 - **A forgotten text is gone from the SQLite file too** (**D428**). Through 3.5.3 `ForgetAsync` left it where no recall looks and any reader of the

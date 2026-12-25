@@ -83,18 +83,12 @@ internal sealed class McpToolHost : IAsyncDisposable
         options ??= new McpToolHostOptions();
         ct.ThrowIfCancellationRequested();
 
-        var (host, port) = ResolveBinding(options.BindAddress);
-        var listener = new HttpListener();
-        // the whole port is ours, so listen at the root and route in code: an HttpListener prefix of
-        // "/mcp/" would NOT match a request for "/mcp", which is the URL the CLI is handed
-        listener.Prefixes.Add($"http://{host}:{port}/");
+        var (listener, origin) = Listen(options.BindAddress, FreePort);
 
         StreamableHttpServerTransport? transport = null;
         McpServer? server = null;
         try
         {
-            listener.Start();
-
             // A session id is part of the Streamable HTTP contract: the server returns it on the initialize
             // response and the client echoes it on every later request. Omitting it leaves the client waiting
             // through initialization (measured: "Initialization timed out"), so it is set explicitly rather
@@ -113,7 +107,7 @@ internal sealed class McpToolHost : IAsyncDisposable
 
             server = McpServer.Create(transport, serverOptions, NullLoggerFactory.Instance, serviceProvider: null);
 
-            var self = new McpToolHost(listener, transport, server, $"http://{host}:{port}{Path}", authToken);
+            var self = new McpToolHost(listener, transport, server, origin + Path, authToken);
 
             // A message pump that dies immediately would otherwise present as a client that hangs through
             // initialization — the worst possible symptom to debug. Surface it as a start-time failure instead.
@@ -139,22 +133,42 @@ internal sealed class McpToolHost : IAsyncDisposable
         }
     }
 
-    /// <summary>Turn the configured bind address into (host, port). <see cref="HttpListener"/> cannot bind
-    /// port 0, so an OS-assigned port is obtained by briefly opening a socket on 0 and reusing the number it
-    /// hands back. There is a theoretical race with another process claiming that port in between; on loopback,
-    /// for a process about to bind it immediately, it is not a practical concern — and a collision surfaces
-    /// loudly as a failed <see cref="HttpListener.Start"/> rather than silently.</summary>
-    private static (string Host, int Port) ResolveBinding(string bindAddress)
+    // how many ports are tried where the system chooses: each is lost by a chance of its own, so a second one is rare and a tenth is no chance
+    private const int PortTries = 10;
+
+    /// <summary>Listen on the configured address. <see cref="HttpListener"/> cannot bind port 0, so a port of the system's choosing is a
+    /// number <paramref name="freePort"/> found free and let go of, and anybody may have it before this listens: then another is asked
+    /// for. A port the application named is tried once, since whoever connects was told that one. What the last try failed with is thrown.</summary>
+    internal static (HttpListener Listener, string Origin) Listen(string bindAddress, Func<int> freePort)
     {
         var uri = new Uri(bindAddress);
-        var host = uri.Host;
-        if (uri.Port != 0) return (host, uri.Port);
+        for (var left = uri.Port != 0 ? 1 : PortTries; ; left--)
+        {
+            var origin = $"http://{uri.Host}:{(uri.Port != 0 ? uri.Port : freePort())}";
+            var listener = new HttpListener();
+            try
+            {
+                // the whole port is ours, so listen at the root and route in code: an HttpListener prefix of
+                // "/mcp/" would NOT match a request for "/mcp", which is the URL the CLI is handed
+                listener.Prefixes.Add(origin + "/");
+                listener.Start();
+                return (listener, origin);
+            }
+            catch (Exception ex)
+            {
+                try { listener.Close(); } catch { /* best-effort: what kept it from starting is what is told */ }
+                if (ex is not HttpListenerException || left == 1) throw;
+            }
+        }
+    }
 
+    private static int FreePort()
+    {
         var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
         var port = ((IPEndPoint)probe.LocalEndpoint).Port;
         probe.Stop();
-        return (host, port);
+        return port;
     }
 
     // how long a loop waits after a listener fault before it accepts again, so a fault that repeats cannot spin
