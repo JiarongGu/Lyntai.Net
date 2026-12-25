@@ -7,6 +7,24 @@ to `.agents/knowledge/pitfalls.md`; the release-facing line goes to `CHANGELOG.m
 
 ---
 
+## 2026-12-25 — the release check refused a machine that had never restored a package
+
+**Symptom.** `consumer-smoke --from <candidate> --postgres` in a new Linux environment, with `NUGET_PACKAGES` naming a folder that was not there yet. Every checksum held, and then: `could not locate the NuGet
+global-packages folder`. `dotnet nuget locals global-packages --list` had named the folder and exited 0. The same on Windows, without `--postgres`.
+
+**Root cause.** The script asked whether the folder exists. NuGet names it before it makes it, at the first restore. That question also stood in for one nobody asked, whether the probe had succeeded: `dotnet`
+prints its errors on stdout, so a failed probe's `error: …` was taken for the folder's name, and refused only because no folder is called that. Dropping the question alone would have made every failed
+probe an empty cache.
+
+**Fix.** `globalPackagesFolder` reads the exit code and the line that names the folder, and `evictVersion` finds nothing in a folder that is not there. A probe that fails and a folder that cannot be read
+stop the check, with what was said.
+
+**Verify.** `consumer-smoke.test.mjs`: `globalPackagesFolder takes the folder the probe names, whether or not anything was ever restored into it` and `evictVersion finds nothing in a cache that was never made, …`
+failed before. `globalPackagesFolder names nothing where the probe failed or did not say` passed before, by the accident above, and is what keeps it so. On Windows a kept candidate ran whole from a folder that
+was not there, and again with two broken packages of its own version lying in it.
+
+**Introduced by.** `344b0308c` (2026-08-04), which added the eviction. A development tool: no package has it.
+
 ## 2026-12-25 — on Linux a killed application went on holding the work, and two machines of one name could both do it
 
 **Symptom.** Found with the takeover program of the guide on packed packages, on Linux over PostgreSQL. Killed under a parent that collects nobody, as the first process of a container may be, the

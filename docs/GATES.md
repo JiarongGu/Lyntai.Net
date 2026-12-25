@@ -965,6 +965,10 @@ one system are tried on another. **`--postgres` runs `takeover`, `restart` and `
 `LYNTAI_SMOKE_POSTGRES` is an Npgsql connection string whose user may create databases; each program gets a new one, named `lyntai_smoke_…`, and only those are dropped. What `restart` withdraws is looked
 for in every table, and before that found there. `import` stays on SQLite, which it is about. A run that breaks off may leave its database behind.
 
+**Every run restores through the NuGet cache of the machine**, or the one `NUGET_PACKAGES` names, and first takes its own version of every Lyntai package out of it, because NuGet never extracts a version it already holds.
+A folder that is not there yet is an empty cache: nobody has to make it. Where `dotnet nuget locals global-packages --list` fails, or the folder cannot be read, the check stops with the reason, since an
+older package of the same version could lie there unseen.
+
 **Being outside `verify` has a cost this entry did not state, and it was paid on 2026-09-17: the gate was
 BROKEN and nothing said so.** Its consumer app is a fixture written in the library's own public API, and the
 D125–D147 rename campaign went straight past it — `GenerationCandidate` after **D125** replaced it, a <!-- drift-ok: the retired name is what the fixture still held -->

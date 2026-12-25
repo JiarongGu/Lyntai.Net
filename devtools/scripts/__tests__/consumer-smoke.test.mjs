@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { GUIDES, candidateFaults, candidateFiles, candidateVersion, guidePaths, listingHasPdb, onPostgres, pinnedVersion, runFault, samplePackages, zipEntryNames } from '../consumer-smoke-lib.mjs';
+import { makeTree, removeTree } from './_fixtures.mjs';
+import { GUIDES, candidateFaults, candidateFiles, candidateVersion, evictVersion, globalPackagesFolder, guidePaths, listingHasPdb, onPostgres, pinnedVersion, runFault, samplePackages, zipEntryNames } from '../consumer-smoke-lib.mjs';
 
 // `consumer-smoke` was the last guard with no tests, and its own backlog entry explained why: the thing
 // worth testing IS the minutes-long pack/restore/build/run, and stubbing the pack would test the
@@ -85,6 +87,45 @@ test('an unreadable buffer yields NO names, so the caller can fail closed', () =
   assert.deepEqual(zipEntryNames(Buffer.from('not a zip at all')), []);
   assert.deepEqual(zipEntryNames(Buffer.alloc(0)), []);
   assert.deepEqual(zipEntryNames(null), []);
+});
+
+// The cache every restore answers from. A folder that is not there is an empty cache; a probe that failed is not, and taking the one for the other
+// would leave an older package of the same version in place.
+
+test('globalPackagesFolder takes the folder the probe names, whether or not anything was ever restored into it', (t) => {
+  const dir = makeTree();
+  t.after(() => removeTree(dir));
+  const absent = join(dir, 'never made', 'packages');
+  assert.equal(globalPackagesFolder({ status: 0, stdout: `global-packages: ${absent}\r\n` }), absent);
+  assert.equal(globalPackagesFolder({ status: 0, stdout: `a notice\nglobal-packages: ${dir}\n` }), dir);
+});
+
+test('globalPackagesFolder names nothing where the probe failed or did not say', () => {
+  const folder = join(import.meta.dirname, 'packages');
+  assert.equal(globalPackagesFolder({ status: 1, stdout: "error: 'NUGET_PACKAGES' must contain an absolute path 'rel/packages'.\n" }), null);
+  assert.equal(globalPackagesFolder({ status: 1, stdout: `global-packages: ${folder}\n` }), null);
+  assert.equal(globalPackagesFolder({ status: null, stdout: null }), null);   // there is no dotnet to ask
+  assert.equal(globalPackagesFolder({ status: 0, stdout: '' }), null);
+  assert.equal(globalPackagesFolder({ status: 0, stdout: `${folder}\n` }), null);
+  assert.equal(globalPackagesFolder({ status: 0, stdout: `global-packages: \n${folder}\n` }), null);
+  assert.equal(globalPackagesFolder({ status: 0, stdout: 'global-packages: rel/packages\n' }), null);
+});
+
+test('evictVersion takes this version of every Lyntai package out of the cache, and nothing else', (t) => {
+  const dir = makeTree(Object.fromEntries(['lyntai/9.9.9-x', 'lyntai.core/9.9.9-x', 'lyntai.core/3.5.3', 'lyntaix/9.9.9-x', 'npgsql/9.9.9-x'].map((p) => [`${p}/a.nupkg`, ''])));
+  t.after(() => removeTree(dir));
+  assert.equal(evictVersion(dir, '9.9.9-x'), 2);
+  assert.deepEqual(['lyntai/9.9.9-x', 'lyntai.core/9.9.9-x', 'lyntai.core/3.5.3', 'lyntaix/9.9.9-x', 'npgsql/9.9.9-x'].filter((p) => existsSync(join(dir, p))),
+    ['lyntai.core/3.5.3', 'lyntaix/9.9.9-x', 'npgsql/9.9.9-x']);
+  assert.equal(evictVersion(dir, '9.9.9-x'), 0);
+});
+
+test('evictVersion finds nothing in a cache that was never made, leaves the making to NuGet, and refuses one it cannot read', (t) => {
+  const dir = makeTree({ 'a-file': '' });
+  t.after(() => removeTree(dir));
+  assert.equal(evictVersion(join(dir, 'packages'), '9.9.9-x'), 0);
+  assert.equal(existsSync(join(dir, 'packages')), false);
+  assert.throws(() => evictVersion(join(dir, 'a-file'), '9.9.9-x'), { code: 'ENOTDIR' });
 });
 
 // The guide's starting programs. What goes wrong silently here is a program that is never run, so each shape that would

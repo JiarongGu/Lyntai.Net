@@ -4,9 +4,12 @@
 // and a seam that stubbed the pack would test the bookkeeping and none of the risk. That reasoning is right
 // about the PROCESS and wrong about these two steps, which are pure string work sitting inside it — and
 // each fails SILENTLY when wrong, turning a real check into a green run that verified nothing. Those are
-// exactly the ones worth pinning; the rest is honestly left to the live process.
+// exactly the ones worth pinning; the rest is honestly left to the live process. `evictVersion` is the one step here
+// that touches a disk, and fails as silently: a package it left behind is tested in place of the one just packed.
 
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
 
 /// Whether a symbol package's archive listing carries a PDB.
 ///
@@ -60,6 +63,24 @@ export function zipEntryNames(buffer) {
     at += 46 + nameLen + extraLen + commentLen;
   }
   return names;
+}
+
+/**
+ * The folder a finished `dotnet nuget locals global-packages --list` names, or null where it does not say: it failed, which it tells on stdout
+ * too, or named no whole path. Whether the folder is there is not asked: NuGet makes it at the first restore.
+ */
+export function globalPackagesFolder({ status, stdout }) {
+  const folder = status === 0 ? /global-packages:[ \t]*(\S.*)/i.exec(stdout ?? '')?.[1].trim() : null;
+  return folder && path.isAbsolute(folder) ? folder : null;
+}
+
+/** Takes this version of every Lyntai package out of the cache and says how many there were: none where the cache was never made. One that cannot be read throws. */
+export function evictVersion(globalPackages, version) {
+  let ids;
+  try { ids = readdirSync(globalPackages); } catch (e) { if (e.code === 'ENOENT') return 0; throw e; }
+  const cached = ids.filter((id) => /^lyntai(\.|$)/.test(id)).map((id) => path.join(globalPackages, id, version)).filter((folder) => existsSync(folder));
+  for (const folder of cached) rmSync(folder, { recursive: true, force: true });
+  return cached.length;
 }
 
 /** The documents whose marked programs the check runs. */

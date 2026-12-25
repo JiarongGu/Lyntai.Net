@@ -37,7 +37,7 @@ import { fingerprintDrift, fingerprintTree } from './_tree-fingerprint.mjs';
 // The two pure steps INSIDE this process that fail silently when wrong live in `consumer-smoke-lib.mjs`
 // and are unit-tested there. This file stays a linear script: the thing worth testing here IS the
 // pack/restore/build/run, and a seam that stubbed the pack would test the bookkeeping and none of the risk.
-import { GUIDES, candidateFaults, candidateFiles, candidateVersion, guidePaths, listingHasPdb, onPostgres, pinnedVersion, runFault, samplePackages, zipEntryNames } from './consumer-smoke-lib.mjs';
+import { GUIDES, candidateFaults, candidateFiles, candidateVersion, evictVersion, globalPackagesFolder, guidePaths, listingHasPdb, onPostgres, pinnedVersion, runFault, samplePackages, zipEntryNames } from './consumer-smoke-lib.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const work = path.join(repo, 'devtools', '_consumer-smoke');   // git-ignored scratch, per the repo convention
@@ -111,13 +111,13 @@ step(`${nupkgs.length} packages, ${snupkgs.length} symbol packages`);
 // packed no more included, rather than isolating NUGET_PACKAGES: third-party dependencies stay cached and the
 // smoke stays minutes, not tens.
 const locals = sh('dotnet', ['nuget', 'locals', 'global-packages', '--list'], repo);
-const globalPackages = (locals.stdout ?? '').split('\n')
-  .map((l) => l.replace(/^.*?global-packages:\s*/i, '').trim()).find((l) => l.length > 0);
-if (!globalPackages || !fs.existsSync(globalPackages))
-  bail('could not locate the NuGet global-packages folder', locals.stdout);
+const globalPackages = globalPackagesFolder(locals);
+if (!globalPackages)
+  bail(`could not locate the NuGet global-packages folder: ${[locals.error?.message, locals.stdout, locals.stderr].map((said) => said?.trim()).filter(Boolean).join('\n') || `dotnet exited ${locals.status} and said nothing`}`);
 
-const evict = () => fs.readdirSync(globalPackages).filter((id) => /^lyntai(\.|$)/.test(id)).map((id) => path.join(globalPackages, id, version)).filter((cached) => fs.existsSync(cached))
-  .map((cached) => fs.rmSync(cached, { recursive: true, force: true })).length;
+const evict = () => {
+  try { return evictVersion(globalPackages, version); } catch (e) { return bail(`could not take ${version} out of the NuGet global-packages folder: ${e.message}`); }
+};
 step(`evicted ${evict()} stale ${version} package(s) from the global cache ✓`);
 
 // ---- 2. every symbol package must carry a PDB ---------------------------------------------------------
